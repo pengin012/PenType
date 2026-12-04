@@ -80,7 +80,7 @@ internal class CoreInputAdapter(
     }
 
     /** Applies a response. Returns whether the Core consumed the key. Throws for a corrupted response. */
-    fun apply(payload: String?): Boolean {
+    fun apply(payload: String?, readable: Boolean = true): Boolean {
         if (payload == null) return false
         val result = ImeJson.parse(payload)
         val input = connection()
@@ -104,15 +104,18 @@ internal class CoreInputAdapter(
                     caret.replaced(shown.length, edit.text.length)
                     shown = ""
                     if (edit.moveCaretBack > 0) {
-                        moveCaretBack(input, edit.moveCaretBack)
+                        moveCaretBack(input, edit.moveCaretBack, readable)
                         caret.movedBack(edit.moveCaretBack)
                     }
                 }
                 val view = result.view
                 if (view != null) {
-                    input.setComposingText(composingText(view), 1)
-                    caret.replaced(shown.length, view.text.length)
-                    shown = view.text
+                    // 候補だけ更新されたときは、入力欄への未確定文字の書き込みを繰り返さない。
+                    if (view.text != shown || selectedClauseRange(view) != latestView?.let(::selectedClauseRange)) {
+                        input.setComposingText(composingText(view), 1)
+                        caret.replaced(shown.length, view.text.length)
+                        shown = view.text
+                    }
                 } else if (composing) {
                     input.setComposingText("", 1)
                     caret.replaced(shown.length, 0)
@@ -146,8 +149,8 @@ internal class CoreInputAdapter(
     }
 
     /** Moves the cursor [count] UTF-16 units to the left of where the last commit left it. */
-    private fun moveCaretBack(input: InputConnection, count: Int) {
-        val extracted = input.getExtractedText(ExtractedTextRequest(), 0)
+    private fun moveCaretBack(input: InputConnection, count: Int, readable: Boolean) {
+        val extracted = if (readable) input.getExtractedText(ExtractedTextRequest(), 0) else null
         if (extracted != null && extracted.selectionStart >= 0) {
             val position = (extracted.startOffset + extracted.selectionStart - count).coerceAtLeast(0)
             input.setSelection(position, position)

@@ -210,6 +210,40 @@ internal static class ImeContractTests
     }
 
     [Test]
+    public static void FlickKana_IsAnAtomicReadingAndCanBeModifiedBeforeCommit()
+    {
+        var front = new Front { SendsImeOpen = false, ShowTypingCandidates = true };
+        JsonElement Flick(KanaKeyAction action, char kana = '\0') =>
+            front.Event("KeyPressed", extra: $",\"key\":{{\"kanaAction\":\"{action}\",\"ch\":{(int)kana}}}");
+        Flick(KanaKeyAction.Insert, 'き');
+        Flick(KanaKeyAction.Insert, 'つ');
+        Flick(KanaKeyAction.Small);
+        Assert.Equal("きっ", front.Composition["t1"]);
+        Flick(KanaKeyAction.Insert, 'て');
+        Assert.Equal("きって", front.Composition["t1"]);
+        front.Key('\b');
+        Assert.Equal("きっ", front.Composition["t1"]);
+        front.Key('\n');
+        Assert.Equal("きっ", front.Document);
+        Flick(KanaKeyAction.Cycle);
+        Assert.Equal("きっ", front.Document);
+        Flick(KanaKeyAction.Insert, 'は');
+        Flick(KanaKeyAction.Voiced);
+        Assert.Equal("ば", front.Composition["t1"]);
+        Flick(KanaKeyAction.SemiVoiced);
+        Assert.Equal("ぱ", front.Composition["t1"]);
+    }
+
+    [Test]
+    public static void FlickKana_InPasswordFieldIsPassedWithoutComposition()
+    {
+        var front = new Front { SendsImeOpen = false };
+        front.Traits.Add("Password");
+        var output = front.Event("KeyPressed", extra: ",\"key\":{\"kanaAction\":\"Insert\",\"ch\":12387}");
+        AssertPasswordPass(front, output);
+    }
+
+    [Test]
     public static void Type_Convert_Commit_ThenTypeAgain()
     {
         var front = new Front();

@@ -182,6 +182,8 @@ public sealed record ImeKey
 {
     public int Vk { get; init; }
     public int Ch { get; init; }
+    /// <summary>画面上のかなキーで読みを直接入力、または直前のかなを変更する。</summary>
+    public KanaKeyAction? KanaAction { get; init; }
     /// <summary>押した物理キー (OS が分かるフロントだけ)。無ければ、かな配列・SKY 配列は Vk の位置のキーとみなす。</summary>
     public PhysicalKey? Physical { get; init; }
     public bool Shift { get; init; }

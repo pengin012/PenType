@@ -294,6 +294,9 @@ internal static partial class CompositionText
 
     public static CompositionTextState AppendKana(CompositionTextState state, char raw, char kana) => CompositionText.Add(state, new TypedKey.Kana(raw, kana));
 
+    public static CompositionTextState AppendFlickKana(CompositionTextState state, char kana) =>
+        Add(state, new TypedKey.FlickKana(kana));
+
     /// <summary>キー以外から入った読み (選んだ候補の読みなど) を足す。</summary>
     public static CompositionTextState AppendReading(CompositionTextState state, string kana) => kana.Aggregate(state, (s, c) => CompositionText.Add(s, new TypedKey.Reading(c)));
 

@@ -48,6 +48,15 @@ class FieldPolicyTest {
         assertEquals(listOf("Password", "Private"), traits(text(InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD), privateFlag))
     }
 
+    @Test fun protectedFieldsDoNotReadEditorContextEvenWhenEnabled() {
+        val text = InputType.TYPE_CLASS_TEXT
+        assertEquals(true, fieldPolicy(text, 0).mayReadEditor(contextEnabled = true))
+        assertEquals(false, fieldPolicy(text, 0).mayReadEditor(contextEnabled = false))
+        assertEquals(false, fieldPolicy(text, 0, privateMode = true).mayReadEditor(contextEnabled = true))
+        assertEquals(false, fieldPolicy(text, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING).mayReadEditor(contextEnabled = true))
+        assertEquals(false, fieldPolicy(text or InputType.TYPE_TEXT_VARIATION_PASSWORD, 0).mayReadEditor(contextEnabled = true))
+    }
+
     @Test fun enter_action_follows_the_field() {
         assertEquals(EditorInfo.IME_ACTION_SEARCH, enterAction(EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI))
         assertEquals(null, enterAction(EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_ENTER_ACTION))

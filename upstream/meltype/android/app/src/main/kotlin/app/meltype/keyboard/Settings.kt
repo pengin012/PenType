@@ -50,7 +50,17 @@ class Settings(private val context: Context) {
         get() = prefs.getString(KEY_BACKGROUND, null)
         set(value) { prefs.edit().putString(KEY_BACKGROUND, value).apply() }
 
+    var privateMode: Boolean
+        get() = prefs.getBoolean(KEY_PRIVATE_MODE, false)
+        set(value) { prefs.edit().putBoolean(KEY_PRIVATE_MODE, value).apply() }
+
+    var readEditorContext: Boolean
+        get() = prefs.getBoolean(KEY_EDITOR_CONTEXT, true)
+        set(value) { prefs.edit().putBoolean(KEY_EDITOR_CONTEXT, value).apply() }
+
     companion object {
+        const val KEY_PRIVATE_MODE = "private_mode"
+        const val KEY_EDITOR_CONTEXT = "read_editor_context"
         const val KEY_FLICK = "flick_enabled"
         const val KEY_BACKGROUND = "background_uri"
         const val KEY_EMOJI_ENABLED = "emoji_enabled"
