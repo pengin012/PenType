@@ -6,6 +6,8 @@
 # 前の版の Meltype は -UpdateLog にログの場所を渡す。
 param([string]$UpdateLog)
 
+throw 'PenType: このスクリプトは Meltype の既存環境を変更するため停止しています。PenType 専用の Windows パッケージを使用してください。'
+
 $ErrorActionPreference = 'Stop'
 $setup = Get-ChildItem -LiteralPath $PSScriptRoot -Filter 'Meltype-*-setup.exe' -File | Select-Object -First 1
 if (-not $setup) { throw "インストーラーがありません: $PSScriptRoot" }

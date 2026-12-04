@@ -14,6 +14,8 @@ param(
     [string]$Log
 )
 
+throw 'PenType: このスクリプトは Meltype の既存環境を変更するため停止しています。PenType 専用の Windows パッケージを使用してください。'
+
 $ErrorActionPreference = 'Stop'
 # 32 ビットの PowerShell で動いていても、64 ビットの Program Files と regsvr32 を使う。
 # 環境変数 (ProgramW6432・SystemRoot など) はユーザーが上書きでき、管理者として動くこのスクリプトにも引き継がれるので使わない

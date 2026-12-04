@@ -6,6 +6,8 @@
 # -NoIme: Meltype IME を新しく登録しない (変換ボックスで入力する方式だけ。管理者権限が要らない)。登録済みなら、インストーラーが更新する
 param([switch]$NoIme)
 
+throw 'PenType: このスクリプトは Meltype の既存環境を変更するため停止しています。PenType 専用の Windows パッケージを使用してください。'
+
 $ErrorActionPreference = 'Stop'
 
 # Meltype IME の DLL は、この PC に登録するものだけビルドする (x64 の PC に ARM64 のビルドツールを求めない)。

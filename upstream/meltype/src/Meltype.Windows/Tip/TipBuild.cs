@@ -27,6 +27,8 @@ internal sealed class TipBuild(string folder, Architecture os)
         .Where(pair => pair.hash is not null)
         .ToDictionary(pair => pair.arch, pair => pair.hash!);
 
+    public bool IsComplete => _hashes.Count == Architectures(os).Length;
+
     /// <summary>要求 (<see cref="TipRequest"/> の JSON) を送ってきた impl が、同梱の impl と同じビルドか。変換の結果を待つ要求 (wait) は照合しない。</summary>
     public bool Matches(string request)
     {

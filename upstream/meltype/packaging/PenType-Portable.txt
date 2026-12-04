@@ -1,0 +1,11 @@
+PenType Alpha v4.0 Windows x64 テスト版
+
+ZIP をフォルダーごと展開し、PenType.exe を開きます。
+通知領域にある PenType のアイコンを右クリックすると、設定・辞書と入力の有効化を選べます。
+初回起動は一時停止中です。有効化すると、変換ボックスを使う入力方式で試せます。
+対応する PenType IME の追加セットアップを実行すると、Windows の標準入力方式としても試せます。
+Windows の「時刻と言語」→「言語と地域」→「日本語」のオプションで PenType をキーボードに追加します。
+通知領域のメニューから「PenType IME」を選び、Win + Space で PenType に切り替えます。
+設定と辞書は PenType.exe の隣の data フォルダーに入ります。
+出典は NOTICES.md、同梱のライブラリと辞書の通知は ThirdParty と mozc フォルダーで確認できます。
+不具合の報告先は https://github.com/pengin012/PenType/issues です。

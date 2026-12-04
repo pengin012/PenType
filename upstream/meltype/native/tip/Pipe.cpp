@@ -9,9 +9,9 @@
 namespace meltype {
 namespace {
 
-// \\.\pipe\Meltype.Tip.<ユーザーの SID> (Meltype.exe の TipServer.PipeName と同じ)
+// \\.\pipe\PenType.Tip.<ユーザーの SID> (Meltype.exe の TipServer.PipeName と同じ)
 std::wstring PipeName() {
-    std::wstring name = L"\\\\.\\pipe\\Meltype.Tip.";
+    std::wstring name = L"\\\\.\\pipe\\PenType.Tip.";
     HANDLE token = nullptr;
     if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return name + L"user";
     DWORD size = 0;

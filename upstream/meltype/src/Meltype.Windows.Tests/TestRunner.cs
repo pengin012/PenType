@@ -17,7 +17,7 @@ internal static class TestRunner
             var environment = Diagnostics.ReportInfo.Environment(Config.Settings.Load(Config.AppPaths.ConfigFile));
             Console.WriteLine(environment);
             Console.WriteLine();
-            Console.WriteLine(AppInfo.GitHubReportUrl("2-misdetection.yml", environment));
+            Console.WriteLine(AppInfo.IssuesUrl);
             return 0;
         }
         // henkan-test / japanese-henkan-test を Windows で。Mozc は MELTYPE_MOZC、無ければ native\mozc\bin のもの。

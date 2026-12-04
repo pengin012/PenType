@@ -25,7 +25,8 @@ internal static class AboutPage
             await owner.Launcher.LaunchUriAsync(new Uri(repository)));
         var notices = SettingEditors.Button("出典とライセンス", async () =>
         {
-            var local = new FileInfo(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Resources", "NOTICES.md")));
+            var bundleResources = OperatingSystem.IsMacOS() ? Path.Combine("..", "Resources") : ".";
+            var local = new FileInfo(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, bundleResources, "NOTICES.md")));
             if (local.Exists && await owner.Launcher.LaunchFileInfoAsync(local)) return;
             await owner.Launcher.LaunchUriAsync(new Uri(repository + "/blob/main/NOTICES.md"));
         });

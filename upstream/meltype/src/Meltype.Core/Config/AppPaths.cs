@@ -6,7 +6,8 @@ namespace Meltype.Config;
 /// <summary>通常版とポータブル版でデータの保存先を切り替える。</summary>
 public static class AppPaths
 {
-    private static string PortableMarker => OperatingSystem.IsMacOS() ? "PenType.portable" : "Meltype.portable";
+    private static bool UsesPenTypeIdentity => OperatingSystem.IsMacOS() || OperatingSystem.IsWindows();
+    private static string PortableMarker => UsesPenTypeIdentity ? "PenType.portable" : "Meltype.portable";
 
     /// <summary>app フォルダーにポータブル版のマーカーがあれば有効。</summary>
     public static bool IsPortable { get; } = File.Exists(Path.Combine(AppContext.BaseDirectory, PortableMarker));
@@ -17,22 +18,22 @@ public static class AppPaths
     /// </summary>
     public static string DataDirectory { get; } = ResolveDataDirectory(
         IsPortable,
-        Environment.GetEnvironmentVariable(OperatingSystem.IsMacOS() ? "PENTYPE_DATA_DIR" : "MELTYPE_DATA_DIR"),
+        Environment.GetEnvironmentVariable(UsesPenTypeIdentity ? "PENTYPE_DATA_DIR" : "MELTYPE_DATA_DIR"),
         AppContext.BaseDirectory,
         LocalAppData,
-        OperatingSystem.IsMacOS());
+        UsesPenTypeIdentity);
 
     // DoNotVerify が無いと、Unix ではフォルダー (~/.local/share) が無いときに空文字列を返し、保存先が相対パスになる (#2202)
     private static string LocalAppData =>
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
 
-    internal static string ResolveDataDirectory(bool isPortable, string? overrideDirectory, string appBaseDirectory, string localAppDataDirectory, bool isMacOS = false)
+    internal static string ResolveDataDirectory(bool isPortable, string? overrideDirectory, string appBaseDirectory, string localAppDataDirectory, bool usePenTypeIdentity = false)
     {
         if (overrideDirectory is { Length: > 0 })
             return overrideDirectory;
         if (isPortable)
             return Path.Combine(appBaseDirectory, "data");
-        return Path.Combine(localAppDataDirectory, isMacOS ? "PenType" : "Meltype");
+        return Path.Combine(localAppDataDirectory, usePenTypeIdentity ? "PenType" : "Meltype");
     }
 
     /// <summary>
@@ -55,7 +56,7 @@ public static class AppPaths
     public static void MigrateFromOldName()
     {
         // PenType は別製品なので、既存の AutoIME のデータを移動しない。
-        if (IsPortable || OperatingSystem.IsMacOS()) return;
+        if (IsPortable || UsesPenTypeIdentity) return;
         try
         {
             if (Directory.Exists(DataDirectory) || !Directory.Exists(OldDataDirectory)) return;
