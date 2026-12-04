@@ -142,6 +142,15 @@ class KeyboardView(context: Context) : View(context) {
     private var pressed: Key? = null
     private var downX = 0f
     private var downY = 0f
+    private val flickPopup = FlickGuidePopup(context)
+    private var flickDirection = Direction.TAP
+    private val showFlickGuide = Runnable {
+        val key = pressed
+        val action = key?.action as? KeyAction.Flick
+        if (key != null && action != null && holds(key)) {
+            flickPopup.show(this, downX, downY, minOf(cellW, cellH), action.choices, flickDirection)
+        }
+    }
 
     private val cursorGesture = SpaceCursorGesture(SpaceCursorGesture.STEP_DP * density)
     private val longPress = Runnable {
@@ -272,15 +281,7 @@ class KeyboardView(context: Context) : View(context) {
                 }
                 textPaint.getFontMetrics(fm)
                 canvas.drawText(label, rect.centerX(), rect.centerY() - (fm.ascent + fm.descent) / 2, textPaint)
-                if (action is KeyAction.Flick && rect.width() >= 40f * density) {
-                    textPaint.color = palette.subText
-                    textPaint.textSize = 10f * density
-                    val choices = action.choices
-                    canvas.drawText(choices[1], rect.left + 9f * density, rect.centerY() + 3f * density, textPaint)
-                    canvas.drawText(choices[2], rect.centerX(), rect.top + 11f * density, textPaint)
-                    canvas.drawText(choices[3], rect.right - 9f * density, rect.centerY() + 3f * density, textPaint)
-                    canvas.drawText(choices[4], rect.centerX(), rect.bottom - 4f * density, textPaint)
-                }
+
             }
         }
     }
@@ -360,6 +361,8 @@ class KeyboardView(context: Context) : View(context) {
         pressed = k
         if (k == null) return false
         downX = x; downY = y
+        flickDirection = Direction.TAP
+        if (k.action is KeyAction.Flick) postDelayed(showFlickGuide, 180)
         KeyFeedback.play(this, hapticEnabled, KeyFeedback.Kind.TAP)
         val action = k.action
         when {
@@ -381,6 +384,15 @@ class KeyboardView(context: Context) : View(context) {
             return
         }
         when (k.action) {
+            is KeyAction.Flick -> {
+                val direction = Direction.fromDelta(x - downX, y - downY, minOf(cellW, cellH) * 0.25f)
+                if (direction != flickDirection) {
+                    flickDirection = direction
+                    removeCallbacks(showFlickGuide)
+                    showFlickGuide.run()
+                    flickPopup.select(direction)
+                }
+            }
             KeyAction.Space -> {
                 val steps = cursorGesture.move(x, y)
                 if (steps != 0) listener?.onCursorMove(steps)
@@ -430,6 +442,8 @@ class KeyboardView(context: Context) : View(context) {
         spaceMenuOpened = false
         repeater.stop()
         removeCallbacks(longPress)
+        removeCallbacks(showFlickGuide)
+        flickPopup.dismiss()
         cursorGesture.cancel()
         if (pressed != null) { pressed = null; invalidate() }
     }
