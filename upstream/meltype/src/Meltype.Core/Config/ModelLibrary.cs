@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Meltype Contributors
 
+using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -28,7 +29,7 @@ public sealed class ModelLibrary(string dataDirectory)
             if (PathFor(id) is not { } model || !File.Exists(model)) continue;
             try
             {
-                if (File.ReadAllLines(Path.Combine(directory, Metadata)) is [var name, var digest] && digest.Length == 64)
+                if (File.ReadAllLines(Path.Combine(directory, Metadata)) is [var name, var digest] && IsSha256(digest))
                     entries.Add(new Entry(id, name, digest));
             }
             catch (Exception ex) when (DataFile.IsFileError(ex)) { }
@@ -36,14 +37,23 @@ public sealed class ModelLibrary(string dataDirectory)
         return entries.OrderBy(e => e.Name, StringComparer.CurrentCulture).ToArray();
     }
 
-    public async Task<Entry> ImportAsync(Stream source, string displayName, CancellationToken cancellationToken = default)
+    private static bool IsSha256(string digest) => digest.Length == 64 && digest.All(char.IsAsciiHexDigit);
+
+    public async Task<Entry> ImportAsync(Stream source, string displayName, string? expectedSha256 = null,
+        CancellationToken cancellationToken = default)
     {
+        expectedSha256 = expectedSha256?.Trim();
+        if (!string.IsNullOrEmpty(expectedSha256) && !IsSha256(expectedSha256))
+            throw new InvalidDataException("SHA-256 は 64 桁の 16 進数で指定してください。");
         var name = string.Concat(displayName.Where(c => !char.IsControl(c))).Trim();
         if (name.Length == 0) name = "GGUF";
         if (name.Length > 120) name = name[..120];
         var header = new byte[24];
         await source.ReadExactlyAsync(header, cancellationToken);
         if (!header.AsSpan(0, 4).SequenceEqual("GGUF"u8)) throw new InvalidDataException("GGUF のモデルファイルを選んでください。");
+        if (BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(4)) is not (2 or 3) ||
+            BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(8)) == 0)
+            throw new InvalidDataException("GGUF v2 または v3 のモデルファイルを選んでください。");
 
         var id = Guid.NewGuid().ToString("N");
         var pending = Path.Combine(_root, $".import-{id}");
@@ -64,6 +74,8 @@ public sealed class ModelLibrary(string dataDirectory)
                 }
             }
             var digest = Convert.ToHexStringLower(hash.GetHashAndReset());
+            if (!string.IsNullOrEmpty(expectedSha256) && !string.Equals(expectedSha256, digest, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"SHA-256 が一致しません。選んだファイルの SHA-256 は {digest} です。");
             await File.WriteAllTextAsync(Path.Combine(pending, Metadata), $"{name}\n{digest}\n", Encoding.UTF8, cancellationToken);
             Directory.Move(pending, Path.Combine(_root, id));
             return new Entry(id, name, digest);

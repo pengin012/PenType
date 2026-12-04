@@ -1,6 +1,6 @@
 # 開発状況 — Alpha v4.0
 
-macOS と Android の試用ビルドを開発しています。Windows x64 のポータブル版は [PR #4](https://github.com/pengin012/PenType/pull/4) で検証中です。
+macOS と Android の試用ビルドを開発しています。Windows x64 のポータブル版は、Windows CI の自己テストを通過しました。専用セットアップと標準入力方式（TSF）はドラフトで確認できます。[ポータブル版](https://github.com/pengin012/PenType/actions/runs/47331076839) · [セットアップ](https://github.com/pengin012/PenType/pull/6) · [TSF](https://github.com/pengin012/PenType/pull/7)
 
 ## 必要なもの
 
@@ -63,6 +63,8 @@ GitHub Actions の [Android alpha build](https://github.com/pengin012/PenType/ac
 ## デスクトップのモデル設定
 
 設定アプリの「モデル」では Mozc のみ、同梱の Zenzai、取り込んだ GGUF を選べます。「セキュリティ」でローカルモデルを許可すると、GGUF を複数登録できます。任意の `llama-server` を実行する許可は別のスイッチです。試験設定の「追加モデル」では、主モデルと別のモデルに同じ読みを依頼し、文節が合う候補を追加します。GGUF の取り込みはファイル形式の目印を検査し、SHA-256 を表示します。対応しているモデルかどうかは実行時に決まります。
+
+配布元が SHA-256 を公開している場合は、「モデル」に入力するとファイル全体の一致を確認してから取り込めます。「セキュリティ」で、新規の取り込みすべてに SHA-256 を必須にできます。
 
 同梱されていないランナーを使う場合は、信頼できる `llama-server` を用意して「変換」でパスを選びます。旧版のモデルパスを使っていた場合は、「モデル」から改めて取り込んでください。Android はこの段階では端末内の Mozc を使います。
 

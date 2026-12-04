@@ -43,6 +43,11 @@ internal static class ModelsPage
         };
 
         var import = new Button { Content = "GGUF を取り込む…", IsEnabled = settings.AllowImportedModels };
+        var checksum = new TextBox
+        {
+            PlaceholderText = settings.RequireModelImportChecksum ? "配布元の SHA-256（必須）" : "配布元の SHA-256（任意）",
+            IsEnabled = settings.AllowImportedModels,
+        };
         import.Click += async (_, _) =>
         {
             import.IsEnabled = false;
@@ -54,9 +59,15 @@ internal static class ModelsPage
                     FileTypeFilter = [new FilePickerFileType("GGUF モデル") { Patterns = ["*.gguf"] }],
                 });
                 if (files.Count != 1 || !store.Current.AllowImportedModels) return;
+                var expected = checksum.Text;
+                if (store.Current.RequireModelImportChecksum && string.IsNullOrWhiteSpace(expected))
+                {
+                    Pages.Show(message, "配布元で確認した SHA-256 を入力してください。", error: true);
+                    return;
+                }
                 Pages.Show(message, "モデルをコピーしています…");
                 await using var stream = await files[0].OpenReadAsync();
-                var entry = await library.ImportAsync(stream, files[0].Name);
+                var entry = await library.ImportAsync(stream, files[0].Name, expected);
                 store.Edit(next =>
                 {
                     if (!next.AllowImportedModels) return;
@@ -86,7 +97,7 @@ internal static class ModelsPage
                 Pages.Hint("Zenzai は互換性のある llama-server が必要です。利用できない場合は Mozc で変換します。")),
             Pages.Card(Pages.Heading("追加モデル（試験機能）"), secondary,
                 Pages.Hint("２つのモデルを同時に動かし、追加モデルの結果を候補に加えます。メモリ使用量が増えます。")),
-            Pages.Card(Pages.Heading("ローカルモデル"), import,
-                Pages.Hint("「セキュリティ」で取り込みを許可し、手元のファイルを選びます。モデルは本体のデータフォルダーにコピーされます。"), message));
+            Pages.Card(Pages.Heading("ローカルモデル"), checksum, import,
+                Pages.Hint("「セキュリティ」で取り込みを許可し、手元のファイルを選びます。SHA-256 を指定した場合は、一致を確認してから保存します。"), message));
     }
 }

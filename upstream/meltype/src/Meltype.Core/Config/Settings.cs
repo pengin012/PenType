@@ -356,6 +356,10 @@ public sealed class Settings
      Description("利用者が選んでデータフォルダーにコピーした GGUF を読み込みます。既定では同梱モデルだけを許可します。")]
     public bool AllowImportedModels { get; set; }
 
+    [Category("セキュリティ"), DisplayName("モデルの取り込み時に SHA-256 を必須にする"),
+     Description("新たに GGUF を取り込むときは配布元で確認した SHA-256 が必要になります。すでに取り込んだモデルの選択には影響しません。端末全体の設定です。")]
+    public bool RequireModelImportChecksum { get; set; }
+
     [Category("セキュリティ"), DisplayName("外部のモデル実行ファイルを許可する"),
      Description("自分で指定した llama-server は実行ファイルです。信頼しているファイルを用意した場合にだけ有効にしてください。")]
     public bool AllowExternalModelRunner { get; set; }
@@ -713,7 +717,7 @@ public sealed class Settings
     private static readonly string[] LocalKeys =
     [
         nameof(ZenzaiServerPath), nameof(ZenzaiModelPath), nameof(ZenzaiDevice),
-        nameof(PrivateInputMode), nameof(AllowImportedModels), nameof(AllowExternalModelRunner),
+        nameof(PrivateInputMode), nameof(AllowImportedModels), nameof(RequireModelImportChecksum), nameof(AllowExternalModelRunner),
         nameof(FileLog), nameof(LogTypedText), nameof(AllowInjectedInput),
     ];
 
