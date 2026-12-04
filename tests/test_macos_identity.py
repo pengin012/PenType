@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 PenType Contributors
 """Cross-check macOS identifiers without installing an input method."""
+import os
 from pathlib import Path
 import plistlib
 import subprocess
+import tempfile
 import unittest
 
 MAC = Path(__file__).resolve().parents[1] / 'upstream' / 'meltype' / 'mac'
@@ -40,6 +42,30 @@ class MacIdentityTests(unittest.TestCase):
         result = subprocess.run(['bash', str(MAC / 'build.sh'), '--install'], capture_output=True, text=True)
         self.assertNotEqual(0, result.returncode)
         self.assertIn('インストールは未対応', result.stderr)
+
+    def test_legacy_entry_points_stop_before_modifying_home(self):
+        with tempfile.TemporaryDirectory() as home:
+            marker = Path(home) / 'Applications' / 'Meltype Settings.app' / 'marker'
+            marker.parent.mkdir(parents=True)
+            marker.write_text('existing Meltype')
+            env = {**os.environ, 'HOME': home}
+            for script, args in [
+                ('install.sh', []),
+                ('install-app.sh', ['source.app', str(marker.parent)]),
+                ('install-app.sh', ['--prepared', 'stage', str(marker.parent), 'manual', 'receipt']),
+                ('install-settings-app.sh', ['source.app']),
+                ('start-input-method.sh', [str(marker.parent)]),
+                ('update.sh', []),
+                ('package.sh', []),
+                ('build-cli.sh', []),
+                ('build-cli.sh', ['--setup', '--install']),
+                ('build-cli.sh', ['--all']),
+            ]:
+                with self.subTest(script=script, args=args):
+                    result = subprocess.run(['bash', str(MAC / script), *args], env=env, capture_output=True, text=True)
+                    self.assertNotEqual(0, result.returncode)
+                    self.assertIn('準備中', result.stderr)
+                    self.assertEqual('existing Meltype', marker.read_text())
 
 
 if __name__ == '__main__':

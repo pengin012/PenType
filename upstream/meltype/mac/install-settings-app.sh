@@ -6,6 +6,9 @@
 # 管理者権限を使わないので /Applications ではなく ~/Applications に入れる。Homebrew の cask は、cask の app で /Applications に入れる。
 #   install-settings-app.sh "Meltype Settings.app"
 set -euo pipefail
+# 旧 Meltype のパスと識別子を使うため、分離が終わるまで直接実行も止める。
+echo 'PenType の macOS インストール・更新・配布はまだ準備中です。' >&2
+exit 1
 source_app="$1"
 [[ -d "$source_app" ]] || { echo "Missing app: $source_app" >&2; exit 1; }
 target="$HOME/Applications/Meltype Settings.app"

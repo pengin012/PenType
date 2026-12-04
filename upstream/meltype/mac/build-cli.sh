@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Meltype Contributors
 #
-# Mac の CLI から Meltype をテスト・ビルド・インストールする入口。
-#   mac/build-cli.sh --setup --test --install
+# Mac の CLI からテスト・ビルドする入口。インストールは未対応。
+#   mac/build-cli.sh --test
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -23,19 +23,19 @@ Options:
   --setup       Install .NET 11 SDK into ~/.dotnet if dotnet is missing.
   --test        Run Meltype.Core.Tests and the Mac shortcut tests.
   --build       Build mac/build/Meltype.app without installing it.
-  --install     Build and install Meltype.app into ~/Library/Input Methods.
-  --all         Run --test --install. This is the default.
+  --install     Unavailable while PenType installation is under development.
+  --all         Unavailable while PenType installation is under development.
   -h, --help    Show this help.
 
 Before building:
-  --build, --install, and --all (the default) need the Mozc conversion helper.
+  --build needs the Mozc conversion helper.
   Put it in native/mozc/bin/mac/ by following "ビルドする" in mac/README.md.
   --test alone does not need the helper. --setup does not prepare the helper.
 
 Examples:
   mac/build-cli.sh --setup --all
   mac/build-cli.sh --build
-  mac/build-cli.sh --install
+  mac/build-cli.sh --build
 EOF
 }
 
@@ -69,6 +69,11 @@ done
 if [[ $all -eq 1 ]]; then
     test_core=1
     install=1
+fi
+
+if [[ $install -eq 1 ]]; then
+    echo 'PenType の macOS インストールはまだ準備中です。' >&2
+    exit 1
 fi
 
 # テストや SDK のセットアップを始める前に、ビルドに必要なヘルパーを確かめる (#1918)。

@@ -1,0 +1,23 @@
+name: Alpha checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+          dotnet-quality: 'preview'
+      - name: PenType safety checks
+        run: python3 -m unittest discover -s tests -v
+      - name: Core tests
+        working-directory: upstream/meltype
+        run: dotnet run --project src/Meltype.Core.Tests
+      - name: macOS tests
+        working-directory: upstream/meltype/mac
+        run: swift test

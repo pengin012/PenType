@@ -8,6 +8,9 @@
 #   bash "$HOME/Documents/github/other/Meltype/mac/update.sh" --help
 # This updates and starts Meltype. Avoid running while investigating crashes.
 set -euo pipefail
+# 旧 Meltype のパスと識別子を使うため、分離が終わるまで直接実行も止める。
+echo 'PenType の macOS インストール・更新・配布はまだ準備中です。' >&2
+exit 1
 
 here="$(cd "$(dirname "$0")" && pwd)"
 app="$HOME/Library/Input Methods/Meltype.app"

@@ -4,6 +4,9 @@
 
 # ビルド済みのアプリから ZIP または DMG を作る。
 set -euo pipefail
+# 旧 Meltype のパスと識別子を使うため、分離が終わるまで直接実行も止める。
+echo 'PenType の macOS インストール・更新・配布はまだ準備中です。' >&2
+exit 1
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(dirname "$here")"
 [[ -d "$here/build/Meltype.app" && -d "$here/build/Meltype Settings.app" ]] || { echo "Run mac/build-cli.sh --build first." >&2; exit 1; }
