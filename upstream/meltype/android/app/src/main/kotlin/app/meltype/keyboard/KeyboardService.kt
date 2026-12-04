@@ -113,14 +113,14 @@ class KeyboardService : InputMethodService(), KeyListener {
     private var fieldApp: String? = null
 
     /** False for an editor without text of its own (TYPE_NULL): what it returns is not the app's text. */
-    private var fieldReadable = true
+    private var fieldReadable = false
     private val mayReadEditor get() = fieldReadable && policy.mayReadEditor(keyboardSettings.readEditorContext)
 
 
     private fun fieldFacts(): ImeFieldFacts {
         val start = System.nanoTime()
         return coreInput.field(policy.traits, fieldApp.takeUnless { policy.isPrivate }, mayReadEditor, selected = selStart != selEnd).also {
-            if (PerfLog.enabled) PerfLog.event("field", (System.nanoTime() - start) / 1000, it.before?.length ?: -1)
+            if (!policy.isPrivate && PerfLog.enabled) PerfLog.event("field", (System.nanoTime() - start) / 1000, it.before?.length ?: -1)
         }
     }
 
@@ -362,7 +362,7 @@ class KeyboardService : InputMethodService(), KeyListener {
     // 設定が変わったら、開いているキーボードにもすぐ効かせる。弱い参照で持たれるので、フィールドで握る。
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == Settings.KEY_PRIVATE_MODE) currentInputEditorInfo?.let { info ->
-            policy = fieldPolicy(info.inputType, info.imeOptions, keyboardSettings.privateMode)
+            applyEditorPolicy(info)
             if (coreInField && !policy.isPassword) core?.let { coreSend(it, ImeJson.caretMoved(fieldFacts()), moved = true) }
         }
         showLayout()
@@ -381,6 +381,18 @@ class KeyboardService : InputMethodService(), KeyListener {
 
     /** 横向きでも入力欄を全画面にしない（アプリの画面を見ながら打てるようにする）。 */
     override fun onEvaluateFullscreenMode(): Boolean = false
+
+    override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
+        // Selection notifications can arrive before the keyboard view opens.
+        applyEditorPolicy(attribute)
+        super.onStartInput(attribute, restarting)
+    }
+
+    private fun applyEditorPolicy(info: EditorInfo) {
+        policy = fieldPolicy(info.inputType, info.imeOptions, keyboardSettings.privateMode)
+        fieldReadable = info.inputType != InputType.TYPE_NULL
+        fieldApp = info.packageName
+    }
 
     override fun onCreateInputView(): View = try {
         if (nativeCoreUnavailable) buildEmergencyKeyboardView() else buildNormalKeyboardView()
@@ -578,7 +590,7 @@ class KeyboardService : InputMethodService(), KeyListener {
 
     private fun startNormalInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        policy = fieldPolicy(info.inputType, info.imeOptions, keyboardSettings.privateMode)
+        applyEditorPolicy(info)
         // A restart after an external send must not revive a composition the app deleted.
         forgetCompositionIfEditorWasCleared()
         // Also refresh this on every editor focus, not only layout changes.
@@ -591,8 +603,6 @@ class KeyboardService : InputMethodService(), KeyListener {
         // Restarted in the same editor without finishing it: the editor kept the composing text.
         if (coreInput.composing) leaveCore(focusLeft = false)
         imeOptions = info.imeOptions
-        fieldApp = info.packageName
-        fieldReadable = info.inputType != InputType.TYPE_NULL
         selStart = info.initialSelStart
         selEnd = info.initialSelEnd
         caretWatch.reset(selStart, selEnd)
@@ -623,6 +633,8 @@ class KeyboardService : InputMethodService(), KeyListener {
         emojiPanel?.cancelTouch()
         dropComposition()
         leaveField()
+        fieldReadable = false
+        fieldApp = null
         super.onFinishInput()
     }
 
@@ -644,7 +656,7 @@ class KeyboardService : InputMethodService(), KeyListener {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         selStart = newSelStart
         selEnd = newSelEnd
-        if (policy.isPassword) return
+        if (!coreInField || policy.isPassword) return
         // An app-level send can clear the entire editor while leaving IME focus here.
         if (forgetCompositionIfEditorWasCleared()) return
         // Core の書き換えでないキャレットの移動は、Core に知らせる（変換中なら、出ている文字のまま確定させる）。
@@ -668,7 +680,7 @@ class KeyboardService : InputMethodService(), KeyListener {
         } finally {
             connection?.endBatchEdit()
         }
-        if (PerfLog.enabled) {
+        if (!policy.isPrivate && PerfLog.enabled) {
             // key: 指を離した（または繰り返しが起きた）ときから、入力欄への書き込みを呼び終えるまで。
             PerfLog.event("key", (SystemClock.uptimeMillis() - timeMs) * 1000)
             // キーの種類（kana、delete など）まで。どの文字かは出さない。
