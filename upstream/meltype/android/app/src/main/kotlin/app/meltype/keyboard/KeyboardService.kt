@@ -309,6 +309,30 @@ class KeyboardService : InputMethodService(), KeyListener {
     /** キーボードの画面の根と、その中の候補バーとキーの列。下の余白は列に付ける。 */
     private var inputRoot: View? = null
     private var keyColumn: View? = null
+    private var backgroundImage: android.widget.ImageView? = null
+    private var backgroundGeneration = 0
+
+    private fun refreshBackground() {
+        val target = backgroundImage ?: return
+        val uri = Settings(this).backgroundUri
+        val generation = ++backgroundGeneration
+        if (uri == null) { target.setImageDrawable(null); return }
+        worker.execute {
+            val bitmap = try {
+                val source = android.net.Uri.parse(uri)
+                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                contentResolver.openInputStream(source)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+                var sample = 1
+                while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2
+                val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+                contentResolver.openInputStream(source)?.use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
+            } catch (error: Exception) {
+                android.util.Log.w(TAG, "Unable to load keyboard background", error)
+                null
+            }
+            target.post { if (generation == backgroundGeneration && target === backgroundImage) target.setImageBitmap(bitmap) }
+        }
+    }
 
     private var createdAtNanos = 0L
 
@@ -330,6 +354,7 @@ class KeyboardService : InputMethodService(), KeyListener {
     // 設定が変わったら、開いているキーボードにもすぐ効かせる。弱い参照で持たれるので、フィールドで握る。
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         showLayout()
+        refreshBackground()
     }
 
     override fun onDestroy() {
@@ -423,6 +448,13 @@ class KeyboardService : InputMethodService(), KeyListener {
         return FrameLayout(this).apply {
             inputRoot = this
             this.background = ImeGlassSurface.keyboardBackground(this@KeyboardService)
+            val photo = android.widget.ImageView(this@KeyboardService).apply {
+                scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                imageAlpha = 110
+            }
+            backgroundImage = photo
+            addView(photo, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            refreshBackground()
             addView(column, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
             // Top-only, anti-aliased 1dp hairline follows the keyboard's 28dp
             // rounded shoulders, like the user's iOS reference screenshot.
@@ -624,10 +656,19 @@ class KeyboardService : InputMethodService(), KeyListener {
         }
     }
 
+    private var lastFlickKana: String? = null
+
+    private fun typeFlick(kana: String) {
+        val roman = FlickKana.roman(kana) ?: return
+        roman.forEach { typeCharacter(it.code) }
+        lastFlickKana = kana
+    }
+
     private fun handleKey(action: KeyAction, direction: Direction, timeMs: Long) {
         // An error has already put the editor into emergency mode. Never keep typing into it
         // from queued touch events, and never silently fall back to raw/Kotlin input.
         if (nativeCoreUnavailable) return
+        if (action !is KeyAction.Flick && action != KeyAction.FlickModify) lastFlickKana = null
         when (action) {
             is KeyAction.Text -> {
                 val typed = if (nav.current == LayoutId.QWERTY) shift.apply(action.text) else action.text
@@ -636,6 +677,17 @@ class KeyboardService : InputMethodService(), KeyListener {
                     if (core == null) return
                 }
                 if (nav.current == LayoutId.QWERTY) setShift(shift.onCharTyped())
+            }
+            is KeyAction.Flick -> {
+                val value = action.choices.getOrNull(direction.ordinal).orEmpty()
+                if (value.isNotEmpty()) typeFlick(value)
+            }
+            KeyAction.FlickModify -> {
+                val next = lastFlickKana?.let { FlickKana.modified(it) }
+                if (next != null && coreInput.composing) {
+                    coreVirtualKey(0x08)
+                    typeFlick(next)
+                }
             }
             is KeyAction.Romaji -> {
                 val shifted = shift != ShiftState.Off
@@ -778,6 +830,7 @@ class KeyboardService : InputMethodService(), KeyListener {
     private fun renderKeys() {
         val view = keyboardView ?: return
         view.hapticEnabled = Settings(this).hapticEnabled
+        nav.flick = Settings(this).flickEnabled
         val baseLayout = Layouts.of(nav.current)
         val layout = if (Settings(this).emojiEnabled) baseLayout else
             noEmojiLayouts.getOrPut(nav.current) { baseLayout.withoutEmoji() }

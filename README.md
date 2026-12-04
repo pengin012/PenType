@@ -14,7 +14,7 @@ macOS では入力ソース ID、アプリ名、データ保存先を Meltype �
 
 ## Android
 
-Android 版は Meltype の試作を基に、PenType 専用のアプリ ID・名称・アイコンへ分離した初期開発版です。実機試験と完全なビルドの検証はまだ必要です。ビルドには Linux x86_64、Android SDK/NDK、JDK 17、.NET 11 が必要です。手順は [開発状況](STATUS.md) を参照してください。
+Android 版は Meltype の試作を基に、PenType 専用のアプリ ID・名称・アイコンへ分離した初期開発版です。実機での基本的な入力を検証しています。設定の「言語」でフリック入力を選べます。背景画像は「設定」から選択・解除できます。ビルドには Linux x86_64、Android SDK/NDK、JDK 17、.NET 11 が必要です。手順は [開発状況](STATUS.md) を参照してください。
 
 ## 出典とライセンス
 

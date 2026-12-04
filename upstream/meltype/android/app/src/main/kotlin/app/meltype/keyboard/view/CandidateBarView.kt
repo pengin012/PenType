@@ -33,8 +33,7 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
         isHorizontalScrollBarEnabled = false
         overScrollMode = OVER_SCROLL_NEVER
         setBackgroundColor(Color.TRANSPARENT)
-        setPadding((10*density).toInt(), (10*density).toInt(),
-                   (10*density).toInt(), (8*density).toInt())
+        setPadding((6*density).toInt(), 0, (6*density).toInt(), 0)
         clipToPadding = false
         addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
     }
@@ -48,7 +47,7 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
                 val tv = TextView(context).apply {
                     text = c.text
                     contentDescription = "変換候補: " + c.text
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
                     gravity = Gravity.CENTER
                     setPadding(pad, 0, pad, 0)
                     minWidth = (64*density).toInt()

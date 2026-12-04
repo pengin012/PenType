@@ -3,4 +3,12 @@
 package app.meltype.keyboard.input
 
 /** Key press event type for Android soft-key touch dispatch. */
-enum class Direction { TAP }
+enum class Direction { TAP, LEFT, UP, RIGHT, DOWN;
+    companion object {
+        fun fromDelta(dx: Float, dy: Float, threshold: Float): Direction {
+            if (maxOf(kotlin.math.abs(dx), kotlin.math.abs(dy)) < threshold) return TAP
+            return if (kotlin.math.abs(dx) > kotlin.math.abs(dy)) { if (dx < 0) LEFT else RIGHT }
+                else { if (dy < 0) UP else DOWN }
+        }
+    }
+}

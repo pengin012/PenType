@@ -10,8 +10,8 @@ class LayoutsTest {
     private fun names(layout: KeyboardLayout, row: Int) =
         layout.keys.filter { it.row == row }.sortedBy { it.col }.map { it.name }
 
-    @Test fun availableLayoutsContainOnlyQwertyAndSymbols() {
-        assertEquals(setOf(LayoutId.ROMAJI, LayoutId.QWERTY, LayoutId.SYMBOLS, LayoutId.SYMBOLS2),
+    @Test fun availableLayoutsIncludeFlickQwertyAndSymbols() {
+        assertEquals(setOf(LayoutId.ROMAJI, LayoutId.FLICK, LayoutId.QWERTY, LayoutId.SYMBOLS, LayoutId.SYMBOLS2),
             LayoutId.entries.toSet())
         assertEquals(LayoutId.ROMAJI, Layouts.romaji.id)
         assertEquals(LayoutId.QWERTY, Layouts.qwerty.id)
@@ -29,7 +29,7 @@ class LayoutsTest {
     }
     @Test fun supportedLayoutsHaveNonOverlappingKeysAndRepeatOnlyDelete() {
         for (layout in layouts) {
-            assertEquals(10f, layout.columns)
+            assertEquals(if (layout.id == LayoutId.FLICK) 5f else 10f, layout.columns)
             assertEquals(4, layout.rows)
             for (row in 0..3) {
                 val keys = layout.keys.filter { it.row == row }.sortedBy { it.col }

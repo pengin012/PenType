@@ -29,7 +29,7 @@ object KeyboardHeights {
         val row = if (wide) (h * 0.11f).roundToInt().coerceIn(46, 58)
                   else (h * 0.074f).roundToInt().coerceIn(54, 66)
         val bar = if (wide) (h * 0.082f).roundToInt().coerceIn(32, 44)
-                  else (h * 0.09f).roundToInt().coerceIn(70, 76)
+                  else (h * 0.055f).roundToInt().coerceIn(48, 52)
         return if (wide) Metrics(row, bar, 6, 6, 12, 7, 7)
                else Metrics(row, bar, 7, 9, 10, 11, 10)
     }

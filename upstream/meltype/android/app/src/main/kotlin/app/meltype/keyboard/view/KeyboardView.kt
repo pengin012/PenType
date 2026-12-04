@@ -233,7 +233,7 @@ class KeyboardView(context: Context) : View(context) {
             val isPressed = k === pressed
             val action = k.action
             val isPill = action == KeyAction.Enter
-            val isChar = action is KeyAction.Text || action is KeyAction.Romaji || action == KeyAction.Space
+            val isChar = action is KeyAction.Text || action is KeyAction.Romaji || action is KeyAction.Flick || action == KeyAction.Space
             fill.color = when {
                 isPill -> if (isPressed) palette.pillPressed else palette.pill
                 isChar -> if (isPressed) palette.keyPressed else palette.key
@@ -272,6 +272,15 @@ class KeyboardView(context: Context) : View(context) {
                 }
                 textPaint.getFontMetrics(fm)
                 canvas.drawText(label, rect.centerX(), rect.centerY() - (fm.ascent + fm.descent) / 2, textPaint)
+                if (action is KeyAction.Flick && rect.width() >= 40f * density) {
+                    textPaint.color = palette.subText
+                    textPaint.textSize = 10f * density
+                    val choices = action.choices
+                    canvas.drawText(choices[1], rect.left + 9f * density, rect.centerY() + 3f * density, textPaint)
+                    canvas.drawText(choices[2], rect.centerX(), rect.top + 11f * density, textPaint)
+                    canvas.drawText(choices[3], rect.right - 9f * density, rect.centerY() + 3f * density, textPaint)
+                    canvas.drawText(choices[4], rect.centerX(), rect.bottom - 4f * density, textPaint)
+                }
             }
         }
     }
@@ -394,6 +403,10 @@ class KeyboardView(context: Context) : View(context) {
                     listener?.onSpaceLanguageMenuRelease(x, y)
                 }
                 action == KeyAction.Space && cursorGesture.end() -> Unit
+                action is KeyAction.Flick -> {
+                    val direction = Direction.fromDelta(x - downX, y - downY, minOf(cellW, cellH) * 0.25f)
+                    fire(action, direction, time)
+                }
                 SoftKeyTapAcceptance.shouldCommit(
                     sameKey = keyAtPoint(x, y) === k,
                     textKey = action is KeyAction.Romaji || action is KeyAction.Text || action == KeyAction.Space,
