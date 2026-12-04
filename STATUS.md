@@ -51,7 +51,7 @@ Linux x86_64 上で Android SDK、NDK 28.2.13676358、JDK 17、.NET 11 と Pytho
 ```sh
 bash android/tools/build-mozc.sh
 ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash android/tools/build-meltype-native.sh
-(cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug)
+(cd android && bash ./gradlew :app:testDebugUnitTest :app:assembleDebug)
 ```
 
 GitHub Actions の Android alpha build は、デバッグ APK の生成・テスト・識別子・権限を検証し、成功時に一時的な成果物を保存します。デバッグ APK は配布用ではありません。12 キーフリック、実端末での入力・共存、リリース署名は未検証です。
