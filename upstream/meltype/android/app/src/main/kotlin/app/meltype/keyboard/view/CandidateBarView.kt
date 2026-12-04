@@ -14,7 +14,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import app.meltype.keyboard.core.DisplayCandidate
 
-/** 変換候補を横に並べる。高さは候補が空でも変わらない（縦画面 44dp、横画面 36dp）。 */
+/** 変換候補を横に並べる。高さは候補が空でも変わらず、画面サイズに応じて決まる。 */
 class CandidateBarView(context: Context) : HorizontalScrollView(context) {
     var onPick: ((index: Int) -> Unit)? = null
 

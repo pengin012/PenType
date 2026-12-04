@@ -23,10 +23,18 @@ class KeyboardHeightsTest {
         assertTrue(g.rowDp * 4 + g.barDp + g.topDp + g.bottomDp < 250)
     }
 
-    @Test fun tallAndSquareWindowsGetFullSizeKeys() {
-        val portrait = KeyboardHeights.forViewport(410f, 900f)
+    @Test fun portraitPhoneIsCompactAndKeepsUsableTargets() {
+        for (height in listOf(600f, 800f, 900f, 1200f)) {
+            val g = KeyboardHeights.forViewport(410f, height)
+            assertTrue(g.rowDp in 50..56)
+            assertTrue(g.rowDp - g.gapYDp >= 44)
+            assertEquals(44, g.barDp)
+            assertTrue(g.rowDp * 4 + g.barDp + g.topDp + g.bottomDp <= 280)
+        }
+    }
+
+    @Test fun squareWindowRetainsFullSizeKeys() {
         val square = KeyboardHeights.forViewport(820f, 840f)
-        assertTrue(portrait.rowDp >= 54)
         assertTrue(square.rowDp >= 54)
         assertTrue(square.barDp >= 48)
     }
