@@ -1,5 +1,10 @@
 name: Windows alpha portable
 on:
+  push:
+    branches: [codex/v4-windows-setup]
+    paths:
+      - 'upstream/meltype/packaging/**'
+      - '.github/workflows/windows-alpha.yml'
   pull_request:
     paths:
       - 'upstream/meltype/src/**'
