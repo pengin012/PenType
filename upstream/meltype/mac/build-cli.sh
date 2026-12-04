@@ -22,7 +22,7 @@ Usage: mac/build-cli.sh [options]
 Options:
   --setup       Install .NET 11 SDK into ~/.dotnet if dotnet is missing.
   --test        Run Meltype.Core.Tests and the Mac shortcut tests.
-  --build       Build mac/build/Meltype.app without installing it.
+  --build       Build mac/build/PenType.app without installing it.
   --install     Unavailable while PenType installation is under development.
   --all         Unavailable while PenType installation is under development.
   -h, --help    Show this help.

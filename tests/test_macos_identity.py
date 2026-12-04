@@ -67,6 +67,18 @@ class MacIdentityTests(unittest.TestCase):
                     self.assertIn('準備中', result.stderr)
                     self.assertEqual('existing Meltype', marker.read_text())
 
+    def test_test_installer_wont_replace_existing_pentype(self):
+        with tempfile.TemporaryDirectory() as home:
+            app = Path(home) / 'Library' / 'Input Methods' / 'PenType.app'
+            app.mkdir(parents=True)
+            marker = app / 'marker'
+            marker.write_text('existing PenType')
+            result = subprocess.run(['bash', str(MAC / 'install-pentype-test.sh')],
+                                    env={**os.environ, 'HOME': home}, capture_output=True, text=True)
+            self.assertNotEqual(0, result.returncode)
+            self.assertIn('上書きせず', result.stderr)
+            self.assertEqual('existing PenType', marker.read_text())
+
 
 if __name__ == '__main__':
     unittest.main()

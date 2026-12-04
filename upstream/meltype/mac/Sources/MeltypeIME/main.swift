@@ -6,7 +6,7 @@ import InputMethodKit
 
 if CommandLine.arguments.contains("--version") {
     let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
-    print("Meltype \(version)")
+    print("PenType \(version)")
     exit(0)
 }
 

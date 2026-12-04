@@ -316,7 +316,7 @@ final class MeltypeInputController: IMKInputController, ModeServiceTarget {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "io.github.pengin012.PenType.Settings") else {
             let alert = NSAlert()
             alert.messageText = "Meltype の設定アプリが見つかりません"
-            alert.informativeText = "Meltype をインストールし直してください (Meltype Settings.app が ~/Applications に入ります)。"
+            alert.informativeText = "PenType の設定アプリが見つかりません。テスト用インストールを確認してください。"
             alert.runModal()
             return
         }
