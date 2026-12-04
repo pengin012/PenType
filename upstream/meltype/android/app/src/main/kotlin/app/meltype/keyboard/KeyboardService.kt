@@ -697,16 +697,15 @@ class KeyboardService : InputMethodService(), KeyListener {
                 if (nav.current == LayoutId.QWERTY) setShift(shift.onCharTyped())
             }
             is KeyAction.Flick -> {
-                val value = action.choices.getOrNull(direction.ordinal).orEmpty()
-                if (value.isNotEmpty()) {
-                    if (nav.current == LayoutId.ENGLISH_FLICK) {
-                        shift.apply(value).forEach { typeCharacter(it.code) }
-                        if (value.any { it.isLetter() }) setShift(shift.onCharTyped())
-                    } else {
-                        val kana = value.single()
-                        if (kana in 'ぁ'..'ゖ' || kana == 'ー') typeKana(KanaKeyAction.Insert, kana)
-                        else typeCharacter(kana.code)
-                    }
+                val character = action.character(direction) ?: return
+                if (nav.current == LayoutId.ENGLISH_FLICK) {
+                    val typed = if (shift == ShiftState.Off) character else character.uppercaseChar()
+                    typeCharacter(typed.code)
+                    if (character.isLetter()) setShift(shift.onCharTyped())
+                } else if (character in 'ぁ'..'ゖ' || character == 'ー') {
+                    typeKana(KanaKeyAction.Insert, character)
+                } else {
+                    typeCharacter(character.code)
                 }
             }
             KeyAction.Undo -> if (!policy.isPassword) currentInputConnection?.performContextMenuAction(android.R.id.undo) else Unit
@@ -740,7 +739,7 @@ class KeyboardService : InputMethodService(), KeyListener {
             }
             // 連打の間隔は Android の既定のダブルタップの間隔 (ふつう 300ms) に合わせる。
             KeyAction.Shift -> setShift(shift.onShiftPressed(timeMs, ViewConfiguration.getDoubleTapTimeout()))
-            KeyAction.Language -> coreMode(ImeJson::modeToggleRequested)
+            KeyAction.Language -> coreMode(if (nav.japanese) ImeJson::alphanumericModeSelected else ImeJson::japaneseModeSelected)
             is KeyAction.Switch -> screens.switchTo(action.to)
             KeyAction.Emoji -> if (Settings(this).emojiEnabled) screens.openEmoji(timeMs)
             KeyAction.Back -> screens.back()
@@ -796,7 +795,7 @@ class KeyboardService : InputMethodService(), KeyListener {
             selected = nav.current,
             allowEmoji = Settings(this).emojiEnabled,
             onSelectLanguage = { target ->
-                coreMode(if (target == LayoutId.ROMAJI) ImeJson::japaneseModeSelected else ImeJson::alphanumericModeSelected)
+                coreMode(if (target.isJapanese) ImeJson::japaneseModeSelected else ImeJson::alphanumericModeSelected)
             },
             onEmoji = { screens.openEmoji(SystemClock.uptimeMillis()) },
         )

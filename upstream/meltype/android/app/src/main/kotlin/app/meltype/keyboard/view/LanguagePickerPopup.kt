@@ -59,13 +59,13 @@ internal class LanguagePickerPopup(private val context: Context) {
     ): Boolean {
         if (!anchor.isAttachedToWindow) return false
         dismiss()
-        this.selected = if (selected.isJapanese) LayoutId.ROMAJI else LayoutId.QWERTY
+        this.selected = selected
         this.onSelectLanguage = onSelectLanguage
         this.onEmoji = onEmoji
-        items = listOf(
-            Item("日本語（自動判別）", LayoutId.ROMAJI),
-            Item("English", LayoutId.QWERTY),
-        ) + if (allowEmoji) listOf(Item("絵文字", emoji = true)) else emptyList()
+        val languages = if (selected.isFlick) listOf(
+            Item("日本語（フリック）", LayoutId.FLICK), Item("English（フリック）", LayoutId.ENGLISH_FLICK),
+        ) else listOf(Item("日本語（自動判別）", LayoutId.ROMAJI), Item("English", LayoutId.QWERTY))
+        items = languages + if (allowEmoji) listOf(Item("絵文字", emoji = true)) else emptyList()
 
         val palette = Palette.of(context)
         val rowViews = ArrayList<TextView>()

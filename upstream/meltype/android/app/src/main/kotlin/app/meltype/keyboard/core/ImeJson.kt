@@ -87,7 +87,6 @@ internal object ImeJson {
         event("CaretMoved", field) { put("caret", caret()) }
 
     /** あa のキー: 日本語 ⇔ 英数を切り替える。 */
-    fun modeToggleRequested(field: ImeFieldFacts?): String = event("ModeToggleRequested", field) {}
 
     /** 空白キーの長押しのメニューで日本語を選んだ。 */
     fun japaneseModeSelected(field: ImeFieldFacts?): String = event("JapaneseModeSelected", field) {}

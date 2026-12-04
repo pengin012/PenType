@@ -13,6 +13,9 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings as SystemSettings
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.WindowInsets
@@ -20,9 +23,8 @@ import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import android.text.Editable
-import android.text.TextWatcher
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -31,12 +33,8 @@ import android.widget.TextView
 import app.meltype.keyboard.dictionary.TypedReading
 import app.meltype.keyboard.dictionary.CoreUserDictionary
 import app.meltype.keyboard.dictionary.UserWord
-import app.meltype.keyboard.layout.LayoutId
 
-/**
- * Settings screens inspired by the Android keyboard settings information
- * architecture. Only pending setup steps are shown; no tutorial or demo editor.
- */
+/** 設定、初期セットアップ、入力レイアウトの試し打ちを提供する。 */
 class MainActivity : Activity() {
     private val settings by lazy { Settings(this) }
     private val density by lazy { resources.displayMetrics.density }
@@ -449,15 +447,26 @@ class MainActivity : Activity() {
     private fun languages(content: LinearLayout) {
         title(content, "言語")
         card(content, "入力レイアウト") {
-            entry("日本語", if (settings.flickEnabled) "フリック" else "QWERTY（ローマ字）") {
-                choose("日本語の入力", if (settings.flickEnabled) 1 else 0,
-                    listOf("QWERTY（ローマ字）" to { settings.flickEnabled = false },
-                        "フリック（日本語・English）" to { settings.flickEnabled = true }))
+            entry("日本語・English", if (settings.flickEnabled) "フリック" else "QWERTY") {
+                choose("入力レイアウト", if (settings.flickEnabled) 1 else 0,
+                    listOf("QWERTY" to { settings.flickEnabled = false },
+                        "フリック" to { settings.flickEnabled = true }))
             }
-            divider()
-            entry("English", if (settings.flickEnabled) "フリック" else "QWERTY")
         }
-        hint(content, "フリックを選ぶと、英字もフリックで入力できます。日本語入力中は日英の自動判別が働きます。")
+        card(content, "試し打ち") {
+            addView(EditText(this@MainActivity).apply {
+                hint = if (settings.flickEnabled) "きって、がっこう、ぱん、abc" else "ここに入力"
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                setTextColor(theme.text)
+                setHintTextColor(theme.secondary)
+                minHeight = dp(56)
+                setPadding(dp(18), dp(12), dp(18), dp(12))
+            }, LinearLayout.LayoutParams(-1, -2))
+        }
+        if (settings.flickEnabled) {
+            hint(content, "かなを入力してから「゛小」を左で濁点、右で半濁点、上で小文字に。左下の「あa1」で英字フリックに切り替えます。")
+        }
     }
 
     private fun general(content: LinearLayout) {

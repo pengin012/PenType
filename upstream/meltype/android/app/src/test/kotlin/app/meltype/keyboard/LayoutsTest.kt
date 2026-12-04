@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Meltype Contributors
 package app.meltype.keyboard
 
+import app.meltype.keyboard.input.Direction
 import app.meltype.keyboard.layout.*
 import kotlin.test.*
 
@@ -23,13 +24,27 @@ class LayoutsTest {
         assertEquals(listOf("記号","、","空白","。","確定"), names(Layouts.romaji, 3))
         assertEquals(listOf("記号",",","空白",".","確定"), names(Layouts.qwerty, 3))
     }
-    @Test fun flickHasGboardStyleKanaAndNavigation() {
+    @Test fun kanaFlickReachesTsuAndTheModifier() {
         assertEquals(listOf("あ", "か", "さ"), (1..3).map { Layouts.flick.keyAt(it + .5f, .5f)!!.label })
         assertEquals(listOf("゛小", "わ", "、"), (1..3).map { Layouts.flick.keyAt(it + .5f, 3.5f)!!.label })
         assertEquals(KeyAction.Delete, Layouts.flick.keyAt(4.5f, .5f)!!.action)
         assertEquals(KeyAction.Space, Layouts.flick.keyAt(4.5f, 2.5f)!!.action)
         assertEquals(KeyAction.Enter, Layouts.flick.keyAt(4.5f, 3.5f)!!.action)
         assertEquals(1, Layouts.flick.keys.count { it.action == KeyAction.Enter })
+        val ta = assertIs<KeyAction.Flick>(Layouts.flick.keyAt(1.5f, 1.5f)?.action)
+        assertEquals('つ', ta.character(Direction.UP))
+        assertEquals(KeyAction.FlickModify, Layouts.flick.keyAt(1.5f, 3.5f)?.action)
+    }
+
+    @Test fun englishFlickReachesEveryLetterWithoutMultiTap() {
+        val groups = Layouts.englishFlick.keys.mapNotNull { it.action as? KeyAction.Flick }
+        val letters = groups.flatMap { key -> Direction.entries.mapNotNull(key::character) }.filter(Char::isLetter)
+        assertEquals(('a'..'z').toList(), letters)
+        val abc = groups.first()
+        assertEquals('a', abc.character(Direction.TAP))
+        assertEquals('b', abc.character(Direction.LEFT))
+        assertEquals('c', abc.character(Direction.UP))
+        assertNull(abc.character(Direction.DOWN))
     }
     @Test fun japaneseLettersProduceRomajiEvents() {
         val sent = Layouts.romaji.keys.mapNotNull { (it.action as? KeyAction.Romaji)?.char }.joinToString("")

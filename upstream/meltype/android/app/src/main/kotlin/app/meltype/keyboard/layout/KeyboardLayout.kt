@@ -2,14 +2,17 @@
 // Copyright (C) 2026 Meltype Contributors
 package app.meltype.keyboard.layout
 
+import app.meltype.keyboard.input.Direction
+
 /**
- * 入力配列。日本語は ROMAJI QWERTY、英語は QWERTY。
+ * 文字の配列は、日本語・英語それぞれに QWERTY とフリックを持つ。
  */
 enum class LayoutId {
     ROMAJI, FLICK, QWERTY, ENGLISH_FLICK, SYMBOLS, SYMBOLS2;
 
     val isJapanese: Boolean get() = this == ROMAJI || this == FLICK
     val isEnglish: Boolean get() = this == QWERTY || this == ENGLISH_FLICK
+    val isFlick: Boolean get() = this == FLICK || this == ENGLISH_FLICK
 }
 
 sealed interface KeyAction {
@@ -19,7 +22,9 @@ sealed interface KeyAction {
     /** ローマ字配列の文字キー。[char] は英字の小文字か、- , . のどれか。 */
     data class Romaji(val char: Char) : KeyAction
     /** 文字は中央・左・上・右・下の順。空文字の方向は入力しない。 */
-    data class Flick(val choices: List<String>) : KeyAction
+    data class Flick(val choices: List<String>) : KeyAction {
+        fun character(direction: Direction): Char? = choices.getOrNull(direction.ordinal)?.singleOrNull()
+    }
     data object FlickModify : KeyAction
     data object Undo : KeyAction
     data class Cursor(val steps: Int) : KeyAction
