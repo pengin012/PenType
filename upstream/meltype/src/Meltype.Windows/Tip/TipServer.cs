@@ -55,6 +55,8 @@ internal sealed class TipServer : IDisposable
     /// DLL は入力中だけ、返ったらすぐ次の wait を送る。
     /// </summary>
     private const int ConversionWaitMs = 250;
+    internal const string TextServiceClsid = "932A663E-B7F9-4685-AFB3-86865E4ADFA7";
+    internal const string TextServiceProfile = "E8A22712-0DA4-45B6-9E66-180B05159F14";
 
     /// <summary>Meltype IME が登録されていないと確かに分かるか (レジストリを読めないときは false)。</summary>
     public static bool IsKnownUnregistered => Registration() == false;
@@ -115,9 +117,9 @@ internal sealed class TipServer : IDisposable
     {
         try
         {
-            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\CTF\TIP\{417D801B-A9BD-4C26-BD16-356A825A6998}");
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey($@"SOFTWARE\Microsoft\CTF\TIP\{{{TextServiceClsid}}}");
             if (key is null) return "";
-            using var server = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Classes\CLSID\{417D801B-A9BD-4C26-BD16-356A825A6998}\InprocServer32");
+            using var server = Microsoft.Win32.Registry.LocalMachine.OpenSubKey($@"SOFTWARE\Classes\CLSID\{{{TextServiceClsid}}}\InprocServer32");
             return server?.GetValue(null) is string dll && File.Exists(dll) ? dll : "";
         }
         catch
@@ -139,7 +141,7 @@ internal sealed class TipServer : IDisposable
             foreach (var language in profiles.GetSubKeyNames())
             {
                 using var key = profiles.OpenSubKey(language);
-                if (key?.GetValueNames().Any(name => name.Contains("{417D801B-A9BD-4C26-BD16-356A825A6998}", StringComparison.OrdinalIgnoreCase)) == true) return true;
+                if (key?.GetValueNames().Any(name => name.Contains($"{{{TextServiceClsid}}}", StringComparison.OrdinalIgnoreCase)) == true) return true;
             }
             return false;
         }
@@ -166,8 +168,8 @@ internal sealed class TipServer : IDisposable
         try
         {
             var manager = (ITfInputProcessorProfileMgr)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("33C53A50-F456-4884-B049-85FD643ECFED"))!)!;
-            var clsid = new Guid("417D801B-A9BD-4C26-BD16-356A825A6998");
-            var profile = new Guid("21F643F4-72D5-4946-BF70-0A126AB52D05");
+            var clsid = new Guid(TextServiceClsid);
+            var profile = new Guid(TextServiceProfile);
             // 1 = TF_PROFILETYPE_INPUTPROCESSOR、0x20000000 = TF_IPPMF_FORSESSION、0x4 = TF_IPPMF_DONTCARECURRENTINPUTLANGUAGE
             var hr = manager.ActivateProfile(1, 0x0411, ref clsid, ref profile, IntPtr.Zero, 0x20000000 | 0x4);
             if (hr < 0) Log.Warn($"Meltype IME に切り替えられませんでした (0x{hr:X8})。Win + Space で選んでください。");
@@ -180,7 +182,7 @@ internal sealed class TipServer : IDisposable
     }
 
     /// <summary>パイプの名前。ユーザーごとに分ける (同じ PC の別のユーザーの入力を受け取らないように)。</summary>
-    public static string PipeName => $"Meltype.Tip.{WindowsIdentity.GetCurrent().User?.Value ?? "user"}";
+    public static string PipeName => $"PenType.Tip.{WindowsIdentity.GetCurrent().User?.Value ?? "user"}";
 
     public void Start()
     {
@@ -655,8 +657,8 @@ internal sealed class TipServer : IDisposable
     /// <summary>DLL がそのスレッドに作ったメッセージ用のウィンドウ (TextService::CreateMessageWindow)。</summary>
     private static IntPtr? MessageWindow(uint thread)
     {
-        for (var window = Native.FindWindowExW(Native.HWND_MESSAGE, IntPtr.Zero, "Meltype.Tip.Messages", null); window != IntPtr.Zero;
-             window = Native.FindWindowExW(Native.HWND_MESSAGE, window, "Meltype.Tip.Messages", null))
+        for (var window = Native.FindWindowExW(Native.HWND_MESSAGE, IntPtr.Zero, "PenType.Tip.Messages", null); window != IntPtr.Zero;
+             window = Native.FindWindowExW(Native.HWND_MESSAGE, window, "PenType.Tip.Messages", null))
         {
             if (Native.GetWindowThreadProcessId(window, out _) == thread) return window;
         }

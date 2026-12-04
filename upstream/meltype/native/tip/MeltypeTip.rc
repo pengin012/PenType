@@ -3,7 +3,7 @@
 #include <winver.h>
 
 // 1 つ目のアイコン (言語の切り替えの一覧に出る)
-101 ICON "meltype.ico"
+101 ICON "../../src/Meltype.Windows/PenType.ico"
 
 // DLL の版は Meltype.exe の版とは別に、DLL を変えたときだけ上げる
 // (同じ DLL なら入れ直したときに登録し直さない (管理者権限の確認を出さない) ため、アプリの版を埋め込まない)
@@ -18,10 +18,10 @@ BEGIN
     BLOCK "041104B0"
     BEGIN
       VALUE "CompanyName", "lnkiai"
-      VALUE "FileDescription", "Meltype IME (TSF)"
+      VALUE "FileDescription", "PenType IME (TSF)"
       VALUE "FileVersion", "1.0.0"
       VALUE "LegalCopyright", "Copyright (C) 2026 lnkiai. GPL-3.0-or-later"
-      VALUE "ProductName", "Meltype"
+      VALUE "ProductName", "PenType"
       VALUE "ProductVersion", "1.0.0"
     END
   END

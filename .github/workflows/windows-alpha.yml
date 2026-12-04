@@ -1,20 +1,36 @@
 name: Windows alpha portable
 on:
   push:
-    branches: [codex/v4-windows-setup]
+    branches: [codex/v4-windows-setup, codex/v4-windows-tsf]
     paths:
       - 'upstream/meltype/packaging/**'
+      - 'upstream/meltype/native/tip/**'
       - '.github/workflows/windows-alpha.yml'
   pull_request:
     paths:
       - 'upstream/meltype/src/**'
       - 'upstream/meltype/native/mozc/**'
+      - 'upstream/meltype/native/tip/**'
       - 'upstream/meltype/packaging/**'
       - '.github/workflows/windows-alpha.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  tsf:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check PenType TSF identity
+        run: python -m unittest discover -s tests -p 'test_windows*.py' -v
+      - name: Compile PenType TSF libraries
+        shell: powershell
+        working-directory: upstream/meltype
+        run: .\native\tip\build.ps1 -Architectures x64,x86
   windows:
     # Mozc の固定 Clang と互換性のある Visual Studio 2022 の STL を使用する。
     runs-on: windows-2022
