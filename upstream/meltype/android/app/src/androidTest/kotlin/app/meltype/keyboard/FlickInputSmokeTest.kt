@@ -2,18 +2,23 @@
 // Copyright (C) 2026 Meltype Contributors
 package app.meltype.keyboard
 
+import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import android.text.InputType
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
 import android.view.inputmethod.InputMethodManager
+import android.view.inputmethod.SurroundingText
 import android.widget.EditText
 import androidx.test.platform.app.InstrumentationRegistry
 import app.meltype.keyboard.layout.LayoutId
 import app.meltype.keyboard.view.FlickAlignment
 import app.meltype.keyboard.view.KeyboardView
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.fail
 import org.junit.Test
@@ -27,25 +32,12 @@ class FlickInputSmokeTest {
         settings.flickGuideEnabled = true
         settings.flickAlignment = FlickAlignment.Full
         settings.liveConversionEnabled = false
-        val context = instrumentation.targetContext
-        val activity = instrumentation.startActivitySync(
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-        lateinit var editor: EditText
-        try {
-            instrumentation.runOnMainSync {
-                editor = EditText(activity).apply {
-                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                    imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
-                }
-                activity.setContentView(editor)
-                editor.requestFocus()
+        withEditor({ context ->
+            EditText(context).apply {
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             }
-            eventually("The editor window received focus") { editor.hasWindowFocus() }
-            instrumentation.runOnMainSync {
-                val inputMethod = checkNotNull(activity.getSystemService(InputMethodManager::class.java))
-                inputMethod.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT)
-            }
+        }) { editor ->
             eventually("PenType loaded its native engine") {
                 val service = KeyboardService.activeForSmokeTest?.get()
                 service?.activeKeysForSmokeTest() != null && service.nativeCoreActiveForSmokeTest()
@@ -82,8 +74,115 @@ class FlickInputSmokeTest {
             eventually("English letters and both routes to digits reached the editor") {
                 editor.text.toString() == "っがぱb29"
             }
+        }
+    }
+
+    @Test fun protectedEditorsDoNotExposeTheirContextToTheKeyboard() {
+        settings.flickEnabled = true
+        settings.readEditorContext = true
+        settings.privateMode = false
+        withEditor({ context ->
+            ObservedEditor(context, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        }) { editor ->
+            eventually("Password editor used the English flick layout") { layout() == LayoutId.ENGLISH_FLICK }
+            press("abc", dx = -1)
+            press("abc", dy = 1)
+            eventually("Password characters reached the editor directly") { editor.text.toString() == "probeb2" }
+            instrumentation.runOnMainSync {
+                assertEquals("The keyboard requested password context", 0, editor.reads)
+                assertEquals("Password input used composing text", 0, editor.compositions)
+            }
+        }
+
+        settings.privateMode = true
+        try {
+            withEditor({ context -> ObservedEditor(context, InputType.TYPE_CLASS_TEXT) }) { editor ->
+                eventually("A flick layout opened in private mode") { layout()?.isFlick == true }
+                var english = false
+                instrumentation.runOnMainSync { english = layout() == LayoutId.ENGLISH_FLICK }
+                if (english) press("かな")
+                eventually("The kana layout opened in private mode") { layout() == LayoutId.FLICK }
+                press("た", dy = -1)
+                press("゛小", dy = -1)
+                eventually("Kana still reached the private editor") { editor.text.toString() == "probeっ" }
+                instrumentation.runOnMainSync { assertEquals("The keyboard requested private context", 0, editor.reads) }
+            }
+        } finally {
+            settings.privateMode = false
+        }
+    }
+
+    private fun <T : EditText> withEditor(create: (Context) -> T, run: (T) -> Unit) {
+        val context = instrumentation.targetContext
+        val activity = instrumentation.startActivitySync(
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        var view: T? = null
+        try {
+            instrumentation.runOnMainSync {
+                view = create(activity).also {
+                    activity.setContentView(it)
+                    it.requestFocus()
+                }
+            }
+            val editor = checkNotNull(view)
+            eventually("The editor window received focus") { editor.hasWindowFocus() }
+            instrumentation.runOnMainSync {
+                val inputMethod = checkNotNull(activity.getSystemService(InputMethodManager::class.java))
+                inputMethod.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT)
+            }
+            eventually("PenType received the new editor") {
+                val service = KeyboardService.activeForSmokeTest?.get()
+                service?.activeKeysForSmokeTest() != null &&
+                    service.currentInputEditorInfo?.inputType == editor.inputType
+            }
+            run(editor)
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
+            instrumentation.waitForIdleSync()
+        }
+    }
+
+    private class ObservedEditor(context: Context, type: Int) : EditText(context) {
+        var reads = 0
+            private set
+        var compositions = 0
+            private set
+
+        init {
+            inputType = type
+            setText("probe")
+            setSelection(length())
+        }
+
+        override fun onCreateInputConnection(info: EditorInfo): InputConnection? {
+            val connection = super.onCreateInputConnection(info) ?: return null
+            return object : InputConnectionWrapper(connection, false) {
+                override fun getTextBeforeCursor(length: Int, flags: Int): CharSequence? {
+                    reads++
+                    return super.getTextBeforeCursor(length, flags)
+                }
+
+                override fun getTextAfterCursor(length: Int, flags: Int): CharSequence? {
+                    reads++
+                    return super.getTextAfterCursor(length, flags)
+                }
+
+                override fun getSelectedText(flags: Int): CharSequence? {
+                    reads++
+                    return super.getSelectedText(flags)
+                }
+
+                override fun getSurroundingText(beforeLength: Int, afterLength: Int, flags: Int): SurroundingText? {
+                    reads++
+                    return super.getSurroundingText(beforeLength, afterLength, flags)
+                }
+
+                override fun setComposingText(text: CharSequence, newCursorPosition: Int): Boolean {
+                    if (text.isNotEmpty()) compositions++
+                    return super.setComposingText(text, newCursorPosition)
+                }
+            }
         }
     }
 
