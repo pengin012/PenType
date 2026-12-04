@@ -53,6 +53,16 @@ object Layouts {
         )))
     }
 
+    val flick: KeyboardLayout by lazy {
+        fun kana(vararg chars: String) = key(KeyAction.Flick(chars.toList()), chars[0])
+        KeyboardLayout(LayoutId.FLICK, 5f, 4, build(listOf(
+            0f to listOf(kana("あ", "い", "う", "え", "お"), kana("か", "き", "く", "け", "こ"), kana("さ", "し", "す", "せ", "そ"), symbols(1f), delete()),
+            0f to listOf(kana("た", "ち", "つ", "て", "と"), kana("な", "に", "ぬ", "ね", "の"), kana("は", "ひ", "ふ", "へ", "ほ"), key(KeyAction.FlickModify, "゛小", "濁点・小文字"), space()),
+            0f to listOf(kana("ま", "み", "む", "め", "も"), kana("や", "", "ゆ", "", "よ"), kana("ら", "り", "る", "れ", "ろ"), language(), enter()),
+            0f to listOf(kana("わ", "を", "ん", "ー", "〜"), kana("、", "。", "？", "！", "・"), kana("っ", "ゃ", "ゅ", "ょ", "ー"), space(), enter()),
+        )))
+    }
+
     val symbols: KeyboardLayout by lazy {
         KeyboardLayout(LayoutId.SYMBOLS, 10f, 4, build(listOf(
             0f to texts("1234567890"),
@@ -95,6 +105,7 @@ object Layouts {
 
     fun of(id: LayoutId): KeyboardLayout = when (id) {
         LayoutId.ROMAJI -> romaji
+        LayoutId.FLICK -> flick
         LayoutId.QWERTY -> qwerty
         LayoutId.SYMBOLS -> symbols
         LayoutId.SYMBOLS2 -> symbols2

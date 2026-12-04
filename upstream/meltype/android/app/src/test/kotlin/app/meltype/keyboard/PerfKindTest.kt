@@ -14,7 +14,7 @@ class PerfKindTest {
     }
     @Test fun supportedKeysLogOnlyTheirKindNotUserContent() {
         val kinds = LayoutId.entries.flatMap { Layouts.of(it).keys }.map { perfKind(it.action) }.toSet()
-        assertEquals(setOf("romaji","text","delete","space","enter","shift","switch","back"), kinds)
+        assertEquals(setOf("romaji","text","delete","space","enter","shift","switch","back","flick","flickmodify","language"), kinds)
         assertTrue(kinds.all { name -> name.all { it in 'a'..'z' } })
     }
 }

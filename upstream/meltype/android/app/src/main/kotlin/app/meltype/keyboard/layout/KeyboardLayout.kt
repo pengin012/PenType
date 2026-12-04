@@ -6,9 +6,9 @@ package app.meltype.keyboard.layout
  * 入力配列。日本語は ROMAJI QWERTY、英語は QWERTY。
  */
 enum class LayoutId {
-    ROMAJI, QWERTY, SYMBOLS, SYMBOLS2;
+    ROMAJI, FLICK, QWERTY, SYMBOLS, SYMBOLS2;
 
-    val isJapanese: Boolean get() = this == ROMAJI
+    val isJapanese: Boolean get() = this == ROMAJI || this == FLICK
     val isEnglish: Boolean get() = this == QWERTY
 }
 
@@ -18,6 +18,9 @@ sealed interface KeyAction {
 
     /** ローマ字配列の文字キー。[char] は英字の小文字か、- , . のどれか。 */
     data class Romaji(val char: Char) : KeyAction
+    /** 文字は中央・左・上・右・下の順。空文字の方向は入力しない。 */
+    data class Flick(val choices: List<String>) : KeyAction
+    data object FlickModify : KeyAction
     /** そのまま入力（英字・数字・記号）。 */
     data class Text(val text: String) : KeyAction
     data object Delete : KeyAction { override val repeats get() = true }

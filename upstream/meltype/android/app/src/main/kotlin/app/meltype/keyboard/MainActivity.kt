@@ -426,11 +426,29 @@ class MainActivity : Activity() {
         }
     }
 
+    @Deprecated("Android Activity result callback")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data
+        if (requestCode == 104 && resultCode == RESULT_OK && uri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                settings.backgroundUri = uri.toString()
+                render()
+            } catch (error: SecurityException) {
+                android.widget.Toast.makeText(this, "画像を開けませんでした", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private fun languages(content: LinearLayout) {
         title(content, "言語")
         card(content, "入力レイアウト") {
-            // Japanese and English are QWERTY-only in #1149. Flick design is tracked in #1885.
-            entry("日本語", "QWERTY（ローマ字）")
+            entry("日本語", if (settings.flickEnabled) "フリック" else "QWERTY（ローマ字）") {
+                choose("日本語の入力", if (settings.flickEnabled) 1 else 0,
+                    listOf("QWERTY（ローマ字）" to { settings.flickEnabled = false },
+                        "フリック" to { settings.flickEnabled = true }))
+            }
             divider()
             entry("English", "QWERTY")
         }
@@ -439,6 +457,19 @@ class MainActivity : Activity() {
 
     private fun general(content: LinearLayout) {
         title(content, "設定")
+        card(content, "背景") {
+            entry("背景画像を選ぶ", if (settings.backgroundUri == null) "画像なし" else "画像を設定済み") {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "image/*"
+                }
+                startActivityForResult(intent, 104)
+            }
+            if (settings.backgroundUri != null) {
+                divider()
+                entry("背景画像を解除", "標準の背景に戻す") { settings.backgroundUri = null; render() }
+            }
+        }
         card(content, "キー") {
             entry("日本語入力時のスペース", if (settings.japaneseSpaceFullWidth) "全角" else "半角") {
                 choose("日本語入力時のスペース", if (settings.japaneseSpaceFullWidth) 0 else 1,

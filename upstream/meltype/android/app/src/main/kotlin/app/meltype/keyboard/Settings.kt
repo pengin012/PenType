@@ -42,7 +42,17 @@ class Settings(private val context: Context) {
     fun unregisterChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
         prefs.unregisterOnSharedPreferenceChangeListener(listener)
 
+    var flickEnabled: Boolean
+        get() = prefs.getBoolean(KEY_FLICK, false)
+        set(value) { prefs.edit().putBoolean(KEY_FLICK, value).apply() }
+
+    var backgroundUri: String?
+        get() = prefs.getString(KEY_BACKGROUND, null)
+        set(value) { prefs.edit().putString(KEY_BACKGROUND, value).apply() }
+
     companion object {
+        const val KEY_FLICK = "flick_enabled"
+        const val KEY_BACKGROUND = "background_uri"
         const val KEY_EMOJI_ENABLED = "emoji_enabled"
         const val KEY_HAPTIC_ENABLED = "haptic_enabled"
 
