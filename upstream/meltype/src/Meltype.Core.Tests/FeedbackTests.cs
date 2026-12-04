@@ -24,6 +24,14 @@ internal static class FeedbackTests
     }
 
     [Test]
+    public static void Onomatopoeia_DoesNotSplitAtEnglishPrefix()
+    {
+        // 擬態語の頭が英単語 pet でも途中で切らず、英単語そのものは維持する。
+        TypingHarness.AssertCommitted(("petitto", "ぺちっと"), ("petatto", "ぺたっと"),
+            ("pet", "pet"), ("petit", "petit"), ("petto", "ぺっと"));
+    }
+
+    [Test]
     public static void Issue2463_EnglishMentionsCanBeTurnedOff()
     {
         // #2463: 設定「@ の後ろを英語にする」を OFF にすると、@ の後ろのローマ字も日本語に判定する (日本語の名前でメンションする LINE WORKS・Discord)
