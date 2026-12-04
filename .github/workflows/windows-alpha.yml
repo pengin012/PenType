@@ -1,0 +1,55 @@
+name: Windows alpha portable
+on:
+  pull_request:
+    paths:
+      - 'upstream/meltype/src/**'
+      - 'upstream/meltype/native/mozc/**'
+      - 'upstream/meltype/packaging/**'
+      - '.github/workflows/windows-alpha.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    # Mozc の固定 Clang と互換性のある Visual Studio 2022 の STL を使用する。
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: upstream/meltype
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+          dotnet-quality: preview
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Windows tests
+        run: dotnet run --project src/Meltype.Windows.Tests
+      - name: Restore Windows Mozc helper
+        id: mozc
+        uses: actions/cache@v4
+        with:
+          path: upstream/meltype/native/mozc/bin
+          key: pentype-mozc-win-x64-${{ hashFiles('upstream/meltype/native/mozc/MOZC_COMMIT', 'upstream/meltype/native/mozc/*.cc', 'upstream/meltype/native/mozc/*.ps1', 'upstream/meltype/native/mozc/BUILD.fragment', 'upstream/meltype/dictionaries/**') }}
+      - name: Build Windows Mozc helper
+        if: steps.mozc.outputs.cache-hit != 'true'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bazelisk = Join-Path $env:RUNNER_TEMP 'bazelisk.exe'
+          Invoke-WebRequest -Uri 'https://github.com/bazelbuild/bazelisk/releases/download/v1.29.0/bazelisk-windows-amd64.exe' -OutFile $bazelisk
+          if ((Get-FileHash -LiteralPath $bazelisk -Algorithm SHA256).Hash.ToLowerInvariant() -ne '092a8738d5b41aae7a85c42cc961b1034e3389aba43ffc20c0fabda7b43e095b') {
+            throw 'Bazelisk checksum mismatch.'
+          }
+          .\native\mozc\Build-MozcHelper.ps1 -MozcSource C:\mozc -Python python -Bazelisk $bazelisk -DiskCache C:\bazel-cache
+      - name: Package and verify the portable build
+        shell: pwsh
+        run: .\packaging\Build-PenTypePortable.ps1 -Output (Join-Path $env:RUNNER_TEMP 'PenType-4.0.0-alpha.1-win-x64.zip')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pentype-windows-portable
+          path: ${{ runner.temp }}/PenType-4.0.0-alpha.1-win-x64.zip
+          if-no-files-found: error

@@ -58,6 +58,12 @@ ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash android/tools/build-melt
 
 GitHub Actions の Android alpha build は、デバッグ APK の生成・テスト・識別子・権限を検証し、成功時に一時的な成果物を保存します。デバッグ APK は配布用ではありません。フリック入力と背景画像は実機で基本動作を確認した段階です。フリック入力でも英語候補が混ざる場合があり、端末ごとの動作とリリース署名は引き続き検証が必要です。
 
+## Windows x64 ポータブル版の検証
+
+展開したフォルダーの `PenType.exe` を起動し、通知領域の PenType メニューから設定と入力の有効化を操作します。初回は一時停止で起動します。この試作では変換ボックスから入力します。Windows の入力ソースとして登録する TSF 版は別の段階です。
+
+ソースから作る場合は Windows 上で `native/mozc/Build-MozcHelper.ps1` を実行し、PowerShell 7 で `packaging/Build-PenTypePortable.ps1 -Output PenType-preview.zip` を実行します。Windows の CI でも同じ自己テストを実行して ZIP を作ります。
+
 ## 未完了
 
 - 各 macOS バージョンや実アプリでの入力・共存確認、更新・アンインストールの自動化、署名・公証、配布物の作成。

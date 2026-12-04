@@ -23,7 +23,7 @@ internal static class Pages
         new(SnippetsPage.Title, () => SnippetsPage.Build(owner, store, settings(SnippetsPage.Title))),
         new(LearningPage.Title, () => LearningPage.Build(owner, settings(LearningPage.Title))),
         new("バックアップ", () => BackupPage.Build(owner)),
-        new("Meltype について", () => AboutPage.Build(owner)),
+        new("PenType について", () => AboutPage.Build(owner)),
     ];
 
     /// <summary>ページの見出しと説明を上に置き、続けて parts を縦に並べる。</summary>
