@@ -1,6 +1,6 @@
 # 開発状況 — Alpha v4.0
 
-macOS と Android の試用ビルドを開発しています。Windows x64 のポータブル版は、Windows CI の自己テストを通過しました。専用セットアップと標準入力方式（TSF）はドラフトで確認できます。[ポータブル版](https://github.com/pengin012/PenType/actions/runs/47331076839) · [セットアップ](https://github.com/pengin012/PenType/pull/6) · [TSF](https://github.com/pengin012/PenType/pull/7)
+macOS・Android・Windows x64 の試用ビルドを開発しています。ビルドの入口は [README の試用ビルド](README.md#試用ビルド) にあります。
 
 ## 必要なもの
 
@@ -59,6 +59,14 @@ ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash android/tools/build-melt
 ```
 
 GitHub Actions の [Android alpha build](https://github.com/pengin012/PenType/actions/workflows/android-alpha.yml) は、デバッグ APK の生成・テスト・識別子・権限を検証して成果物に保存します。v4.0 のビルドは CI で検証しています。実機での入力とリリース署名は確認が必要です。
+
+## Windows x64 の試用
+
+1. [Alpha.2 の Actions 実行](https://github.com/pengin012/PenType/actions/runs/47338315603) から `pentype-windows-portable` を取得します。中の ZIP をフォルダーごと展開し、`PenType.exe` を起動します。インストーラーを使う場合は `pentype-windows-setup` を取得します。
+2. 通知領域の PenType から設定を開くか、入力を有効にして変換ボックスで試します。初回起動時は一時停止になっています。
+3. Windows の入力方式として使う場合は、**本体と同じ Actions 実行**の `pentype-windows-ime` を取得し、追加セットアップを実行します。Windows の「時刻と言語」→「言語と地域」で日本語に PenType を追加し、通知領域で「PenType IME」を選んでから Win + Space で切り替えます。
+
+CI ではインストール・アンインストール、既存設定と辞書の保持、IME の登録・解除を検査しています。実際の Windows アプリへの入力は確認中です。[Alpha.3 の統合ドラフト](https://github.com/pengin012/PenType/pull/8)
 
 ## デスクトップのモデル設定
 

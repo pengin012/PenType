@@ -6,6 +6,16 @@ PenType は、プライバシーを重視する日本語入力を目指す開発
 
 交流・フィードバック: [PenType Discord サーバー](https://discord.gg/GZjswwV8kG)
 
+## 試用ビルド
+
+| OS | 入手先 |
+| --- | --- |
+| Android | [Android の Actions](https://github.com/pengin012/PenType/actions/workflows/android-alpha.yml) の `pentype-android-debug` |
+| macOS | [macOS の Actions](https://github.com/pengin012/PenType/actions/workflows/macos-alpha.yml) の `pentype-macos-arm64` または `pentype-macos-x86_64` |
+| Windows x64 | [検証済みの Alpha.2 試用ビルド](https://github.com/pengin012/PenType/actions/runs/47338315603) · [Alpha.3 の統合ドラフト](https://github.com/pengin012/PenType/pull/8) |
+
+Actions の実行ページ下部にある「Artifacts」から取得できます。インストールと更新は [開発状況と手順](STATUS.md) を参照してください。
+
 macOS では入力ソース ID、アプリ名、データ保存先を Meltype と分離しています。専用インストーラーで新規インストールと既存の PenType の更新ができます。入力ソースの切り替えは手動です。
 
 ## ビルドとテスト
