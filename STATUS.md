@@ -1,4 +1,21 @@
-# 開発状況 — Alpha v0.1
+# 開発状況 — Alpha v0.2
+
+## Alpha v0.2 の変更
+
+- macOS の旧インストール・更新・起動補助・配布スクリプトの直接実行を停止。CLI の `--install`・`--all` も準備処理より先に拒否。
+- macOS のサービス表示名を PenType に統一し、Swift テストの不一致を修正。
+- 隔離した HOME で旧経路が既存ファイルを変更せず停止することを確認するテストと GitHub Actions を追加。
+
+### ローカルで検証する
+
+macOS と .NET 11 SDK、Swift が必要です。IME をインストールしないテストです。
+
+```sh
+python3 -m unittest discover -s tests -v
+cd upstream/meltype
+dotnet run --project src/Meltype.Core.Tests
+swift test --package-path mac
+```
 
 ## 実装済みの初期変更
 
@@ -8,7 +25,7 @@
 - Mozkey の方針を参考に、入力した数字が変わる Zenzai 補正を採用せず Mozc へ戻す。
 - 入力文字のログ記録を旧設定にかかわらず無効化。
 - macOS の入力ソース・設定アプリ・サービスの ID、データ保存先、Zenzai のプロセス記録先を分離。旧 AutoIME データを自動移動しない。
-- 旧 macOS インストーラーの入口 `mac/install.sh` を停止し、`mac/build.sh` はインストールしない。個別のインストール・更新用スクリプトは未対応のため実行しない。
+- 旧 macOS インストーラーの入口 `mac/install.sh` を停止し、`mac/build.sh` はインストールしない。個別のインストール・更新用スクリプトも停止。
 
 ## 未完了
 

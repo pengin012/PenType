@@ -4,6 +4,9 @@
 
 # Launch through macOS application services, never as a manual launchd daemon.
 set -euo pipefail
+# 旧 Meltype のパスと識別子を使うため、分離が終わるまで直接実行も止める。
+echo 'PenType の macOS インストール・更新・配布はまだ準備中です。' >&2
+exit 1
 app="${1:?Usage: start-input-method.sh /path/to/Meltype.app [install-support]}"
 helper="${2:-$app/Contents/MacOS/MeltypeInstallSupport}"
 [[ -x "$helper" ]] || { echo "Missing installer helper: $helper" >&2; exit 1; }

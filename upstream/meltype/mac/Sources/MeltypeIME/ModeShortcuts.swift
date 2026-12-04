@@ -36,7 +36,7 @@ enum ModeShortcutAction: String, CaseIterable {
 
     var serviceIdentifier: String { rawValue }
 
-    var serviceTitle: String { "Meltype：" + title }
+    var serviceTitle: String { "PenType：" + title }
 
     init?(serviceIdentifier: String) {
         self.init(rawValue: serviceIdentifier)

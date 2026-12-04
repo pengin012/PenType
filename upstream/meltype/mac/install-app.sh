@@ -4,6 +4,9 @@
 
 # Prepare and verify the new bundle before stopping or replacing the current IME.
 set -euo pipefail
+# 旧 Meltype のパスと識別子を使うため、分離が終わるまで直接実行も止める。
+echo 'PenType の macOS インストール・更新・配布はまだ準備中です。' >&2
+exit 1
 here="$(cd "$(dirname "$0")" && pwd)"
 install_step_failed() {
     local status="$1"
