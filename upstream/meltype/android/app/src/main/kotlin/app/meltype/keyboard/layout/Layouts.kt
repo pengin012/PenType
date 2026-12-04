@@ -60,18 +60,19 @@ object Layouts {
         fun control(row: Int, col: Int, action: KeyAction, label: String, name: String, rows: Int = 1) =
             Key(action, label, name, col.toFloat(), row, rowSpan = rows)
         KeyboardLayout(LayoutId.FLICK, 5f, 4, listOf(
-            control(0, 0, KeyAction.Switch(LayoutId.SYMBOLS), "?123", "記号"),
+            control(0, 0, KeyAction.Undo, "↶", "元に戻す"),
             kana(0, 1, "あ", "い", "う", "え", "お"), kana(0, 2, "か", "き", "く", "け", "こ"),
             kana(0, 3, "さ", "し", "す", "せ", "そ"), control(0, 4, KeyAction.Delete, "", "削除"),
-            control(1, 0, KeyAction.FlickModify, "゛小", "濁点・小文字"),
+            control(1, 0, KeyAction.Cursor(-1), "◀", "左に移動"),
             kana(1, 1, "た", "ち", "つ", "て", "と"), kana(1, 2, "な", "に", "ぬ", "ね", "の"),
-            kana(1, 3, "は", "ひ", "ふ", "へ", "ほ"), control(1, 4, KeyAction.Space, "", "空白"),
-            control(2, 0, KeyAction.Language, "あa", "かな・英字切り替え"),
+            kana(1, 3, "は", "ひ", "ふ", "へ", "ほ"), control(1, 4, KeyAction.Cursor(1), "▶", "右に移動"),
+            control(2, 0, KeyAction.Switch(LayoutId.SYMBOLS), "記号", "記号"),
             kana(2, 1, "ま", "み", "む", "め", "も"), kana(2, 2, "や", "", "ゆ", "", "よ"),
-            kana(2, 3, "ら", "り", "る", "れ", "ろ"), control(2, 4, KeyAction.Enter, "", "確定", rows = 2),
-            control(3, 0, KeyAction.Text("。"), "。", "句点"),
-            kana(3, 1, "わ", "を", "ん", "ー", "〜"), kana(3, 2, "、", "。", "？", "！", "・"),
-            kana(3, 3, "っ", "ゃ", "ゅ", "ょ", "ー"),
+            kana(2, 3, "ら", "り", "る", "れ", "ろ"), control(2, 4, KeyAction.Space, "", "空白"),
+            control(3, 0, KeyAction.Language, "あa1", "かな・英字切り替え"),
+            control(3, 1, KeyAction.FlickModify, "゛小", "濁点・小文字"),
+            kana(3, 2, "わ", "を", "ん", "ー", "〜"), kana(3, 3, "、", "。", "？", "！", "・"),
+            control(3, 4, KeyAction.Enter, "", "確定"),
         ))
     }
 
