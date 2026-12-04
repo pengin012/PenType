@@ -5,13 +5,13 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>ja</string>
     <key>CFBundleExecutable</key>
-    <string>MeltypeInstaller</string>
+    <string>PenTypeInstaller</string>
     <key>CFBundleIconFile</key>
     <string>Installer.icns</string>
     <key>CFBundleIdentifier</key>
-    <string>io.github.yksr-melt.Meltype.Installer</string>
+    <string>io.github.pengin012.PenType.Installer</string>
     <key>CFBundleName</key>
-    <string>Install Meltype</string>
+    <string>Install PenType</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>

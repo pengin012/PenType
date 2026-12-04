@@ -9,7 +9,14 @@ source_settings="$here/build/PenType Settings.app"
 target_ime="$HOME/Library/Input Methods/PenType.app"
 target_settings="$HOME/Applications/PenType Settings.app"
 
-if [[ -e "$target_ime" || -L "$target_ime" || -e "$target_settings" || -L "$target_settings" ]]; then
+verify_only=false
+if [[ "${1:-}" == --verify && $# == 1 ]]; then
+    verify_only=true
+elif [[ $# != 0 ]]; then
+    echo '使い方: install-pentype-test.sh [--verify]' >&2
+    exit 2
+fi
+if ! "$verify_only" && [[ -e "$target_ime" || -L "$target_ime" || -e "$target_settings" || -L "$target_settings" ]]; then
     echo 'PenType のインストール先が既に存在します。上書きせず停止します。' >&2
     exit 1
 fi
@@ -21,6 +28,7 @@ for pair in "$source_ime:io.github.pengin012.inputmethod.PenType" "$source_setti
     [[ "$actual" == "$expected" ]] || { echo "不正なアプリ ID: $actual" >&2; exit 1; }
     codesign --verify --deep --strict "$app"
 done
+if "$verify_only"; then exit 0; fi
 mkdir -p "$HOME/Library/Input Methods" "$HOME/Applications"
 # 各出力先を mkdir で確保し、別のアプリを上書きしない。
 mkdir "$target_ime" || exit 1

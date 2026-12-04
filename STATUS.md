@@ -28,6 +28,8 @@ mac/build/PenType.app/Contents/MacOS/Meltype --check-inputs mac/Resources/InputC
 
 ## 初回テスト用インストール
 
+Alpha v4.0 の開発版では、macOS 向けの専用 DMG も作れます。ビルド済みのアプリがある状態で `upstream/meltype` から `bash mac/package-pentype-test.sh` を実行すると、`mac/build/` に保存されます。DMG を開いて「Install PenType」を起動し、「インストール」を選びます。その後、画面の案内に従ってキーボード設定で PenType を追加してください。現在の入力ソースは維持されます。この開発パッケージはアドホック署名で、Apple の公証はありません。
+
 上記の検査が成功した後、`upstream/meltype` から次を実行します。
 
 ```sh
