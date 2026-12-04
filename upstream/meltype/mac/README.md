@@ -2,6 +2,8 @@
 
 PenType の入力ソースはキーボード設定で選べます。ユーザー辞書、変換モデル、プライバシーは「PenType Settings」で管理します。
 
+[GitHub の macOS 試用ビルド](https://github.com/pengin012/PenType/actions/workflows/macos-alpha.yml) の成功した実行から、Apple Silicon は `pentype-macos-arm64`、Intel は `pentype-macos-x86_64` を取得できます。DMG と SHA-256 が入っています。試用版はアドホック署名です。
+
 ## 試用する
 
 1. Mac の CPU に合う DMG を開き、「Install PenType」を起動します。

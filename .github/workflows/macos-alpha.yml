@@ -1,0 +1,88 @@
+name: macOS alpha disk images
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/macos-alpha.yml'
+      - 'NOTICES.md'
+      - 'upstream/meltype/mac/**'
+      - 'upstream/meltype/native/mozc/**'
+      - 'upstream/meltype/native/zenzai/**'
+      - 'upstream/meltype/src/Meltype.Core/**'
+      - 'upstream/meltype/src/Meltype.Core.CApi/**'
+      - 'upstream/meltype/src/Meltype.Settings/**'
+      - 'upstream/meltype/tools/copy-native-licenses.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  disk-image:
+    name: macOS ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            bazelisk_arch: arm64
+            bazelisk_sha: cee851f726789227d5561004e9904a52be45c3efb56f8b38b6993d6adbaa0409
+          - runner: macos-15-intel
+            arch: x86_64
+            bazelisk_arch: amd64
+            bazelisk_sha: 16c3d7aa15323a9fb69f56c7ec5733ed18bedb786680d0ba13bb12a3c8083007
+    defaults:
+      run:
+        working-directory: upstream/meltype
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+          dotnet-quality: preview
+      - name: Check runner architecture
+        env:
+          PENTYPE_ARCH: ${{ matrix.arch }}
+        run: |
+          test "$(uname -m)" = "$PENTYPE_ARCH"
+          xcodebuild -version
+      - name: Restore Mozc helper
+        id: mozc
+        uses: actions/cache@v4
+        with:
+          path: upstream/meltype/native/mozc/bin/mac
+          key: pentype-mozc-mac-${{ matrix.arch }}-v1-${{ hashFiles('upstream/meltype/native/mozc/MOZC_COMMIT', 'upstream/meltype/native/mozc/BAZEL_SHA256', 'upstream/meltype/native/mozc/*.cc', 'upstream/meltype/native/mozc/*.sh', 'upstream/meltype/native/mozc/BUILD.fragment', 'upstream/meltype/native/mozc/bazel-downloader.cfg', 'upstream/meltype/dictionaries/**') }}
+      - name: Build Mozc helper
+        if: steps.mozc.outputs.cache-hit != 'true'
+        env:
+          BAZELISK_ARCH: ${{ matrix.bazelisk_arch }}
+          BAZELISK_SHA: ${{ matrix.bazelisk_sha }}
+        run: |
+          export BAZEL="$RUNNER_TEMP/bazelisk"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/bazelbuild/bazelisk/releases/download/v1.29.0/bazelisk-darwin-$BAZELISK_ARCH" \
+            --output "$BAZEL"
+          printf '%s  %s\n' "$BAZELISK_SHA" "$BAZEL" | shasum -a 256 --check
+          chmod +x "$BAZEL"
+          bash native/mozc/build-mozc-helper.sh "$RUNNER_TEMP/mozc"
+      - name: Build and verify installer
+        env:
+          PENTYPE_WITH_LLAMA_RUNNER: '1'
+        run: |
+          bash mac/build.sh --no-install
+          ime=mac/build/PenType.app/Contents/MacOS/Meltype
+          "$ime" --self-test
+          "$ime" --check-inputs mac/Resources/InputChecks.tsv
+          bash mac/package-pentype-test.sh
+          cd mac/build
+          shasum -a 256 PenType-*-macOS-*.dmg > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pentype-macos-${{ matrix.arch }}
+          path: |
+            upstream/meltype/mac/build/PenType-*-macOS-*.dmg
+            upstream/meltype/mac/build/SHA256SUMS.txt
+          if-no-files-found: error
