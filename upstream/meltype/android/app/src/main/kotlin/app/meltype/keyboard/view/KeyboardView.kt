@@ -86,6 +86,15 @@ class KeyboardView(context: Context) : View(context) {
         }
 
     var flickSensitivity = FlickSensitivity.Standard
+    var flickAlignment = FlickAlignment.Full
+        set(value) {
+            if (field == value) return
+            field = value
+            cancelTouch()
+            updateCells()
+            rebuildFaces()
+            invalidate()
+        }
     var flickGuideEnabled = true
         set(value) {
             if (field == value) return
@@ -153,6 +162,7 @@ class KeyboardView(context: Context) : View(context) {
 
     private var cellW = 1f
     private var cellH = 1f
+    private var keyArea = FlickAlignment.KeyArea(0f, 0f)
 
     var hapticEnabled: Boolean = true
         set(value) {
@@ -253,7 +263,9 @@ class KeyboardView(context: Context) : View(context) {
     /** 列数・行数が変わると、View の大きさが同じでもセルの大きさが変わる。 */
     private fun updateCells() {
         if (width <= 0 || height <= 0) return
-        cellW = (width - 2f * outerSidePx).coerceAtLeast(1f) / layout.columns
+        val alignment = if (layout.id.isFlick || layout.id == LayoutId.NUMPAD) flickAlignment else FlickAlignment.Full
+        keyArea = alignment.area(width.toFloat(), outerSidePx, gapX, layout.columns, density)
+        cellW = keyArea.width.coerceAtLeast(1f) / layout.columns
         cellH = (height - outerTopPx - outerBottomPx).coerceAtLeast(1f) / layout.rows
     }
 
@@ -337,17 +349,17 @@ class KeyboardView(context: Context) : View(context) {
 
     private fun keyRect(k: Key, out: RectF) {
         out.set(
-            outerSidePx + k.col * cellW + gapX / 2,
+            keyArea.left + k.col * cellW + gapX / 2,
             outerTopPx + k.row * cellH + gapY / 2,
-            outerSidePx + (k.col + k.width) * cellW - gapX / 2,
+            keyArea.left + (k.col + k.width) * cellW - gapX / 2,
             outerTopPx + (k.row + k.rowSpan) * cellH - gapY / 2,
         )
     }
 
     private fun keyAtPoint(x: Float, y: Float): Key? {
-        val unitX = (x - outerSidePx) / cellW
+        val unitX = (x - keyArea.left) / cellW
         val unitY = (y - outerTopPx) / cellH
-        if (x < outerSidePx || x >= width - outerSidePx ||
+        if (!keyArea.contains(x) ||
             y < outerTopPx || y >= height - outerBottomPx) return null
         if ((layout.id == LayoutId.ROMAJI || layout.id == LayoutId.QWERTY) &&
             displayedLayout !== sourceLayout &&

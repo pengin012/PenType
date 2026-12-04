@@ -8,6 +8,7 @@ import app.meltype.keyboard.core.CoreConfig
 import app.meltype.keyboard.core.coreDataDirectory
 import app.meltype.keyboard.input.FlickSensitivity
 import app.meltype.keyboard.view.KeyboardHeight
+import app.meltype.keyboard.view.FlickAlignment
 
 /**
  * 設定の保存先。値はアプリ専用の領域に残る。
@@ -55,6 +56,13 @@ class Settings(private val context: Context) {
         }
         set(value) { prefs.edit().putString(KEY_KEYBOARD_HEIGHT, value.name).apply() }
 
+    var flickAlignment: FlickAlignment
+        get() {
+            val saved = prefs.getString(KEY_FLICK_ALIGNMENT, null)
+            return FlickAlignment.entries.firstOrNull { it.name == saved } ?: FlickAlignment.Full
+        }
+        set(value) { prefs.edit().putString(KEY_FLICK_ALIGNMENT, value.name).apply() }
+
     var flickSensitivity: FlickSensitivity
         get() {
             val saved = prefs.getString(KEY_FLICK_SENSITIVITY, null)
@@ -89,6 +97,7 @@ class Settings(private val context: Context) {
         const val KEY_FLICK = "flick_enabled"
         private const val KEY_KEYBOARD_HEIGHT = "keyboard_height"
         private const val KEY_FLICK_SENSITIVITY = "flick_sensitivity"
+        private const val KEY_FLICK_ALIGNMENT = "flick_alignment"
         const val KEY_BACKGROUND = "background_uri"
         const val KEY_BACKGROUND_OPACITY = "background_opacity"
         private const val KEY_FLICK_GUIDE = "flick_guide_enabled"

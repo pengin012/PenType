@@ -35,6 +35,7 @@ import app.meltype.keyboard.dictionary.CoreUserDictionary
 import app.meltype.keyboard.dictionary.UserWord
 import app.meltype.keyboard.input.FlickSensitivity
 import app.meltype.keyboard.view.KeyboardHeight
+import app.meltype.keyboard.view.FlickAlignment
 
 /** 設定、初期セットアップ、入力レイアウトの試し打ちを提供する。 */
 class MainActivity : Activity() {
@@ -527,6 +528,11 @@ class MainActivity : Activity() {
                     KeyboardHeight.entries.map { height -> height.label to { settings.keyboardHeight = height } })
             }
             if (settings.flickEnabled) {
+                divider()
+                entry("フリックの片手配置", settings.flickAlignment.label) {
+                    choose("フリックの片手配置", settings.flickAlignment.ordinal,
+                        FlickAlignment.entries.map { alignment -> alignment.label to { settings.flickAlignment = alignment } })
+                }
                 divider()
                 entry("フリック感度", settings.flickSensitivity.label) {
                     choose("フリック感度", settings.flickSensitivity.ordinal,

@@ -884,6 +884,7 @@ class KeyboardService : InputMethodService(), KeyListener {
         val view = keyboardView ?: return
         val height = keyboardSettings.keyboardHeight
         view.keyboardHeight = height
+        view.flickAlignment = keyboardSettings.flickAlignment
         view.flickSensitivity = keyboardSettings.flickSensitivity
         view.flickGuideEnabled = keyboardSettings.flickGuideEnabled
         candidateBar?.keyboardHeight = height

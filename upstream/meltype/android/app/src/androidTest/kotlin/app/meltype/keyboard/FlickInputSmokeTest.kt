@@ -11,6 +11,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import androidx.test.platform.app.InstrumentationRegistry
 import app.meltype.keyboard.layout.LayoutId
+import app.meltype.keyboard.view.FlickAlignment
 import org.junit.Assert.fail
 import org.junit.Test
 
@@ -60,6 +61,13 @@ class FlickInputSmokeTest {
             eventually("Small kana and voicing reached the editor") { editor.text.toString() == "っがぱ" }
             press("ABC")
             eventually("The English flick layout opened") { layout() == LayoutId.ENGLISH_FLICK }
+            instrumentation.runOnMainSync { settings.flickAlignment = FlickAlignment.Right }
+            eventually("The English layout moved into the right-hand zone") {
+                val view = KeyboardService.activeForSmokeTest?.get()?.activeKeysForSmokeTest()
+                    ?: return@eventually false
+                val first = view.layout.keys.first()
+                view.keyCenterForSmokeTest(first).first > view.width / view.layout.columns
+            }
             press("abc", dx = -1)
             press("abc", dy = 1)
             press("123")
