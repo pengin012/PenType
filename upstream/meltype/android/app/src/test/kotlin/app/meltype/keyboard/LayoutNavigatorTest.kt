@@ -46,6 +46,22 @@ class LayoutNavigatorTest {
             assertEquals(n.letters, n.current)
         }
     }
+    @Test fun flickUsesFlickSymbolsInsteadOfTheSecondSymbolPage() {
+        val n = LayoutNavigator()
+        n.flick = true
+        n.switchTo(LayoutId.SYMBOLS)
+        assertEquals(LayoutId.NUMPAD, n.current)
+        n.switchTo(LayoutId.SYMBOLS2)
+        assertEquals(LayoutId.FLICK_SYMBOLS, n.current)
+        n.switchTo(LayoutId.NUMPAD)
+        assertEquals(LayoutId.NUMPAD, n.current)
+        n.back()
+        assertEquals(LayoutId.FLICK, n.current)
+        // フリックでないときは、これまでどおり QWERTY 型の 2 ページ目。
+        val q = LayoutNavigator()
+        q.switchTo(LayoutId.SYMBOLS2)
+        assertEquals(LayoutId.SYMBOLS2, q.current)
+    }
     @Test fun emojiPanelKeepsThePage() {
         val n = LayoutNavigator()
         n.switchTo(LayoutId.SYMBOLS)

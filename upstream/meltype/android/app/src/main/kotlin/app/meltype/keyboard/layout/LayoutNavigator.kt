@@ -37,7 +37,9 @@ class LayoutNavigator {
         }
         when (target) {
             LayoutId.SYMBOLS -> page = if (flick) LayoutId.NUMPAD else target
-            LayoutId.NUMPAD, LayoutId.SYMBOLS2 -> page = target
+            // フリックでは、記号の 2 ページ目は QWERTY 型のタップ配列でなくフリックの記号配列にする。
+            LayoutId.SYMBOLS2 -> page = if (flick) LayoutId.FLICK_SYMBOLS else target
+            LayoutId.NUMPAD, LayoutId.FLICK_SYMBOLS -> page = target
             else -> Unit
         }
     }
