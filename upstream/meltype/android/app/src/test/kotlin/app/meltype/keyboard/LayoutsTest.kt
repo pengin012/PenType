@@ -23,11 +23,11 @@ class LayoutsTest {
         assertEquals(listOf("記号","、","空白","。","確定"), names(Layouts.romaji, 3))
         assertEquals(listOf("記号",",","空白",".","確定"), names(Layouts.qwerty, 3))
     }
-    @Test fun flickHasCentralKanaAndOneTallEnterKey() {
+    @Test fun flickHasGboardStyleKanaAndNavigation() {
         assertEquals(listOf("あ", "か", "さ"), (1..3).map { Layouts.flick.keyAt(it + .5f, .5f)!!.label })
-        assertEquals(listOf("わ", "、", "っ"), (1..3).map { Layouts.flick.keyAt(it + .5f, 3.5f)!!.label })
+        assertEquals(listOf("゛小", "わ", "、"), (1..3).map { Layouts.flick.keyAt(it + .5f, 3.5f)!!.label })
         assertEquals(KeyAction.Delete, Layouts.flick.keyAt(4.5f, .5f)!!.action)
-        assertEquals(KeyAction.Enter, Layouts.flick.keyAt(4.5f, 2.5f)!!.action)
+        assertEquals(KeyAction.Space, Layouts.flick.keyAt(4.5f, 2.5f)!!.action)
         assertEquals(KeyAction.Enter, Layouts.flick.keyAt(4.5f, 3.5f)!!.action)
         assertEquals(1, Layouts.flick.keys.count { it.action == KeyAction.Enter })
     }

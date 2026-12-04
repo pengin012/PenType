@@ -21,6 +21,8 @@ sealed interface KeyAction {
     /** 文字は中央・左・上・右・下の順。空文字の方向は入力しない。 */
     data class Flick(val choices: List<String>) : KeyAction
     data object FlickModify : KeyAction
+    data object Undo : KeyAction
+    data class Cursor(val steps: Int) : KeyAction
     /** そのまま入力（英字・数字・記号）。 */
     data class Text(val text: String) : KeyAction
     data object Delete : KeyAction { override val repeats get() = true }

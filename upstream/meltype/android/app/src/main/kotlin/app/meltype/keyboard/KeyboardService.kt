@@ -682,6 +682,12 @@ class KeyboardService : InputMethodService(), KeyListener {
                 val value = action.choices.getOrNull(direction.ordinal).orEmpty()
                 if (value.isNotEmpty()) typeFlick(value)
             }
+            KeyAction.Undo -> currentInputConnection?.performContextMenuAction(android.R.id.undo)
+            is KeyAction.Cursor -> {
+                cursorPosition = null
+                if (coreInput.composing) coreVirtualKey(if (action.steps < 0) ImeJson.VK_LEFT else ImeJson.VK_RIGHT)
+                else onCursorMove(action.steps)
+            }
             KeyAction.FlickModify -> {
                 val next = lastFlickKana?.let { FlickKana.modified(it) }
                 if (next != null && coreInput.composing) {

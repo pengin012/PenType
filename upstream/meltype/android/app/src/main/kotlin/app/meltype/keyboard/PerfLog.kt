@@ -38,6 +38,8 @@ internal fun perfKind(action: KeyAction): String = when (action) {
     is KeyAction.Romaji -> "romaji"
     is KeyAction.Flick -> "flick"
     KeyAction.FlickModify -> "flickmodify"
+    KeyAction.Undo -> "undo"
+    is KeyAction.Cursor -> "cursor"
     is KeyAction.Text -> "text"
     KeyAction.Delete -> "delete"
     KeyAction.Space -> "space"
