@@ -43,6 +43,8 @@ internal data class ImeView(
 /** [japanese] は、打ったら効く言語モードが日本語か (state.languageMode。受け持たない入力欄では英数)。 */
 internal data class ImeResult(val consumed: Boolean, val commits: List<ImeCommit>, val view: ImeView?, val japanese: Boolean)
 
+internal enum class KanaKeyAction { Insert, Cycle, Voiced, SemiVoiced, Small }
+
 internal object ImeJson {
     /** ImeHost.Version と同じ。 */
     private const val VERSION = 1
@@ -53,6 +55,11 @@ internal object ImeJson {
     /** 文字を入れるキー。vk は付けない (Core が文字から決める)。 */
     fun characterKey(ch: Int, shift: Boolean, field: ImeFieldFacts): String =
         event("KeyPressed", field) { put("key", JSONObject().put("ch", ch).put("shift", shift)) }
+
+    fun kanaKey(action: KanaKeyAction, ch: Char?, field: ImeFieldFacts): String =
+        event("KeyPressed", field) {
+            put("key", JSONObject().put("kanaAction", action.name).put("ch", ch?.code ?: 0))
+        }
 
     /** Windows の仮想キーコード (Core の VirtualKeys と同じ値)。 */
     const val VK_RETURN = 0x0D

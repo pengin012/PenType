@@ -227,6 +227,27 @@ internal static class CompositionKeys
         return true;
     }
 
+    // かな列をローマ字に戻さず 1 打鍵として処理する。変換中に直すときも、直前のフリックだけを書き換える。
+    internal static void HandleKana(CompositionState state, CompositionEnv env, KanaKeyAction action, char kana)
+    {
+        if (action == KanaKeyAction.Insert)
+        {
+            var input = state.Scene is CompositionScene.WithInput scene
+                ? TypingKeys.CommitBeforeTyping(state, scene, env) : CompositionLifecycle.Begin(state, env);
+            var text = CompositionText.AppendFlickKana(input.Text, kana);
+            CompositionLifecycle.UpdateInput(state, input, input with { Text = text });
+            return;
+        }
+        if (state.Scene is not CompositionScene.WithInput current) return;
+        var previous = current.Input.Text;
+        var position = (previous.Caret ?? previous.Keys.Count) - 1;
+        if (position < 0 || previous.Keys[position] is not TypedKey.FlickKana key ||
+            FlickKanaVariant.Of(key.Value, action) is not { } variant) return;
+        var changed = previous with { Keys = previous.Keys.SetItem(position, new TypedKey.FlickKana(variant)) };
+        CompositionLifecycle.StopConverting(state, current.Input);
+        CompositionLifecycle.UpdateInput(state, current.Input, current.Input with { Text = changed, LeftConversion = null });
+    }
+
     private static void ApplyKanaStroke(CompositionState state, CompositionEnv env, KanaStroke stroke)
     {
         if (stroke.Kana.Length == 0 && stroke.RemoveLast == 0) return;

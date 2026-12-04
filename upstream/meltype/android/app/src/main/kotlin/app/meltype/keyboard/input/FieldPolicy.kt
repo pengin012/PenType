@@ -12,11 +12,14 @@ import android.view.inputmethod.EditorInfo
 data class FieldPolicy(val traits: List<String>, val symbols: Boolean) {
     /** パスワードの欄（数字だけのパスワードを含む）。 */
     val isPassword: Boolean get() = PASSWORD in traits
+    val isPrivate: Boolean get() = isPassword || PRIVATE in traits
+
+    fun mayReadEditor(contextEnabled: Boolean): Boolean = contextEnabled && !isPrivate
 
     /**
      * 絵文字の画面で選んだ絵文字を「最近使ったもの」に足すか。パスワードの欄と、覚えないように求める欄では足さない（spec 04・09）。
      */
-    val recordsEmoji: Boolean get() = !isPassword && PRIVATE !in traits
+    val recordsEmoji: Boolean get() = !isPrivate
 
     /** 絵文字の画面に「最近使ったもの」を出すか。パスワードの欄では、覚えてある絵文字を見せない（spec 04・09）。 */
     val showsRecentEmoji: Boolean get() = !isPassword
@@ -30,7 +33,7 @@ data class FieldPolicy(val traits: List<String>, val symbols: Boolean) {
 }
 
 /** 入力欄の種類（EditorInfo の inputType・imeOptions）から、Core に送る事実と最初のページを決める（spec 09）。 */
-fun fieldPolicy(inputType: Int, imeOptions: Int): FieldPolicy {
+fun fieldPolicy(inputType: Int, imeOptions: Int, privateMode: Boolean = false): FieldPolicy {
     val cls = inputType and InputType.TYPE_MASK_CLASS
     val variation = inputType and InputType.TYPE_MASK_VARIATION
     val numeric = cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME
@@ -40,7 +43,7 @@ fun fieldPolicy(inputType: Int, imeOptions: Int): FieldPolicy {
             cls == InputType.TYPE_CLASS_NUMBER && variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD) add(FieldPolicy.PASSWORD)
         if (cls == InputType.TYPE_CLASS_TEXT && variation in emailVariations) add(FieldPolicy.EMAIL)
         if (numeric) add(FieldPolicy.NUMERIC)
-        if (imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0) add(FieldPolicy.PRIVATE)
+        if (privateMode || imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0) add(FieldPolicy.PRIVATE)
     }
     return FieldPolicy(traits, symbols = numeric)
 }

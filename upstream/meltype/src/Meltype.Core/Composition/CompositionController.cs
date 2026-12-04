@@ -30,6 +30,14 @@ internal static class CompositionController
         return CompositionOutput.Result(state, env, consumed, typed: !VirtualKeys.IsModifier(key.Vk));
     }
 
+    public static SessionResult PressKana(CompositionState state, CompositionEnv env, KanaKeyAction action, char kana)
+    {
+        env = env.WaitingForInput();
+        CompositionKeys.HandleKana(state, env, action, kana);
+        Settle(state, env);
+        return CompositionOutput.Result(state, env, consumed: true, typed: true);
+    }
+
     /// <summary>ワークアラウンド: releaseFollows を付けて押したキーを離した (親指シフトの親指キー・中指NICOLA のシフトのキー)。</summary>
     public static SessionResult Release(CompositionState state, CompositionEnv env, int vk, int position)
     {

@@ -32,6 +32,7 @@ import app.meltype.keyboard.core.CoreInputAdapter
 import app.meltype.keyboard.core.CoreMozcCallbacks
 import app.meltype.keyboard.core.ImeFieldFacts
 import app.meltype.keyboard.core.ImeJson
+import app.meltype.keyboard.core.KanaKeyAction
 import app.meltype.keyboard.core.ImeView
 import app.meltype.keyboard.core.MeltypeCoreHost
 import app.meltype.keyboard.core.coreDataDirectory
@@ -106,18 +107,22 @@ class KeyboardService : InputMethodService(), KeyListener {
     }
 
     /** What the editor tells about itself (ImeTrait names). Facts only: no keyboard policy. */
-    private var fieldTraits: List<String> = emptyList()
+    private val keyboardSettings by lazy { Settings(this) }
 
     /** The editor's app (EditorInfo.packageName), the name app rules use. */
     private var fieldApp: String? = null
 
     /** False for an editor without text of its own (TYPE_NULL): what it returns is not the app's text. */
     private var fieldReadable = true
+    private val mayReadEditor get() = fieldReadable && policy.mayReadEditor(keyboardSettings.readEditorContext)
+
+    // 端末が「全画面の抽出エディター」を作ると IME 基底クラスが欄全体を読む。
+    override fun onEvaluateFullscreenMode() = false
+
 
     private fun fieldFacts(): ImeFieldFacts {
         val start = System.nanoTime()
-        // パスワード欄の文字は読まない (Core はパスワード欄を受け持たず、文字も使わない)。
-        return coreInput.field(fieldTraits, fieldApp, fieldReadable && !policy.isPassword, selected = selStart != selEnd).also {
+        return coreInput.field(policy.traits, fieldApp.takeUnless { policy.isPrivate }, mayReadEditor, selected = selStart != selEnd).also {
             if (PerfLog.enabled) PerfLog.event("field", (System.nanoTime() - start) / 1000, it.before?.length ?: -1)
         }
     }
@@ -138,7 +143,7 @@ class KeyboardService : InputMethodService(), KeyListener {
         return try {
             val response = instance.handle(event)
                 ?: throw IllegalStateException("Native Core returned no output")
-            val consumed = coreInput.apply(response)
+            val consumed = coreInput.apply(response, mayReadEditor)
             candidateBar?.show(coreInput.candidates, coreInput.selected)
             // The letters page shows the Core's language mode.
             if (nav.japanese != coreInput.japanese) {
@@ -157,6 +162,10 @@ class KeyboardService : InputMethodService(), KeyListener {
 
     /** A key that types [ch]. The Core decides its virtual key from the character. A key the Core passes on goes into the editor. */
     private fun typeCharacter(ch: Int, shift: Boolean = false) {
+        if (policy.isPassword) {
+            insert(String(Character.toChars(ch)))
+            return
+        }
         val instance = coreHost() ?: return
         val consumed = coreSend(instance, ImeJson.characterKey(ch, shift, fieldFacts()))
         if (core != null && !consumed) insertPassed(String(Character.toChars(ch)))
@@ -164,12 +173,14 @@ class KeyboardService : InputMethodService(), KeyListener {
 
     /** A key without a character (Back 0x08, Enter 0x0D, ← 0x25, → 0x27). Returns whether the Core consumed it. */
     private fun coreVirtualKey(vk: Int, shift: Boolean = false): Boolean {
+        if (policy.isPassword) return false
         val instance = coreHost() ?: return false
         return coreSend(instance, ImeJson.virtualKey(vk, fieldFacts(), shift))
     }
 
     /** An event that changes the language mode (あa, the language menu). */
     private fun coreMode(event: (ImeFieldFacts) -> String) {
+        if (policy.isPassword) return
         val instance = coreHost() ?: return
         coreSend(instance, event(fieldFacts()))
     }
@@ -209,7 +220,6 @@ class KeyboardService : InputMethodService(), KeyListener {
      * Core learns that the caret moved, so it does not re-commit the previous word there.
      */
     private fun caretMovedOutside() {
-        lastFlickKana = null
         outsideCaretMoves++
         val instance = core ?: return
         if (coreInput.composing) {
@@ -228,7 +238,7 @@ class KeyboardService : InputMethodService(), KeyListener {
      * qualifies; a normal caret move must keep its existing behavior.
      */
     private fun forgetCompositionIfEditorWasCleared(): Boolean {
-        if (!coreInput.composing || !fieldReadable) return false
+        if (!coreInput.composing || !mayReadEditor) return false
         val input = currentInputConnection ?: return false
         if (input.getTextBeforeCursor(1, 0)?.isEmpty() != true ||
             input.getTextAfterCursor(1, 0)?.isEmpty() != true) return false
@@ -353,7 +363,11 @@ class KeyboardService : InputMethodService(), KeyListener {
     }
 
     // 設定が変わったら、開いているキーボードにもすぐ効かせる。弱い参照で持たれるので、フィールドで握る。
-    private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+    private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == Settings.KEY_PRIVATE_MODE) currentInputEditorInfo?.let { info ->
+            policy = fieldPolicy(info.inputType, info.imeOptions, keyboardSettings.privateMode)
+            if (coreInField && !policy.isPassword) core?.let { coreSend(it, ImeJson.caretMoved(fieldFacts()), moved = true) }
+        }
         showLayout()
         refreshBackground()
     }
@@ -567,6 +581,7 @@ class KeyboardService : InputMethodService(), KeyListener {
 
     private fun startNormalInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        policy = fieldPolicy(info.inputType, info.imeOptions, keyboardSettings.privateMode)
         // A restart after an external send must not revive a composition the app deleted.
         forgetCompositionIfEditorWasCleared()
         // Also refresh this on every editor focus, not only layout changes.
@@ -578,15 +593,20 @@ class KeyboardService : InputMethodService(), KeyListener {
         dropComposition()
         // Restarted in the same editor without finishing it: the editor kept the composing text.
         if (coreInput.composing) leaveCore(focusLeft = false)
-        policy = fieldPolicy(info.inputType, info.imeOptions)
         imeOptions = info.imeOptions
-        fieldTraits = policy.traits
         fieldApp = info.packageName
         fieldReadable = info.inputType != InputType.TYPE_NULL
         selStart = info.initialSelStart
         selEnd = info.initialSelEnd
         caretWatch.reset(selStart, selEnd)
-        coreHost()?.let { instance -> coreSend(instance, ImeJson.focusEntered(fieldFacts()), moved = true) }
+        if (policy.isPassword) {
+            // 古い入力状態を破棄し、この欄のキーは Core に渡さない。
+            core?.let { coreSend(it, ImeJson.focusEntered(fieldFacts()), moved = true) }
+            nav.japanese = false
+        } else {
+            coreHost()?.let { instance -> coreSend(instance, ImeJson.focusEntered(fieldFacts()), moved = true) }
+            nav.japanese = coreInput.japanese
+        }
         coreInField = true
         screens.fieldStarted(policy.symbols)
         applyCurrentInsets()
@@ -616,6 +636,7 @@ class KeyboardService : InputMethodService(), KeyListener {
     private fun leaveField() {
         if (!coreInField) return
         coreInField = false
+        if (policy.isPassword) return
         if (coreInput.composing) currentInputConnection?.finishComposingText()
         leaveCore(focusLeft = true)
     }
@@ -626,6 +647,7 @@ class KeyboardService : InputMethodService(), KeyListener {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         selStart = newSelStart
         selEnd = newSelEnd
+        if (policy.isPassword) return
         // An app-level send can clear the entire editor while leaving IME focus here.
         if (forgetCompositionIfEditorWasCleared()) return
         // Core の書き換えでないキャレットの移動は、Core に知らせる（変換中なら、出ている文字のまま確定させる）。
@@ -634,7 +656,6 @@ class KeyboardService : InputMethodService(), KeyListener {
 
     /** Core owns composition; the view merely forgets stale candidate presentation. */
     private fun dropComposition() {
-        lastFlickKana = null
         candidateBar?.show(emptyList(), null)
     }
 
@@ -658,19 +679,17 @@ class KeyboardService : InputMethodService(), KeyListener {
         }
     }
 
-    private var lastFlickKana: String? = null
-
-    private fun typeFlick(kana: String) {
-        val roman = FlickKana.roman(kana) ?: return
-        roman.forEach { typeCharacter(it.code) }
-        lastFlickKana = kana
+    private fun typeKana(action: KanaKeyAction, kana: Char? = null) {
+        if (policy.isPassword) return
+        val instance = coreHost() ?: return
+        val consumed = coreSend(instance, ImeJson.kanaKey(action, kana, fieldFacts()))
+        if (!consumed && core != null && kana != null) insertPassed(kana.toString())
     }
 
     private fun handleKey(action: KeyAction, direction: Direction, timeMs: Long) {
         // An error has already put the editor into emergency mode. Never keep typing into it
         // from queued touch events, and never silently fall back to raw/Kotlin input.
         if (nativeCoreUnavailable) return
-        if (action !is KeyAction.Flick && action != KeyAction.FlickModify) lastFlickKana = null
         when (action) {
             is KeyAction.Text -> {
                 val typed = if (nav.current == LayoutId.QWERTY) shift.apply(action.text) else action.text
@@ -686,44 +705,37 @@ class KeyboardService : InputMethodService(), KeyListener {
                     if (nav.current == LayoutId.ENGLISH_FLICK) {
                         shift.apply(value).forEach { typeCharacter(it.code) }
                         if (value.any { it.isLetter() }) setShift(shift.onCharTyped())
-                    } else typeFlick(value)
+                    } else {
+                        val kana = value.single()
+                        if (kana in 'ぁ'..'ゖ' || kana == 'ー') typeKana(KanaKeyAction.Insert, kana)
+                        else typeCharacter(kana.code)
+                    }
                 }
             }
-            KeyAction.Undo -> currentInputConnection?.performContextMenuAction(android.R.id.undo)
+            KeyAction.Undo -> if (!policy.isPassword) currentInputConnection?.performContextMenuAction(android.R.id.undo) else Unit
             is KeyAction.Cursor -> {
                 cursorPosition = null
                 if (coreInput.composing) coreVirtualKey(if (action.steps < 0) ImeJson.VK_LEFT else ImeJson.VK_RIGHT)
                 else onCursorMove(action.steps)
             }
-            KeyAction.FlickModify -> {
-                val previous = lastFlickKana
-                val next = previous?.let { FlickKana.modified(it) }
-                if (previous != null && next != null) {
-                    if (coreInput.composing) {
-                        if (coreVirtualKey(0x08)) typeFlick(next)
-                    } else if (fieldReadable && selStart == selEnd) {
-                        val input = currentInputConnection
-                        val before = input?.getTextBeforeCursor(8, 0)?.toString()
-                        val suffix = FlickKana.committedSuffix(previous, before)
-                        if (suffix != null && input != null && input.deleteSurroundingText(suffix.length, 0)) {
-                            caretWatch.lose()
-                            caretMovedOutside()
-                            typeFlick(next)
-                        }
-                    }
-                }
+            KeyAction.FlickModify -> when (direction) {
+                Direction.TAP -> typeKana(KanaKeyAction.Cycle)
+                Direction.LEFT -> typeKana(KanaKeyAction.Voiced)
+                Direction.UP -> typeKana(KanaKeyAction.Small)
+                Direction.RIGHT -> typeKana(KanaKeyAction.SemiVoiced)
+                Direction.DOWN -> Unit
             }
             is KeyAction.Romaji -> {
                 val shifted = shift != ShiftState.Off
                 typeCharacter((if (shifted) action.char.uppercaseChar() else action.char).code, shift = shifted)
                 setShift(shift.onCharTyped())
             }
-            KeyAction.Delete -> if (!coreVirtualKey(0x08) && core != null) {
-                if (selStart != selEnd) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) else bridge.deleteBeforeCursor()
+            KeyAction.Delete -> if (!coreVirtualKey(0x08) && (core != null || policy.isPassword)) {
+                if (selStart != selEnd || !mayReadEditor) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) else bridge.deleteBeforeCursor()
                 caretWatch.lose()
             }
             KeyAction.Space -> typeCharacter(' '.code)
-            KeyAction.Enter -> if (!coreVirtualKey(ImeJson.VK_RETURN) && core != null) {
+            KeyAction.Enter -> if (!coreVirtualKey(ImeJson.VK_RETURN) && (core != null || policy.isPassword)) {
                 caretWatch.lose()
                 val editorAction = enterAction(imeOptions)
                 if (editorAction != null) currentInputConnection?.performEditorAction(editorAction)
@@ -740,7 +752,7 @@ class KeyboardService : InputMethodService(), KeyListener {
 
     /** 候補バーとキーを、絵文字の画面に入れ替える。戻るキー、空白、削除、確定は、いまの配列のものとして働く。 */
     private fun openEmojiPanel(timeMs: Long): Boolean {
-        if (!Settings(this).emojiEnabled) return false
+        if (policy.isPassword || !Settings(this).emojiEnabled) return false
         val panel = emojiPanel ?: return false
         keyboardView?.cancelTouch()   // 絵文字キーから別のキーへ指を移していても、隠れるキーボードには入力させない
         // パスワードの欄では、覚えてある絵文字を見せない（spec 04・09）。
@@ -777,7 +789,7 @@ class KeyboardService : InputMethodService(), KeyListener {
 
     /** 言語のメニューを出す。未確定文字があるあいだは出さない (空白キーの長押しで文節・カーソルを動かす)。 */
     override fun onSpaceLanguageMenu(x: Float, y: Float): Boolean {
-        if (coreInput.composing) return false
+        if (policy.isPassword || coreInput.composing) return false
         val anchor = keyboardView ?: return false
         if (!nav.current.isJapanese && !nav.current.isEnglish) return false
         return languagePopup.show(
@@ -815,6 +827,10 @@ class KeyboardService : InputMethodService(), KeyListener {
     }
 
     override fun onCursorMove(steps: Int) {
+        if (!mayReadEditor && !coreInput.composing) {
+            repeat(abs(steps)) { sendDownUpKeyEvents(if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT) }
+            return
+        }
         if (coreInput.composing) {
             // 変換していなければ、まず → で変換を始めて先頭の文節を選ぶ (Core の EnterClauseSelection。スペースを押さなくてよい)。
             // 英字だけの入力などで変換に入らなければ、これまでどおり読みの中を動く。

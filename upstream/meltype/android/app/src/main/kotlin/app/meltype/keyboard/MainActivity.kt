@@ -41,7 +41,7 @@ class MainActivity : Activity() {
     private val settings by lazy { Settings(this) }
     private val density by lazy { resources.displayMetrics.density }
     private fun dp(n: Int) = (n * density + .5f).toInt()
-    private enum class Page { HOME, LANGUAGES, GENERAL, CORRECTION, EMOJI, DICTIONARY, WORD_EDIT }
+    private enum class Page { HOME, LANGUAGES, GENERAL, CORRECTION, PRIVACY, EMOJI, DICTIONARY, WORD_EDIT }
     private var page = Page.HOME
     /** 単語の画面で直している語。null なら新しく登録する。 */
     private var editingWord: UserWord? = null
@@ -371,6 +371,7 @@ class MainActivity : Activity() {
             Page.LANGUAGES -> languages(content)
             Page.GENERAL -> general(content)
             Page.CORRECTION -> correction(content)
+            Page.PRIVACY -> privacy(content)
             Page.EMOJI -> emoji(content)
             Page.DICTIONARY -> dictionary(content)
             Page.WORD_EDIT -> wordEditor(content)
@@ -414,6 +415,10 @@ class MainActivity : Activity() {
             entry("絵文字", if (settings.emojiEnabled) "有効" else "無効", "☺", selected = selected == Page.EMOJI) {
                 navigate(Page.EMOJI)
             }
+        }
+        card(content) {
+            entry("プライバシー", if (settings.privateMode) "プライバシーモード有効" else "学習と周辺テキスト", "◇",
+                selected = selected == Page.PRIVACY) { navigate(Page.PRIVACY) }
         }
         card(content) {
             entry("ユーザー辞書", "読みから変換する単語の一覧と登録", "✎",
@@ -491,6 +496,18 @@ class MainActivity : Activity() {
                 onToggle = { settings.liveConversionEnabled = it })
         }
         hint(content, "日英自動判別と予測候補は、ライブ変換とは独立して動作する。")
+    }
+
+    private fun privacy(content: LinearLayout) {
+        title(content, "プライバシー")
+        card(content) {
+            entry("プライバシーモード", "新しい入力から学習せず、カーソル周辺の本文も読み取らない",
+                checked = settings.privateMode, onToggle = { settings.privateMode = it })
+            divider()
+            entry("カーソル周辺の本文を使う", "通常の入力欄で文脈に合う変換を行う",
+                checked = settings.readEditorContext, onToggle = { settings.readEditorContext = it })
+        }
+        hint(content, "パスワード欄では設定にかかわらず本文を読み取らず、変換・学習を使いません。")
     }
 
     private fun emoji(content: LinearLayout) {

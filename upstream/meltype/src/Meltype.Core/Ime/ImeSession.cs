@@ -8,6 +8,7 @@ using Meltype.Composition;
 using Meltype.Config;
 using Meltype.Dictionary;
 using Meltype.Input;
+using Meltype.Libraries.Chars;
 using Meltype.Learning;
 
 namespace Meltype.Ime;
@@ -386,6 +387,13 @@ internal static class ImeSession
 
     private static Handled HandleKey(ImeSessionState state, ImeEnv env, ImeKey key, ImeField? field, string? before, Settings settings, (string Text, string Typed)? lastSnippet)
     {
+        if (key.KanaAction is { } kanaAction)
+        {
+            if (!ShowsJapanese(state, before, settings) || !Enum.IsDefined(kanaAction)) return PassThrough(state, env);
+            if (kanaAction == KanaKeyAction.Insert && (key.Ch is < 'ぁ' or > 'ー' || !KanaChars.IsHiraganaOrLongMark((char)key.Ch)))
+                return PassThrough(state, env);
+            return CompositionController.PressKana(state.Composition, Env(state, env, field), kanaAction, (char)key.Ch);
+        }
         var originalCh = key.Ch;
         key = CapsLockApplied(key, settings);
         var modifiers = Modifiers(key);

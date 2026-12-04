@@ -148,8 +148,7 @@ class KeyboardView(context: Context) : View(context) {
     private var flickGuideVisible = false
     private val showFlickGuide = Runnable {
         val key = pressed
-        val action = key?.action as? KeyAction.Flick
-        if (key != null && action != null && holds(key)) {
+        if (key != null && flickChoices(key.action) != null && holds(key)) {
             flickGuideVisible = true
             invalidate()
         }
@@ -291,9 +290,9 @@ class KeyboardView(context: Context) : View(context) {
 
             }
         }
-        val flick = pressed?.action as? KeyAction.Flick
-        if (flickGuideVisible && flick != null) {
-            flickPopup.draw(canvas, if (layout.id.isEnglish) flick.choices.map { shift.apply(it) } else flick.choices, flickDirection, downX, downY, minOf(cellW, cellH), width, height)
+        val choices = if (flickGuideVisible) pressed?.let { flickChoices(it.action) } else null
+        if (choices != null) {
+            flickPopup.draw(canvas, if (layout.id.isEnglish) choices.map { shift.apply(it) } else choices, flickDirection, downX, downY, minOf(cellW, cellH), width, height)
         }
     }
 
@@ -367,13 +366,21 @@ class KeyboardView(context: Context) : View(context) {
         return true
     }
 
+    private fun flickChoices(action: KeyAction): List<String>? = when (action) {
+        is KeyAction.Flick -> action.choices
+        KeyAction.FlickModify -> variantGuide
+        else -> null
+    }
+
+    private val variantGuide = listOf("゛小", "゛", "小", "゜", "")
+
     private fun startPress(x: Float, y: Float, time: Long): Boolean {
         val k = keyAtPoint(x, y)
         pressed = k
         if (k == null) return false
         downX = x; downY = y
         flickDirection = Direction.TAP
-        if (k.action is KeyAction.Flick) postDelayed(showFlickGuide, 180)
+        if (flickChoices(k.action) != null) postDelayed(showFlickGuide, 180)
         KeyFeedback.play(this, hapticEnabled, KeyFeedback.Kind.TAP)
         val action = k.action
         when {
@@ -395,7 +402,7 @@ class KeyboardView(context: Context) : View(context) {
             return
         }
         when (k.action) {
-            is KeyAction.Flick -> {
+            is KeyAction.Flick, KeyAction.FlickModify -> {
                 val direction = Direction.fromDelta(x - downX, y - downY, minOf(cellW, cellH) * 0.25f)
                 if (direction != flickDirection) {
                     flickDirection = direction
@@ -426,7 +433,7 @@ class KeyboardView(context: Context) : View(context) {
                     listener?.onSpaceLanguageMenuRelease(x, y)
                 }
                 action == KeyAction.Space && cursorGesture.end() -> Unit
-                action is KeyAction.Flick -> {
+                flickChoices(action) != null -> {
                     val direction = Direction.fromDelta(x - downX, y - downY, minOf(cellW, cellH) * 0.25f)
                     fire(action, direction, time)
                 }
