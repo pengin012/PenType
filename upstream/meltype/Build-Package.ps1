@@ -12,6 +12,9 @@ param(
     [string]$Version = '', [switch]$Portable, [switch]$ReuseBuild, [ValidateSet('All', 'Build', 'Sign')][string]$Step = 'All',
     [ValidateSet('x64', 'arm64', 'x86')][string[]]$ImeArchitectures = ('x64', 'arm64', 'x86')
 )
+# PenType: 旧 Meltype のパスと識別子を使うため、分離が終わるまで直接実行も止める。
+[Console]::Error.WriteLine('PenType の Windows インストール・更新・配布はまだ準備中です。')
+exit 1
 
 $ErrorActionPreference = 'Stop'
 

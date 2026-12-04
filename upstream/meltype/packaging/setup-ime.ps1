@@ -8,6 +8,9 @@
 # 登録できなければ終了コード 1。setup.exe は、このユーザーが使っている Meltype IME を更新できなければ本体も入れ替えない。
 
 param([string]$Source, [switch]$Explain, [switch]$Uninstall)
+# PenType: 旧 Meltype のパスと識別子を使うため、分離が終わるまで直接実行も止める。
+[Console]::Error.WriteLine('PenType の Windows インストール・更新・配布はまだ準備中です。')
+exit 1
 
 $ErrorActionPreference = 'Stop'
 $log = Join-Path $env:TEMP 'Meltype-setup-ime.log'

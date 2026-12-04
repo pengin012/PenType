@@ -7,6 +7,9 @@
 #   Uninstall-MeltypeIme
 # IME の登録は PC 全体の設定なので、ここだけ管理者権限を求める (UAC の確認が出る)。
 # 「言語と地域」のキーボードの一覧に足すのは、ふつうの権限で (今のユーザーの設定なので)。
+# PenType: 旧 Meltype のパスと識別子を使うため、分離が終わるまで直接実行も止める。
+[Console]::Error.WriteLine('PenType の Windows インストール・更新・配布はまだ準備中です。')
+exit 1
 
 $MeltypeImeTip = '0411:{417D801B-A9BD-4C26-BD16-356A825A6998}{21F643F4-72D5-4946-BF70-0A126AB52D05}'
 

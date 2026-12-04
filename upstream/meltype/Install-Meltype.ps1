@@ -5,6 +5,9 @@
 # アンインストールは、ふつうに入れたときと同じ (トレイの「アンインストール...」か、Windows の「設定」→「アプリ」)。
 # -NoIme: Meltype IME を新しく登録しない (変換ボックスで入力する方式だけ。管理者権限が要らない)。登録済みなら、インストーラーが更新する
 param([switch]$NoIme)
+# PenType: 旧 Meltype のパスと識別子を使うため、分離が終わるまで直接実行も止める。
+[Console]::Error.WriteLine('PenType の Windows インストール・更新・配布はまだ準備中です。')
+exit 1
 
 $ErrorActionPreference = 'Stop'
 

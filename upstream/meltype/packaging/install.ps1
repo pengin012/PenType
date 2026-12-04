@@ -5,6 +5,9 @@
 # 展開してこのスクリプトを実行する。同じフォルダーのインストーラーを、今の版の自動更新 (Updater.Apply) と同じ引数で実行する。
 # 前の版の Meltype は -UpdateLog にログの場所を渡す。
 param([string]$UpdateLog)
+# PenType: 旧 Meltype のパスと識別子を使うため、分離が終わるまで直接実行も止める。
+[Console]::Error.WriteLine('PenType の Windows インストール・更新・配布はまだ準備中です。')
+exit 1
 
 $ErrorActionPreference = 'Stop'
 $setup = Get-ChildItem -LiteralPath $PSScriptRoot -Filter 'Meltype-*-setup.exe' -File | Select-Object -First 1

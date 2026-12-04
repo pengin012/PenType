@@ -56,6 +56,10 @@ ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash android/tools/build-melt
 
 GitHub Actions の Android alpha build は、デバッグ APK の生成・テスト・識別子・権限を検証し、成功時に一時的な成果物を保存します。デバッグ APK は配布用ではありません。フリック入力と背景画像は実機で基本動作を確認した段階です。フリック入力でも英語候補が混ざる場合があり、端末ごとの動作とリリース署名は引き続き検証が必要です。
 
+## Windows の開発
+
+Windows 版は準備中です。元の Meltype 用のインストール・更新・IME 登録・配布のスクリプト（`Install-Meltype.ps1`、`Build-Package.ps1`、`packaging/` の `install.ps1`・`update.ps1`・`setup-ime.ps1`・`meltype-ime.ps1`・`Meltype.iss`、`native/tip/Register-Tip.ps1`）は、Meltype と識別子を分けるまで、実行しても何も変更せずに止まります。`tests/test_windows_legacy.py` で確認します。
+
 ## 未完了
 
 - 各 macOS バージョンや実アプリでの入力・共存確認、更新・アンインストールの自動化、署名・公証、配布物の作成。

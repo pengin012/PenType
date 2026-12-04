@@ -13,6 +13,9 @@ param(
     [switch]$Unregister,
     [string]$Log
 )
+# PenType: 旧 Meltype のパスと識別子を使うため、分離が終わるまで直接実行も止める。
+[Console]::Error.WriteLine('PenType の Windows インストール・更新・配布はまだ準備中です。')
+exit 1
 
 $ErrorActionPreference = 'Stop'
 # 32 ビットの PowerShell で動いていても、64 ビットの Program Files と regsvr32 を使う。

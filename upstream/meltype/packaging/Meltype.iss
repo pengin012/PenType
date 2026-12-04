@@ -93,6 +93,14 @@ Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN Meltype /F"; Flags: run
 Type: filesandordirs; Name: "{app}"
 
 [Code]
+// PenType: 旧 Meltype のパスと識別子を使うため、分離が終わるまでインストールしない。
+function InitializeSetup(): Boolean;
+begin
+  Log('PenType の Windows インストール・更新・配布はまだ準備中です。');
+  SuppressibleMsgBox('PenType の Windows インストール・更新・配布はまだ準備中です。', mbError, MB_OK, IDOK);
+  Result := False;
+end;
+
 // このユーザーが Meltype IME を使っているか: PC 全体に登録されていて、このユーザーの言語の一覧にある (TipServer.IsInUserLanguageList と同じ)。
 // 登録は PC で 1 つなので、ほかのユーザーが登録しただけなら使っていない
 function IsMeltypeImeInUse(): Boolean;
