@@ -244,7 +244,7 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
         self.choose = choose
         self.highlight = highlight
         super.init()
-        window.title = "Meltype"
+        window.title = "PenType"
         window.setAccessibilityLabel("Meltype の変換候補と入力案内")
         window.hidesOnDeactivate = false
         window.hasShadow = true

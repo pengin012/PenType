@@ -113,6 +113,10 @@ internal sealed class HybridConverter(MozcConverter mozc, Func<ZenzaiConverter?>
         // Mozkey の数字表記を守る方針を参考に、読みと結果の数字列を比較する。
         var typedNumbers = Numbers(hiragana);
         if (typedNumbers.Count > 0 && !typedNumbers.SequenceEqual(Numbers(z[0].Text))) return other;
+        // Mozkey の表記保護と同様、明示した技術記号は Mozc 候補への整列で消えたり変わったりしても採用しない。
+        // 句読点は通常変換で表記が変わるため、ここでは URL・タグ・割合・式に使う記号に限る。
+        var typedMarks = TechnicalMarks(hiragana);
+        if (typedMarks.Length > 0 && typedMarks != TechnicalMarks(z[0].Text)) return other;
         // Zenzai の答えと同じなら、その文節も Zenzai の答えとして印を付ける
         if (other is not null && string.Concat(other.Select(c => c.Text)) == z[0].Text) return other.Select(c => c with { Zenzai = true }).ToList();
         // 候補は、この変換で文節と一緒に受け取ったものを使う (ヘルパーには聞き直さない)。
@@ -139,6 +143,9 @@ internal sealed class HybridConverter(MozcConverter mozc, Func<ZenzaiConverter?>
         if (number.Length > 0) result.Add(number.ToString());
         return result;
     }
+
+    private static string TechnicalMarks(string value) =>
+        new(value.Normalize(NormalizationForm.FormKC).Where(c => c is '#' or '@' or '%' or '/' or '\\' or '+').ToArray());
 
     /// <summary>
     /// text を、文節ごとに候補を 1 つずつ選んでつなげて作れるなら、文節の区切りはそのままで、選んだ候補を文字列にした文節の並び。
