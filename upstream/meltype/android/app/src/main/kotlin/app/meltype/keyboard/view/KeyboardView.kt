@@ -254,10 +254,10 @@ class KeyboardView(context: Context) : View(context) {
             // あa と確定キーは、両端を半円にする。
             // Same 12dp corner geometry for Return and letter keys.
             // Color—not a distinct capsule silhouette—marks the commit key.
-            if ((layout.id == LayoutId.FLICK || layout.id == LayoutId.ENGLISH_FLICK) && !isPill) {
+            if (layout.id.isFlick && !isPill) {
                 fill.color = if (isPressed) palette.keyPressed else Color.TRANSPARENT
             }
-            val r = if ((layout.id == LayoutId.FLICK || layout.id == LayoutId.ENGLISH_FLICK) && isPill) rect.height() / 2f else radius
+            val r = if (layout.id.isFlick && isPill) rect.height() / 2f else radius
             canvas.drawRoundRect(rect, r, r, fill)
 
             val foreground = if (isPill) palette.onPill else palette.text
@@ -394,7 +394,7 @@ class KeyboardView(context: Context) : View(context) {
         return true
     }
 
-    /** 押している指が動いた。案内の向きが変わったときだけ、案内を描き直す（この View は描き直さない）。 */
+    /** 長押しで案内が出ているときだけ、フリック先のハイライトを更新する。 */
     private fun movePress(x: Float, y: Float) {
         val k = pressed ?: return
         if (k.action == KeyAction.Space && spaceMenuOpened) {
@@ -406,9 +406,7 @@ class KeyboardView(context: Context) : View(context) {
                 val direction = Direction.fromDelta(x - downX, y - downY, minOf(cellW, cellH) * 0.25f)
                 if (direction != flickDirection) {
                     flickDirection = direction
-                    removeCallbacks(showFlickGuide)
-                    showFlickGuide.run()
-                    invalidate()
+                    if (flickGuideVisible) invalidate()
                 }
             }
             KeyAction.Space -> {

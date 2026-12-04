@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.pengin012.pentype"
         minSdk = 26
         targetSdk = 36
-        versionCode = System.getenv("MELTYPE_VERSION_CODE")?.toIntOrNull() ?: 400
-        versionName = System.getenv("MELTYPE_VERSION_NAME") ?: "4.0.0-alpha.1"
+        versionCode = System.getenv("MELTYPE_VERSION_CODE")?.toIntOrNull() ?: 401
+        versionName = System.getenv("MELTYPE_VERSION_NAME") ?: "4.0.0-alpha.2"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     // Bridge to the existing C# Meltype.Core compiled as Android NativeAOT.
