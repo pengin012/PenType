@@ -104,3 +104,42 @@ jobs:
             upstream/meltype/android/app/build/test-results/testDebugUnitTest/
           retention-days: 7
           if-no-files-found: error
+      - name: Build the editor smoke test
+        working-directory: upstream/meltype/android
+        env:
+          PENTYPE_GOOGLE_MAVEN_MIRROR: '1'
+        run: bash ./gradlew --no-daemon :app:assembleDebugAndroidTest
+      - name: Test flick entry on an Android emulator
+        timeout-minutes: 15
+        run: |
+          image='system-images;android-35;google_apis;x86_64'
+          sdkmanager emulator "$image"
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          echo no | avdmanager create avd -n pentype-smoke -k "$image"
+          "$ANDROID_HOME/emulator/emulator" -avd pentype-smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/pentype-emulator.log" 2>&1 &
+          emulator_pid=$!
+          trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
+          timeout 240 adb -e wait-for-device
+          timeout 240 bash -c 'until [[ "$(adb -e shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
+          adb -e shell input keyevent 82
+          adb -e shell settings put secure show_ime_with_hard_keyboard 1
+          adb -e install android/app/build/outputs/apk/debug/app-debug.apk
+          adb -e install android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          ime='io.github.pengin012.pentype.debug/app.meltype.keyboard.KeyboardService'
+          adb -e shell ime enable "$ime"
+          adb -e shell ime set "$ime"
+          if ! adb -e shell am instrument -w io.github.pengin012.pentype.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/pentype-android-test.txt" ||
+            ! grep -F 'OK (1 test)' "$RUNNER_TEMP/pentype-android-test.txt"; then
+            adb -e logcat -d -s AndroidRuntime KeyboardService > "$RUNNER_TEMP/pentype-android-logcat.txt"
+            exit 1
+          fi
+      - name: Save emulator diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pentype-android-emulator-diagnostics
+          path: |
+            ${{ runner.temp }}/pentype-emulator.log
+            ${{ runner.temp }}/pentype-android-test.txt
+            ${{ runner.temp }}/pentype-android-logcat.txt
+          if-no-files-found: ignore

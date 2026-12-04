@@ -12,6 +12,7 @@ android {
         applicationId = "io.github.pengin012.pentype"
         minSdk = 26
         targetSdk = 36
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = System.getenv("MELTYPE_VERSION_CODE")?.toIntOrNull() ?: 405
         versionName = System.getenv("MELTYPE_VERSION_NAME") ?: "4.0.0-alpha.6"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
@@ -75,4 +76,6 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 }
