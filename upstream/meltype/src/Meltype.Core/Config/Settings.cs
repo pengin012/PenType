@@ -166,9 +166,9 @@ public enum CommitMethod
 public enum InputMode
 {
     /// <summary>Meltype 自身の変換ボックスで入力する (半角/全角 不要)。</summary>
-    [Description("Meltype キーボード (変換ボックスで入力)")] Keyboard = 0,
+    [Description("PenType キーボード (変換ボックスで入力)")] Keyboard = 0,
     /// <summary>Windows の IME (TSF) として、入力欄に直接入力する。キーボードフックは使わない。</summary>
-    [Description("Meltype IME (入力欄に直接入力)")] Tsf = 2,
+    [Description("PenType IME (入力欄に直接入力)")] Tsf = 2,
 }
 
 [TypeConverter(typeof(ExpandableObjectConverter))]
@@ -177,7 +177,7 @@ public sealed class AppRule
     [DisplayName("プロセス名"), Description("例: code.exe / chrome.exe / WindowsTerminal.exe")]
     public string Process { get; set; } = "";
 
-    [DisplayName("有効"), Description("OFF にすると、このアプリでは変換ボックスを出しません。Meltype IME でも英字がそのまま入ります。")]
+    [DisplayName("有効"), Description("OFF にすると、このアプリでは変換ボックスを出しません。PenType IME でも英字がそのまま入ります。")]
     public bool Enabled { get; set; } = true;
 
     [DisplayName("種類"), Description("コード = コードエディターやターミナル。基本は英数で、コメントや \"…\" の中だけ日本語を判定します。")]
@@ -254,40 +254,40 @@ public sealed class Settings
     public string? Schema { get; set; } = "./" + SettingsSchema.FileName;
 
     // 設定画面は、分類の中の項目をここに書いた順に並べる。分類の並びは設定アプリ (src/Meltype.Settings) の MainWindow.PageOrder
-    [Category("全般"), DisplayName("Meltype を有効にする")]
+    [Category("全般"), DisplayName("PenType を有効にする")]
     public bool Enabled { get; set; } = true;
 
-    [Category("全般"), DisplayName("Meltype の一時停止 / 再開のホットキー"), Platforms(Platform.Windows),
-     Description("Meltype 全体の一時停止 / 再開に使うキーの組み合わせ (例: Ctrl+Alt+F10)。空のときは Ctrl+Alt+F12 (使えなければ Ctrl+Alt+F11 など)。変更は Meltype を起動し直すと効きます。変換・無変換キーが無い US 配列のキーボード向けです。")]
+    [Category("全般"), DisplayName("PenType の一時停止 / 再開のホットキー"), Platforms(Platform.Windows),
+     Description("PenType 全体の一時停止 / 再開に使うキーの組み合わせ (例: Ctrl+Alt+F10)。空のときは Ctrl+Alt+F12 (使えなければ Ctrl+Alt+F11 など)。変更は PenType を起動し直すと効きます。変換・無変換キーが無い US 配列のキーボード向けです。")]
     public string PauseHotkey { get; set; } = "";
 
     [Category("全般"), DisplayName("動作モード"), Platforms(Platform.Windows),
-     Description("Tsf = Windows の IME として入力欄に直接入力 (Win + Space で Meltype を選ぶ) / Keyboard = Meltype の変換ボックスで入力 (英単語は自動で英字、Space で変換、Enter で確定)")]
+     Description("Tsf = Windows の IME として入力欄に直接入力 (Win + Space で PenType を選ぶ) / Keyboard = PenType の変換ボックスで入力 (英単語は自動で英字、Space で変換、Enter で確定)")]
     [JsonConverter(typeof(InputModeJsonConverter))]
     public InputMode Mode { get; set; } = InputMode.Tsf;
 
     [Category("全般"), DisplayName("通知を出す"), Platforms(Platform.Windows),
-     Description("Meltype を有効・一時停止にしたときなどに、画面の右下に通知を出します (Windows の通知の音も鳴ります)。OFF にすると通知も音も出しません。")]
+     Description("PenType を有効・一時停止にしたときなどに、画面の右下に通知を出します (Windows の通知の音も鳴ります)。OFF にすると通知も音も出しません。")]
     public bool ShowNotifications { get; set; } = true;
 
-    [Category("入力方式"), DisplayName("入力方式"), Description("ローマ字入力 / かな入力 (JIS、α版: 試験中)。Meltype キーボードでは、かな入力を選ぶと JIS かな配列で入力し (Shift+E = ぃ, Shift+Z = っ, Shift+ね = 、)、打ったキーの英字が英単語なら英字で見せます。")]
+    [Category("入力方式"), DisplayName("入力方式"), Description("ローマ字入力か、JIS 配列で直接かなを打つ方式を選びます。JIS かなでは Shift+Z で「っ」、Shift+E で「ぃ」を入力できます。")]
     [JsonConverter(typeof(InputStyleJsonConverter))]
     public InputStyle InputStyle { get; set; } = InputStyle.Romaji;
 
     [Category("入力方式"), DisplayName("ローマ字の配列"), Platforms(Platform.Windows),
-     Description("入力方式が「ローマ字入力」のときのキーの配列。QWERTY (ふつう) か SKY 配列 (左手が子音 , W R M H / N T S K Y / P D Z G B、右手が母音 UU AI OU 。 EI / U A O I E / UN AN ON IN EN)。SKY 配列では、英字のキーを SKY 配列のローマ字にしてから読みます (拗音は子音 + Y + 母音、促音は子音を 2 回)。英語の自動判定は使わず、日本語として読みます。Meltype キーボードで使えます。")]
+     Description("入力方式が「ローマ字入力」のときのキーの配列。QWERTY (ふつう) か SKY 配列 (左手が子音 , W R M H / N T S K Y / P D Z G B、右手が母音 UU AI OU 。 EI / U A O I E / UN AN ON IN EN)。SKY 配列では、英字のキーを SKY 配列のローマ字にしてから読みます (拗音は子音 + Y + 母音、促音は子音を 2 回)。英語の自動判定は使わず、日本語として読みます。PenType キーボードで使えます。")]
     public RomajiLayout RomajiLayout { get; set; } = RomajiLayout.Qwerty;
 
     [Category("入力方式"), DisplayName("ローマ字の表"),
-     Description("ローマ字の綴りの表。標準 (Microsoft IME と同じ綴り) か AZIK (拡張ローマ字: kz = かん、q = ん、kt = こと など)。AZIK では n + 子音・sh・ch・th が AZIK の読みになります (kanji は かぬんい、shi は すうい。ん は q か nn、し は si)。っ は標準と同じく子音を 2 回打ちます。どちらでも、ユーザー辞書のフォルダーの romaji.txt に書いた綴りが優先します。変えたら Meltype を起動し直すと効きます。")]
+     Description("標準の綴りと、短い綴りで入力できる AZIK を切り替えます。AZIK の例は kz で「かん」、q で「ん」です。辞書フォルダーに romaji.txt がある場合は、その指定を優先します。変更後は PenType を再起動してください。")]
     public RomajiTable RomajiTable { get; set; } = RomajiTable.Standard;
 
     [Category("入力方式"), DisplayName("かな配列"), Platforms(Platform.Windows),
-     Description("入力方式が「かな入力」のときの配列。JIS かな (刻印どおり)・月配列 (U9。D・K のあとに次のキーで 2 段目、S・L のあとに次のキーで 3 段目)・花配列 (D・K を押してから次のキーで 2 段目)・NICOLA (親指シフト。無変換が左、変換が右の親指キー)・中指NICOLA (NICOLA に加え、K を押したまま左手のキーを押して先に離すと左シフト、D を押したまま右手のキーを押して先に離すと右シフト)・TRON 配列 (親指シフト)。親指シフトは、親指キーを押したまま文字キーを押すか、文字キーの直後 (0.1 秒以内) に親指キーを押します。親指キーだけを押して離すと、ふつうの変換・無変換です。JIS かなでは Shift で「ぃ」・「っ」などを打ちます。それ以外の配列では Shift を押したキーはふつうの英字・記号で、打ったキーの英字を英単語として見せません。Meltype キーボードで使えます。")]
+     Description("入力方式が「かな入力」のときの配列。JIS かな (刻印どおり)・月配列 (U9。D・K のあとに次のキーで 2 段目、S・L のあとに次のキーで 3 段目)・花配列 (D・K を押してから次のキーで 2 段目)・NICOLA (親指シフト。無変換が左、変換が右の親指キー)・中指NICOLA (NICOLA に加え、K を押したまま左手のキーを押して先に離すと左シフト、D を押したまま右手のキーを押して先に離すと右シフト)・TRON 配列 (親指シフト)。親指シフトは、親指キーを押したまま文字キーを押すか、文字キーの直後 (0.1 秒以内) に親指キーを押します。親指キーだけを押して離すと、ふつうの変換・無変換です。JIS かなでは Shift で「ぃ」・「っ」などを打ちます。それ以外の配列では Shift を押したキーはふつうの英字・記号で、打ったキーの英字を英単語として見せません。PenType キーボードで使えます。")]
     public KanaLayout KanaLayout { get; set; } = KanaLayout.Jis;
 
     [Category("英語 / 日本語の判定"), DisplayName("英語 / 日本語を自動で判定する"),
-     Description("打った英字が英語か日本語 (ローマ字) かを自動で判定し、英語なら英字にします。OFF にすると、Shift で打った大文字で始まる語だけを英字にし、ほかの語は提案だけ出します (変換ボックスで Tab を押すと提案どおり英字に)。英数状態の検知と、確定後の直しもしません。Meltype キーボード・Meltype IME・かな入力のすべてに効きます。")]
+     Description("入力中の綴りから日本語と英語を判別します。オフにすると、Shift で大文字から始めた語を英字にし、ほかの英単語は候補として表示します。")]
     public bool AutoDetection { get; set; } = true;
 
     [Category("英語 / 日本語の判定"), DisplayName("英字を主に入力 (変換キー / ↓ で日本語に)"),
@@ -404,7 +404,7 @@ public sealed class Settings
 
     // 候補を出すかは、リポジトリが書いてあるかで決める。ON/OFF とリポジトリを別にすると、片方だけでは何も起きない組ができる (issue #1934)
     [Category("便利変換"), DisplayName("#番号で Issue・PR のタイトルを出す GitHub のリポジトリ"),
-     Description("「所有者/名前」の形で書くと (例: yksr-melt/Meltype)、#123 のように打って Space で変換したとき、このリポジトリの Issue・Pull Request のタイトルを候補に出します (開発者向け)。打った番号を GitHub (api.github.com) に問い合わせるので、既定は空 (出さない) です。非公開のリポジトリは、環境変数 MELTYPE_GITHUB_TOKEN にトークンを入れると読めます。調べた結果はこのセッションの間だけ覚えます。")]
+     Description("「所有者/名前」の形で書くと (例: owner/project)、#123 のように打って Space で変換したとき、このリポジトリの Issue・Pull Request のタイトルを候補に出します (開発者向け)。打った番号を GitHub (api.github.com) に問い合わせるので、既定は空 (出さない) です。非公開のリポジトリは、環境変数 MELTYPE_GITHUB_TOKEN にトークンを入れると読めます。調べた結果はこのセッションの間だけ覚えます。")]
     public string GitHubRepository { get; set; } = "";
 
     [Category("便利変換"), DisplayName("子音の略入力を候補に出す"),
@@ -440,7 +440,7 @@ public sealed class Settings
     public bool SquareBrackets { get; set; }
 
     [Category("記号・スペース"), DisplayName("カッコを打ったら中にカーソルを移動"),
-     Description("カッコだけ（「」・（）・() など）を確定したときに、カーソルをカッコの中へ移動します。Windows の Meltype IME・Meltype キーボードで対応しています。macOS・Linux は未対応です。")]
+     Description("カッコだけ（「」・（）・() など）を確定したときに、カーソルをカッコの中へ移動します。Windows の PenType IME・PenType キーボードで対応しています。macOS・Linux は未対応です。")]
     public bool CursorIntoBrackets { get; set; }
 
     [Category("記号・スペース"), DisplayName("かなの後ろの /"),
@@ -521,7 +521,7 @@ public sealed class Settings
     public string ControlKeyBindings { get; set; } = "";
 
     [Category("表示"), DisplayName("入力モードをカーソルの近くに表示"),
-     Description("入力モードを切り替えたとき (と入力欄に入ったとき) に、カーソルの近くに「あ」(日本語) か「A」(英数) を一瞬表示します。Meltype キーボードの使用中は Windows の IME を OFF にしているので、タスクバーの IME の表示は常に「A」になります。今のモードはこの表示かトレイの Meltype のアイコンで確認してください。")]
+     Description("日本語入力は「あ」、英数入力は「A」をカーソルの近くに一時表示します。表示するタイミングを選べます。")]
     public ModeIndicatorTiming ModeIndicator { get; set; } = ModeIndicatorTiming.Default;
 
     [Category("表示"), DisplayName("入力モードの表示の色: 日本語 (あ)"), Platforms(Platform.Windows),
@@ -549,7 +549,7 @@ public sealed class Settings
     public string CompositionFont { get; set; } = "";
 
     [Category("表示"), DisplayName("変換ボックスの色"), Platforms(Platform.Windows),
-     Description("ダーク: 黒っぽい背景に白い文字 (今までの見た目)。ライト: 白っぽい背景に黒い文字。Windows の設定に合わせる: Windows の「既定のアプリ モード」(設定の 個人用設定 > 色) に合わせます。カスタム: 「変換ボックスのカスタムの色」の背景と文字の色で出します (Meltype キーボードだけ。Meltype IME の候補の一覧は Windows の色のまま)。")]
+     Description("ダーク: 黒っぽい背景に白い文字 (今までの見た目)。ライト: 白っぽい背景に黒い文字。Windows の設定に合わせる: Windows の「既定のアプリ モード」(設定の 個人用設定 > 色) に合わせます。カスタム: 「変換ボックスのカスタムの色」の背景と文字の色で出します (PenType キーボードだけ。PenType IME の候補の一覧は Windows の色のまま)。")]
     public CompositionTheme CompositionTheme { get; set; } = CompositionTheme.Dark;
 
     [Category("表示"), DisplayName("変換ボックスのカスタムの色: 背景"), Platforms(Platform.Windows),
@@ -565,11 +565,11 @@ public sealed class Settings
     public CompositionOpacity CompositionOpacity { get; set; } = CompositionOpacity.Opaque;
 
     [Category("表示"), DisplayName("打ったキーを表示"), Platforms(Platform.Windows),
-     Description("打ったキーを小さく出します。Meltype キーボードでは変換ボックスの文字の下に、Meltype IME では候補の一覧の上に出します。「打ったキー」はローマ字のまま (kyouhagoogle) で、打ち間違いに気づきやすくなります。「漢字変換前」は英語と日本語に分けたあと・漢字にする前の形 (きょうはgoogle) で、ライブ変換の前に何と読んだかを確かめられます。")]
+     Description("打ったキーを小さく出します。PenType キーボードでは変換ボックスの文字の下に、PenType IME では候補の一覧の上に出します。「打ったキー」はローマ字のまま (kyouhagoogle) で、打ち間違いに気づきやすくなります。「漢字変換前」は英語と日本語に分けたあと・漢字にする前の形 (きょうはgoogle) で、ライブ変換の前に何と読んだかを確かめられます。")]
     public TypedKeysStyle TypedKeys { get; set; } = TypedKeysStyle.Keys;
 
     [Category("表示"), DisplayName("カーソルを滑らかに動かす (スムーズカーソル)"), Platforms(Platform.Windows),
-     Description("Meltype IME で入力や矢印移動をするとき、テキストカーソルが滑らかに追従するアニメーションを表示します。")]
+     Description("PenType IME で入力や矢印移動をするとき、テキストカーソルが滑らかに追従するアニメーションを表示します。")]
     public bool SmoothCaret { get; set; }
 
     /// <summary>スムーズカーソルを有効にするか (Meltype が有効で、Meltype IME を使っているときだけ)。</summary>
@@ -581,14 +581,14 @@ public sealed class Settings
     public bool JapaneseKeyboardOnly { get; set; }
 
     [Category("動作する場面"), DisplayName("遠隔操作などの入力も処理する"), Platforms(Platform.Windows),
-     Description("Windows のタッチキーボード、AnyDesk・VNC などの遠隔操作ソフト、ULE4JIS などキー配列を変えるソフト (JIS キーボードを US 配列で使う) から届いたキーも、手で打ったキーと同じように処理します (OFF だと、ほかのソフトが送ったキーはそのままアプリに渡し、変換ボックスを開きません。キー配列を変えるソフトは Meltype より後に起動してください)。遠隔操作ソフトとキーボードのマクロ・自動入力のソフトは見分けられないので、ON にするとどちらも処理の対象になります。Meltype 自身が送ったキーは、ON でも処理しません。Chrome リモート デスクトップ・Parsec で操作されている間は、OFF でも処理します (Parsec は、接続していなくても Parsec が動いている間はずっと処理するので、AutoHotkey などが送ったキーも変換の対象になります)。全プロファイル共通です。")]
+     Description("Windows のタッチキーボード、AnyDesk・VNC などの遠隔操作ソフト、ULE4JIS などキー配列を変えるソフト (JIS キーボードを US 配列で使う) から届いたキーも、手で打ったキーと同じように処理します (OFF だと、ほかのソフトが送ったキーはそのままアプリに渡し、変換ボックスを開きません。キー配列を変えるソフトは PenType より後に起動してください)。遠隔操作ソフトとキーボードのマクロ・自動入力のソフトは見分けられないので、ON にするとどちらも処理の対象になります。PenType 自身が送ったキーは、ON でも処理しません。Chrome リモート デスクトップ・Parsec で操作されている間は、OFF でも処理します (Parsec は、接続していなくても Parsec が動いている間はずっと処理するので、AutoHotkey などが送ったキーも変換の対象になります)。全プロファイル共通です。")]
     public bool AllowInjectedInput { get; set; }
 
     [Category("動作する場面"), DisplayName("全画面アプリでは無効"), Platforms(Platform.Windows), Description("ゲームや動画など全画面のウィンドウではキーを保留しません。")]
     public bool ExcludeFullscreen { get; set; } = true;
 
     [Category("動作する場面"), DisplayName("ゲームでは止める"), Platforms(Platform.Windows),
-     Description("Steam・Epic Games・Riot Games・EA・Ubisoft・Battle.net・Xbox のゲームのフォルダーにあるアプリ (ウィンドウ表示のゲームも) では、Meltype キーボードは、チャット欄が開くまで何もしません (キーを横取りせず、Windows の IME にも触らないので、移動などの操作はそのままゲームに届きます)。チャット欄を開いたときだけ IME を使うゲーム (Unity など) では、チャット欄が開くと日本語入力になり、閉じると英数に戻ります。Meltype IME は英数で始め、英数ではキーを横取りしません (チャットでは 半角/全角 で日本語にできます)。ほかのゲームは、アプリ別設定で種類を「ゲーム」にしてください。")]
+     Description("Steam・Epic Games・Riot Games・EA・Ubisoft・Battle.net・Xbox のゲームのフォルダーにあるアプリ (ウィンドウ表示のゲームも) では、PenType キーボードは、チャット欄が開くまで何もしません (キーを横取りせず、Windows の IME にも触らないので、移動などの操作はそのままゲームに届きます)。チャット欄を開いたときだけ IME を使うゲーム (Unity など) では、チャット欄が開くと日本語入力になり、閉じると英数に戻ります。PenType IME は英数で始め、英数ではキーを横取りしません (チャットでは 半角/全角 で日本語にできます)。ほかのゲームは、アプリ別設定で種類を「ゲーム」にしてください。")]
     public bool StopInGames { get; set; } = true;
 
     [Category("動作する場面"), DisplayName("アプリ別設定"), Description("アプリ (Windows はプロセス名、macOS は bundle ID、Linux はプログラム名) ごとに、ON/OFF・種類・確定した文字の入れ方・入力欄とみなすかを指定します。種類「コード」(コードエディター・ターミナル) では基本は英数のままで、コメント (// # -- など) と文字列 (\"…\" など) の中だけ日本語を判定します。コードの行で 半角/全角 を押すと、その行だけ日本語で入力できます。README.md などの文章ファイルを開いているときは一般として扱います。")]
@@ -611,17 +611,17 @@ public sealed class Settings
 
     // 打った時刻 (日・時間帯) を残すので、使う人が自分で選ぶまで数えない
     [Category("打鍵数・ログ"), DisplayName("打鍵数"),
-     Description("キーごと・日ごと・時間帯ごとの打鍵数を数えて、この PC の中に保存します (打った文字の並びは保存しません)。Windows 以外では、Meltype で入力しているときの打鍵だけを数えます (Shift などの修飾キーは数えません)。端末版と Android では数えません。パスワード欄では数えませんが、macOS ではアプリによってパスワード欄の打鍵も数えることがあります。「Discord に表示する」を選ぶと、今日と合計の打鍵数・1 分あたりの打鍵数・Meltype を起動してからの時間を、この PC の Discord のアプリに送ります。既定は「数えない」です。")]
+     Description("デスクトップ版では打鍵数の統計を端末内に保存できます。既定は集計オフです。macOS では入力先によって機密欄を判別できない場合があるため、必要な場合だけ有効にしてください。")]
     public KeyCountMode KeyCount { get; set; }
 
-    [Category("打鍵数・ログ"), DisplayName("ファイルにログを書く"), Description("データフォルダー" + AppPaths.DataDirectoryMark + "の meltype.log にログを書きます (OFF でも、トレイの「ログ / 判定理由」で見られるログは Meltype が動いている間だけメモリに残ります)。アプリ名・入力欄の名前が含まれます。確定した文字列などは「ログに入力した文字を残す」が ON のときだけ残ります。")]
+    [Category("打鍵数・ログ"), DisplayName("ファイルにログを書く"), Description("データフォルダー" + AppPaths.DataDirectoryMark + "の meltype.log にログを書きます (OFF でも、トレイの「ログ / 判定理由」で見られるログは PenType が動いている間だけメモリに残ります)。アプリ名・入力欄の名前が含まれます。確定した文字列などは「ログに入力した文字を残す」が ON のときだけ残ります。")]
     public bool FileLog { get; set; }
 
     [Category("打鍵数・ログ"), DisplayName("ログに入力した文字を残す"), Description("確定した文字列・打った英字・読み・直した語をログに残します (不具合を調べるとき用)。OFF なら文字数だけを残します。パスワード欄では入力を扱わないので残りません。")]
     public bool LogTypedText { get; set; }
 
     [Category("更新"), DisplayName("自動で更新する"), Platforms(Platform.Windows),
-     Description("新しい版が公開されたら自動でダウンロードし、次に Meltype を起動したとき (Windows にサインインしたとき) に更新します。トレイの「更新して再起動」で今すぐ更新もできます。設定・学習データはそのまま残ります。")]
+     Description("新しい版が公開されたら自動でダウンロードし、次に PenType を起動したとき (Windows にサインインしたとき) に更新します。トレイの「更新して再起動」で今すぐ更新もできます。設定・学習データはそのまま残ります。")]
     public bool AutoUpdate { get; set; } = true;
 
     [Category("更新"), DisplayName("プレリリース版も自動で更新する"), Platforms(Platform.Windows),

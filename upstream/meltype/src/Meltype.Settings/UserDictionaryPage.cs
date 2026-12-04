@@ -262,7 +262,7 @@ internal static class UserDictionaryPage
 
         Reload();
         RefreshButtons();
-        return Pages.Layout(Title, "登録した語は、読みを変換したときに候補の先頭に出ます。読みはローマ字でも打てます。分類を付けると、分類ごとに絞り込めます。",
+        return Pages.Layout(Title, "よく使う名前や表記を登録すると、読みを打ったときに候補の上部に表示されます。分類は一覧の絞り込みに使えます。",
             Pages.Card(
                 Pages.Row(reading, preview),
                 Pages.Row(word),
