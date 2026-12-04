@@ -447,12 +447,12 @@ class MainActivity : Activity() {
             entry("日本語", if (settings.flickEnabled) "フリック" else "QWERTY（ローマ字）") {
                 choose("日本語の入力", if (settings.flickEnabled) 1 else 0,
                     listOf("QWERTY（ローマ字）" to { settings.flickEnabled = false },
-                        "フリック" to { settings.flickEnabled = true }))
+                        "フリック（日本語・English）" to { settings.flickEnabled = true }))
             }
             divider()
-            entry("English", "QWERTY")
+            entry("English", if (settings.flickEnabled) "フリック" else "QWERTY")
         }
-        hint(content, "日本語QWERTYでは、入力内容から日本語と英語を自動判別する。")
+        hint(content, "フリックを選ぶと、英字もフリックで入力できます。日本語入力中は日英の自動判別が働きます。")
     }
 
     private fun general(content: LinearLayout) {
