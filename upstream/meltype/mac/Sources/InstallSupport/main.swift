@@ -67,8 +67,17 @@ do {
     exit(1)
 }
 
+if CommandLine.arguments.count == 4, CommandLine.arguments[1] == "--move" {
+    let paths = Array(CommandLine.arguments.dropFirst(2))
+    guard renamex_np(paths[0], paths[1], UInt32(RENAME_EXCL)) == 0 else {
+        perror("Cannot move to an unused path")
+        exit(1)
+    }
+    exit(0)
+}
+
 guard CommandLine.arguments.count == 3 else {
-    fputs("Usage: MeltypeInstallSupport directory directory | --lock file executable [arguments...] | --stop app reference state [manual-job-label] | --restore app state | --start app | --select app | --enabled app | --validate-bundle app\n", stderr)
+    fputs("Usage: MeltypeInstallSupport directory directory | --move source destination | --lock file executable [arguments...] | --stop app reference state [manual-job-label] | --restore app state | --start app | --select app | --enabled app | --validate-bundle app\n", stderr)
     exit(1)
 }
 let paths = Array(CommandLine.arguments.dropFirst())

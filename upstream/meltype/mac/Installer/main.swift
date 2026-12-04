@@ -19,12 +19,25 @@ private final class Installer: NSObject, NSApplicationDelegate, NSWindowDelegate
     private let primary = NSButton(title: "インストール", target: nil, action: nil)
     private let close = NSButton(title: "閉じる", target: nil, action: nil)
     private var isWorking = false
+    private var isUpgrade: Bool {
+        let files = FileManager.default
+        let home = files.homeDirectoryForCurrentUser
+        return ["Library/Input Methods/PenType.app", "Applications/PenType Settings.app"].contains { path in
+            let target = home.appendingPathComponent(path).path
+            return files.fileExists(atPath: target) || (try? files.destinationOfSymbolicLink(atPath: target)) != nil
+        }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         window.title = "PenType インストーラー"
         window.delegate = self
         window.isReleasedWhenClosed = false
 
-        let heading = NSTextField(labelWithString: "PenType をインストール")
+        let heading = NSTextField(labelWithString: isUpgrade ? "PenType を更新" : "PenType をインストール")
+        if isUpgrade {
+            primary.title = "更新…"
+            status.stringValue = "既存の PenType と設定アプリを更新します。設定とユーザー辞書は引き継がれます。更新後はログアウトして再ログインしてください。"
+        }
         heading.font = .systemFont(ofSize: 22, weight: .semibold)
         status.font = .systemFont(ofSize: 14)
         progress.style = .spinning
@@ -81,27 +94,45 @@ private final class Installer: NSObject, NSApplicationDelegate, NSWindowDelegate
     }
 
     @objc private func install() {
+        if isUpgrade {
+            let confirmation = NSAlert()
+            confirmation.messageText = "この Mac の PenType を更新しますか？"
+            confirmation.informativeText = "入力ソースと設定アプリをこのディスクイメージの版に入れ替えます。"
+            confirmation.addButton(withTitle: "更新する")
+            confirmation.addButton(withTitle: "キャンセル")
+            confirmation.beginSheetModal(for: window) { response in
+                if response == .alertFirstButtonReturn { self.startPlacement(upgrade: true) }
+            }
+        } else {
+            startPlacement(upgrade: false)
+        }
+    }
+
+    private func startPlacement(upgrade: Bool) {
         // アプリのバンドルには必ず Resources があり、無ければ壊れた DMG なので止める。
         let script = Bundle.main.resourceURL!.appendingPathComponent("install-pentype-test.sh")
-        status.stringValue = "PenType を配置して入力ソースに登録しています…"
+        let args = upgrade ? [script.path, "--upgrade"] : [script.path]
+        status.stringValue = upgrade ? "PenType を更新しています…" : "PenType を配置して入力ソースに登録しています…"
         isWorking = true
         primary.isEnabled = false
         close.isEnabled = false
         progress.startAnimation(nil)
-        launch(URL(fileURLWithPath: "/bin/bash"), [script.path]) { exitCode, details in
+        launch(URL(fileURLWithPath: "/bin/bash"), args) { exitCode, details in
             self.isWorking = false
             self.progress.stopAnimation(nil)
             self.primary.isEnabled = true
             self.close.isEnabled = true
             guard exitCode == 0 else {
-                self.status.stringValue = "インストールを完了できませんでした。"
+                self.status.stringValue = upgrade ? "更新を完了できませんでした。" : "インストールを完了できませんでした。"
                 self.showDetails(details)
                 return
             }
             self.primary.isHidden = true
             self.close.keyEquivalent = "\r"
             self.keyboard.isHidden = false
-            self.status.stringValue = "システム設定 → キーボード → 入力ソース → 編集… → ＋ → 日本語から PenType を追加してください。表示されない場合はログアウトして再ログインしてください。"
+            self.status.stringValue = upgrade
+                ? "PenType を更新しました。入力メニューに新版を反映するには、ログアウトして再ログインしてください。"
+                : "システム設定 → キーボード → 入力ソース → 編集… → ＋ → 日本語から PenType を追加してください。表示されない場合はログアウトして再ログインしてください。"
         }
     }
 
