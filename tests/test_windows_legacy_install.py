@@ -22,5 +22,5 @@ class WindowsLegacyInstallTests(unittest.TestCase):
 
     def test_inno_configuration_stops_before_defining_a_package(self):
         path = pathlib.Path(__file__).resolve().parents[1] / "upstream/meltype/packaging/Meltype.iss"
-        active = next(line for line in path.read_text().splitlines() if line.strip() and not line.startswith(";"))
+        active = next(line for line in path.read_text(encoding="utf-8-sig").splitlines() if line.strip() and not line.startswith(";"))
         self.assertTrue(active.startswith('#error "PenType:'))
