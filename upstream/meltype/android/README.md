@@ -1,74 +1,32 @@
 # PenType for Android
 
-Android の日本語入力です。かな・英字の QWERTY とフリック配列を選べます。日本語QWERTY の日英自動判別には、NativeAOT と JNI で共有する C# の `Meltype.Core` を使います。
+Android 8.0 以降で動作する日本語入力です。試用 APK は [PenType の Android ビルド](https://github.com/pengin012/PenType/actions/workflows/android-alpha.yml) の成功した実行にある `pentype-android-debug` から取得できます。
 
-Android版は、[ninjin0802さんのAndroid試作PR #621](https://github.com/yksr-melt/Meltype/pull/621) を土台に、[統合PR #1149](https://github.com/yksr-melt/Meltype/pull/1149) で本家に取り込みました。元のAndroid実装への貢献・クレジットを維持しています。開発中のプレビュー版です。
+## 初回設定
 
-インストールとキーボードの操作は [利用者向けの Android ガイド](../docs/ANDROID.md)、全体の構成は [開発文書](../docs/dev/DEVELOPMENT.md#動作の仕組み) にあります。
+PenType を起動し、「PenTypeを有効にする」で Android の入力方法一覧に追加します。「PenTypeを選択する」を押して入力方法を切り替えます。「言語」で QWERTY またはフリックを選び、下の試し打ち欄で入力を確認します。
 
-## 実装済みの主な機能
+- かなの「゛小」は、左で濁点、右で半濁点、上で小文字になります。「っ」は「つ」の直後に「゛小」を上へフリックします。
+- `ABC` で英字フリックに切り替わります。電話式の各英字キーを下にフリックするか、`123` でテンキーを開いて数字を入力します。
+- 「設定」で高さ、フリック感度、長押しの方向ガイド、振動、背景画像と濃さを調整できます。
+- 「ユーザー辞書」では、たとえば「ぺんたいぷ」の読みで「PenType」を候補に追加できます。
 
-- **日英自動判別（日本語QWERTY）**: キーを手動で切り替えずに日本語・英語・混在テキストを入力。判別と未確定文字の処理はC# Coreを共有。
-- **ライブ変換・候補バー**: かな漢字変換はローカルのOSS版Mozcを使用。ライブ変換中は、スペースを押す前から最後の日本語文節の変換候補が予測候補の後ろに並ぶ。スペースを押すと頭から変換し、候補バーは選んでいる文節の候補に切り替わる。スペースを長押しして左右に動かすと、変換を始めて（変換中ならそのまま）選んでいる文節の区切りが伸び縮みし、選んでいる文節には色が付く。予測候補のタップで確定し、変換候補のタップでその文節までを確定する（残りの文節は未確定のまま続けて変換でき、最後の文節ならすべて確定）。
-- **入力配列**は、かな・英字のフリック、QWERTY、テンキー、記号から選べます。フリックの `ABC` と `かな` で言語を切り替え、`123` でテンキーを開きます。英字キーの下フリックでも数字を入力でき、長押しするとキーの中央に方向ガイドが表示されます。
-- **入力欄への対応**として、メールアドレス、数字、パスワードの欄では変換を行わず、打った文字が入ります。数字の欄では最初に数字配列を表示します。
-- **画面適応**: 画面の論理幅・高さ・アスペクト比でキー寸法と分割配列を決定。中央テンキーは幅と高さに十分な余裕がある画面だけ表示。縦横回転と折りたたみ端末に対応。
-- **操作・設定**: 触覚フィードバック、絵文字パネル、候補の選択、全角・半角スペース、ライブ変換のオン／オフ。設定画面はシステムバー余白と戻る操作に対応。
-- **ユーザー辞書**: 設定の「ユーザー辞書」で、登録した単語の一覧を見て、読みと単語を登録・編集・削除する。Coreのユーザー辞書（`userdict.txt`、Windows・Mac・Linuxと同じ形式）を読み書きし、キーボードを開き直さなくても変換に使われる。
-- **障害時の退避**: Coreの初期化・応答処理に失敗した場合は未確定文字を保護し、Android標準のIME選択画面を直接開ける最小限の退避UIを表示する。通常のキーボードには独自のIME切り替えボタンを設けない。IMEサービス自体が起動できない場合は、OSが提供するIME切り替え機能を使用する。
+## 入力データ
 
-## 対応範囲と未対応機能
+「プライバシーモード」をオンにすると、入力を学習せず、カーソル周辺の本文も読み取りません。周辺の本文を使うかどうかは単独でも設定できます。IME にパスワード欄として伝えられた入力は、変換コアを経由せず入力先へ渡します。アプリには Android のインターネット権限がありません。
 
-| 対象 | 状態 |
-| --- | --- |
-| 日本語QWERTYでの日英自動判別 | **実装済み**。C# `Meltype.Core` を使用 |
-| かな／英字フリックと数字テンキー | 「言語」で選択できます |
-| 読みから英単語を直接推薦する独立機能（`ぐーぐる` → `Google` 等） | 未対応。QWERTYの日英自動判別とは別機能 |
-| 音声入力、カスタムテーマ | 未対応 |
-| 全端末・全アプリでの互換性、TalkBack対応 | 未検証／保証なし |
-
-## プライバシーと制約
-
-- ネットワーク権限なし。端末の入力内容を送信する機能なし。
-- パスワード欄では、Coreが入力を受け持たず、打った文字をそのまま入れる（学習しない）。
-- 学習データはアプリ専用の領域で扱い、通常のログに入力内容を含めない。
-- 触覚フィードバック用に `VIBRATE` 権限を要求する（「権限が一つもない」わけではない）。
-
-## 対応環境
-
-- 最低Android 8.0（API 26）、Android用ABIは `arm64-v8a`・`x86_64`。
+「PenType について」からソースの出典と、Mozc、辞書、.NET などの同梱通知を読めます。[出典とライセンス](../../../NOTICES.md)
 
 ## ビルド
 
-必要: JDK 17、Android SDK/NDK、.NET SDK 10、Python 3、Git、Bazelisk（Mozc用）。ABIごとのC# NativeAOT共有ライブラリを先にビルドします。
+JDK 17、Android SDK 36、NDK 28.2.13676358、.NET 11 SDK、Python 3 が必要です。Android 用の変換ライブラリと共通コアを先に組み立てます。
 
 ```sh
-cd android
 bash tools/build-mozc.sh
 ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash tools/build-meltype-native.sh
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-Android APK: `android/app/build/outputs/apk/debug/app-debug.apk`。
+APK は `app/build/outputs/apk/debug/app-debug.apk` に生成されます。試用版の ID は `io.github.pengin012.pentype.debug` です。Android の上書き更新には同じ署名鍵が必要です。GitHub Actions のデバッグ署名は実行間で同一とは限りません。
 
-MozcのJNI／辞書成果物やC# NativeAOTの生成物、配布署名鍵はソース管理しません。配布用APKは、下の「APK配布と署名」にあるActionsで生成します。
-
-## リポジトリ構成
-
-| パス | 役割 |
-| --- | --- |
-| `android/app/` | Android IME・画面・設定・候補バー・C JNIブリッジ |
-| `android/mozc/` | ローカルMozcのJNIと辞書 |
-| `src/Meltype.Core/` | Windows等と共有するC#日英判別・未確定文字の処理 |
-| `android/tools/build-meltype-native.sh` | C# NativeAOTのAndroid向けビルド |
-
-本家の既存ライセンス（GPL-3.0-or-later）と同梱物の著作権表示を維持します。統合時の実装・テスト・文書の作成には ChatGPT による AI 支援を使用しています。
-
-## APK配布と署名
-
-- 配布用Application ID: `app.meltype.keyboard`（ユーザー名・元実装者名は含めない）
-- APK名: `Meltype.apk`
-- 公開先: [GitHub Releases の Android プレビュー](https://github.com/yksr-melt/Meltype/releases)。[Android preview release](https://github.com/yksr-melt/Meltype/actions/workflows/android-release.yml) を `main` で手動実行して公開する。
-- 更新時の互換性: **同じApplication ID、同じ秘密署名鍵、増加するversionCode** を維持する。毎回変わるCIデバッグ鍵は配布には使わない。
-- 設定・操作方法: [署名と配布手順](docs/SIGNING-DISTRIBUTION.md)。署名鍵はGitHub Secretsに登録し、Git履歴へは置かない。
-- 一時検証用のデバッグAPKは `.debug` を付けた別パッケージIDで配布版と分離する。
+Android 実装の出発点は ninjin0802 さんの試作です。[試作 PR](https://github.com/yksr-melt/Meltype/pull/621) · [Meltype への統合 PR](https://github.com/yksr-melt/Meltype/pull/1149)
