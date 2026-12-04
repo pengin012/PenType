@@ -60,7 +60,7 @@ public static unsafe class Exports
         {
             if (mozcRequest == null) return 0;
             // llama-server は同梱していないので、Zenzai は使えない (変換は Mozc だけ)
-            Runtime.StartConverter(AppContext.BaseDirectory, new CallbackMozcHelper(mozcRequest));
+            Runtime.StartConverter(AppContext.BaseDirectory, new CallbackMozcHelper(mozcRequest), enableZenzai: false);
             return 1;
         }
         catch (Exception ex)
