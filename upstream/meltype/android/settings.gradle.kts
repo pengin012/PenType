@@ -3,14 +3,22 @@
 pluginManagement {
     repositories {
         google()
-        mavenCentral()
+        if (System.getenv("PENTYPE_GOOGLE_MAVEN_MIRROR") == "1") {
+            maven("https://maven-central.storage-download.googleapis.com/maven2/")
+        } else {
+            mavenCentral()
+        }
         gradlePluginPortal()
     }
 }
 dependencyResolutionManagement {
     repositories {
         google()
-        mavenCentral()
+        if (System.getenv("PENTYPE_GOOGLE_MAVEN_MIRROR") == "1") {
+            maven("https://maven-central.storage-download.googleapis.com/maven2/")
+        } else {
+            mavenCentral()
+        }
     }
 }
 rootProject.name = "keyboard"

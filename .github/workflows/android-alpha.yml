@@ -27,6 +27,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            upstream/meltype/android/**/*.gradle.kts
+            upstream/meltype/android/gradle/libs.versions.toml
+            upstream/meltype/android/gradle/wrapper/gradle-wrapper.properties
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
@@ -73,6 +78,8 @@ jobs:
           if-no-files-found: error
       - name: Run Android unit tests and build debug APK
         working-directory: upstream/meltype/android
+        env:
+          PENTYPE_GOOGLE_MAVEN_MIRROR: '1'
         run: bash ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
       - name: Check APK identity, permissions and page alignment
         run: |
