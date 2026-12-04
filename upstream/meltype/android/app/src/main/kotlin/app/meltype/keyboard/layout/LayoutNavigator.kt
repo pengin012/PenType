@@ -3,7 +3,7 @@
 package app.meltype.keyboard.layout
 
 /**
- * いまどのページ（文字・数字と記号の 2 ページ）を出すか、絵文字の画面を開いているか（spec 04「配列の切り替え」）。
+ * 文字、テンキー、記号のページと絵文字画面の状態を持つ（spec 04「配列の切り替え」）。
  * 文字のページが日本語の配列か英語の配列かは、Core の言語モード（[japanese]）で決まる。画面にも入力欄にも触らない。
  */
 class LayoutNavigator {
@@ -11,7 +11,7 @@ class LayoutNavigator {
     var japanese: Boolean = true
     var flick: Boolean = false
 
-    /** 数字・記号のページ（SYMBOLS・SYMBOLS2）。文字のページなら null。 */
+    /** テンキーまたは記号のページ。文字のページなら null。 */
     private var page: LayoutId? = null
 
     /** 文字のページの配列。数字・記号のページの戻るキーの行き先でもある。 */
@@ -26,7 +26,7 @@ class LayoutNavigator {
     /** 入力欄に入ったとき。[symbols] なら数字・記号のページで始める。 */
     fun start(symbols: Boolean) {
         emojiOpen = false
-        page = if (symbols) LayoutId.SYMBOLS else null
+        page = if (symbols) (if (flick) LayoutId.NUMPAD else LayoutId.SYMBOLS) else null
     }
 
     /** ?123・#+=・123（[target] は数字・記号のページ）。絵文字の画面の戻るキーも、開く前の配列を [target] にしてここへ来る。 */
@@ -35,7 +35,11 @@ class LayoutNavigator {
             emojiOpen = false
             return
         }
-        if (target == LayoutId.SYMBOLS || target == LayoutId.SYMBOLS2) page = target
+        when (target) {
+            LayoutId.SYMBOLS -> page = if (flick) LayoutId.NUMPAD else target
+            LayoutId.NUMPAD, LayoutId.SYMBOLS2 -> page = target
+            else -> Unit
+        }
     }
 
     /** 数字・記号のページの戻るキー。 */

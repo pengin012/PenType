@@ -265,7 +265,7 @@ class KeyboardView(context: Context) : View(context) {
             // あa と確定キーは、両端を半円にする。
             // Same 12dp corner geometry for Return and letter keys.
             // Color—not a distinct capsule silhouette—marks the commit key.
-            if (layout.id.isFlick && !isPill) {
+            if (layout.id == LayoutId.FLICK && !isPill) {
                 fill.color = if (isPressed) palette.keyPressed else Color.TRANSPARENT
             }
             val r = if (layout.id.isFlick && isPill) rect.height() / 2f else radius
@@ -298,12 +298,23 @@ class KeyboardView(context: Context) : View(context) {
                 }
                 textPaint.getFontMetrics(fm)
                 canvas.drawText(label, rect.centerX(), rect.centerY() - (fm.ascent + fm.descent) / 2, textPaint)
-
+                if (layout.id == LayoutId.ENGLISH_FLICK && action is KeyAction.Flick) {
+                    action.character(Direction.DOWN)?.takeIf(Char::isDigit)?.let { digit ->
+                        textPaint.color = palette.subText
+                        textPaint.textAlign = Paint.Align.RIGHT
+                        textPaint.textSize = 10f * density
+                        canvas.drawText(digit.toString(), rect.right - 5f * density, rect.bottom - 4f * density, textPaint)
+                        textPaint.textAlign = Paint.Align.CENTER
+                    }
+                }
             }
         }
-        val choices = if (flickGuideVisible) pressed?.let { flickChoices(it.action) } else null
-        if (choices != null) {
-            flickPopup.draw(canvas, if (layout.id.isEnglish) choices.map { shift.apply(it) } else choices, flickDirection, downX, downY, minOf(cellW, cellH), width, height)
+        val active = pressed
+        if (flickGuideVisible && active != null) {
+            val choices = flickChoices(active.action) ?: return
+            val labels = if (layout.id.isEnglish) choices.map(shift::apply) else choices
+            keyRect(active, rect)
+            flickPopup.draw(canvas, labels, flickDirection, palette, rect, width, height)
         }
     }
 

@@ -66,17 +66,17 @@ object Layouts {
             control(1, 0, KeyAction.Cursor(-1), "◀", "左に移動"),
             kana(1, 1, "た", "ち", "つ", "て", "と"), kana(1, 2, "な", "に", "ぬ", "ね", "の"),
             kana(1, 3, "は", "ひ", "ふ", "へ", "ほ"), control(1, 4, KeyAction.Cursor(1), "▶", "右に移動"),
-            control(2, 0, KeyAction.Switch(LayoutId.SYMBOLS), "記号", "記号"),
+            control(2, 0, KeyAction.Switch(LayoutId.NUMPAD), "123", "数字と記号"),
             kana(2, 1, "ま", "み", "む", "め", "も"), kana(2, 2, "や", "", "ゆ", "", "よ"),
             kana(2, 3, "ら", "り", "る", "れ", "ろ"), control(2, 4, KeyAction.Space, "", "空白"),
-            control(3, 0, KeyAction.Language, "あa1", "かな・英字切り替え"),
+            control(3, 0, KeyAction.Language, "ABC", "英字フリックに切り替え"),
             control(3, 1, KeyAction.FlickModify, "゛小", "濁点・小文字"),
             kana(3, 2, "わ", "を", "ん", "ー", "〜"), kana(3, 3, "、", "。", "？", "！", "・"),
             control(3, 4, KeyAction.Enter, "", "確定"),
         ))
     }
 
-    /** 英語も携帯電話型の配置で、英字は左・上・右にフリックして選ぶ。 */
+    /** 2〜9 の英字を電話のテンキーと同じ位置に置く。各グループの下方向から数字を入力する。 */
     val englishFlick: KeyboardLayout by lazy {
         fun group(row: Int, col: Int, label: String, vararg chars: String) =
             Key(KeyAction.Flick(chars.toList()), label, label, col.toFloat(), row)
@@ -84,20 +84,29 @@ object Layouts {
             Key(action, label, name, col.toFloat(), row)
         KeyboardLayout(LayoutId.ENGLISH_FLICK, 5f, 4, listOf(
             control(0, 0, KeyAction.Undo, "↶", "元に戻す"),
-            group(0, 1, "abc", "a", "b", "c", "", ""),
-            group(0, 2, "def", "d", "e", "f", "", ""),
-            group(0, 3, "ghi", "g", "h", "i", "", ""), control(0, 4, KeyAction.Delete, "", "削除"),
+            group(0, 1, "@ / :", "@", "/", ":", "_", "1"),
+            group(0, 2, "abc", "a", "b", "c", "", "2"),
+            group(0, 3, "def", "d", "e", "f", "", "3"), control(0, 4, KeyAction.Delete, "", "削除"),
             control(1, 0, KeyAction.Cursor(-1), "◀", "左に移動"),
-            group(1, 1, "jkl", "j", "k", "l", "", ""), group(1, 2, "mno", "m", "n", "o", "", ""),
-            group(1, 3, "pqrs", "p", "q", "r", "s", ""), control(1, 4, KeyAction.Cursor(1), "▶", "右に移動"),
-            control(2, 0, KeyAction.Switch(LayoutId.SYMBOLS), "記号", "記号"),
-            group(2, 1, "tuv", "t", "u", "v", "", ""), group(2, 2, "wxyz", "w", "x", "y", "z", ""),
-            group(2, 3, ". , ?", ".", ",", "?", "!", "'"), control(2, 4, KeyAction.Space, "", "空白"),
-            control(3, 0, KeyAction.Language, "あa1", "かな・英字切り替え"),
+            group(1, 1, "ghi", "g", "h", "i", "", "4"), group(1, 2, "jkl", "j", "k", "l", "", "5"),
+            group(1, 3, "mno", "m", "n", "o", "", "6"), control(1, 4, KeyAction.Cursor(1), "▶", "右に移動"),
+            control(2, 0, KeyAction.Switch(LayoutId.NUMPAD), "123", "数字と記号"),
+            group(2, 1, "pqrs", "p", "q", "r", "s", "7"), group(2, 2, "tuv", "t", "u", "v", "", "8"),
+            group(2, 3, "wxyz", "w", "x", "y", "z", "9"), control(2, 4, KeyAction.Space, "", "空白"),
+            control(3, 0, KeyAction.Language, "かな", "かなフリックに切り替え"),
             control(3, 1, KeyAction.Shift, "", "シフト"),
-            control(3, 2, KeyAction.Text("@"), "@", "アットマーク"),
-            control(3, 3, KeyAction.Text("-"), "-", "ハイフン"), control(3, 4, KeyAction.Enter, "", "確定"),
+            group(3, 2, "0", "0", "-", "+", "'", ""),
+            group(3, 3, ". , ?", ".", ",", "?", "!", "#"), control(3, 4, KeyAction.Enter, "", "確定"),
         ))
+    }
+
+    val numpad: KeyboardLayout by lazy {
+        KeyboardLayout(LayoutId.NUMPAD, 5f, 4, build(listOf(
+            0f to listOf(punct("+")) + texts("123") + delete(),
+            0f to listOf(punct("-")) + texts("456") + punct("/"),
+            0f to listOf(key(KeyAction.Switch(LayoutId.SYMBOLS2), "記号")) + texts("789") + space(),
+            0f to listOf(key(KeyAction.Back, "あa", "文字の配列に戻る"), punct(","), punct("0"), punct("."), enter()),
+        )))
     }
 
     val symbols: KeyboardLayout by lazy {
@@ -133,7 +142,11 @@ object Layouts {
 
     private val emojiBars: Map<LayoutId, KeyboardLayout> by lazy {
         LayoutId.entries.associateWith { origin ->
-            val label = if (origin == LayoutId.SYMBOLS || origin == LayoutId.SYMBOLS2) "?123" else backLabel(origin)
+            val label = when (origin) {
+                LayoutId.NUMPAD -> "123"
+                LayoutId.SYMBOLS, LayoutId.SYMBOLS2 -> "?123"
+                else -> backLabel(origin)
+            }
             KeyboardLayout(origin, 10f, 1, build(listOf(
                 0f to listOf(key(KeyAction.Switch(origin), label, "キーボードに戻る", 1.5f), space(5.5f), delete(1.5f), enter(1.5f)),
             )))
@@ -144,6 +157,7 @@ object Layouts {
         LayoutId.ROMAJI -> romaji
         LayoutId.FLICK -> flick
         LayoutId.ENGLISH_FLICK -> englishFlick
+        LayoutId.NUMPAD -> numpad
         LayoutId.QWERTY -> qwerty
         LayoutId.SYMBOLS -> symbols
         LayoutId.SYMBOLS2 -> symbols2

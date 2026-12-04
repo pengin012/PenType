@@ -615,6 +615,7 @@ class KeyboardService : InputMethodService(), KeyListener {
             nav.japanese = coreInput.japanese
         }
         coreInField = true
+        nav.flick = keyboardSettings.flickEnabled
         screens.fieldStarted(policy.symbols)
         applyCurrentInsets()
     }

@@ -457,7 +457,7 @@ class MainActivity : Activity() {
         }
         card(content, "試し打ち") {
             addView(EditText(this@MainActivity).apply {
-                hint = if (settings.flickEnabled) "きって、がっこう、ぱん、abc" else "ここに入力"
+                hint = if (settings.flickEnabled) "きって、ぱん、abc123" else "ここに入力"
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
                 setTextColor(theme.text)
@@ -467,7 +467,7 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(-1, -2))
         }
         if (settings.flickEnabled) {
-            hint(content, "かなを入力してから「゛小」を左で濁点、右で半濁点、上で小文字に。左下の「あa1」で英字フリックに切り替えます。")
+            hint(content, "「゛小」は左で濁点、右で半濁点、上で小文字です。「ABC」で英字フリック、「123」でテンキーに切り替えます。英字キーは下にフリックすると、右下に小さく表示された数字を入力できます。")
         }
     }
 

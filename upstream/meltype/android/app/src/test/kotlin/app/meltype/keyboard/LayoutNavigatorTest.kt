@@ -19,6 +19,10 @@ class LayoutNavigatorTest {
         assertEquals(LayoutId.FLICK, n.current)
         n.japanese = false
         assertEquals(LayoutId.ENGLISH_FLICK, n.current)
+        n.switchTo(LayoutId.NUMPAD)
+        assertEquals(LayoutId.NUMPAD, n.current)
+        n.back()
+        assertEquals(LayoutId.ENGLISH_FLICK, n.current)
         n.switchTo(LayoutId.SYMBOLS)
         n.back()
         assertEquals(LayoutId.ENGLISH_FLICK, n.current)
@@ -27,6 +31,8 @@ class LayoutNavigatorTest {
         val n = LayoutNavigator()
         n.start(symbols = true); assertEquals(LayoutId.SYMBOLS, n.current)
         n.start(symbols = false); assertEquals(LayoutId.ROMAJI, n.current)
+        n.flick = true
+        n.start(symbols = true); assertEquals(LayoutId.NUMPAD, n.current)
     }
     @Test fun symbolPagesReturnToTheLettersOfTheCurrentLanguage() {
         val n = LayoutNavigator()

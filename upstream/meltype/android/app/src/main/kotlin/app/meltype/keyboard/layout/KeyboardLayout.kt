@@ -8,7 +8,7 @@ import app.meltype.keyboard.input.Direction
  * 文字の配列は、日本語・英語それぞれに QWERTY とフリックを持つ。
  */
 enum class LayoutId {
-    ROMAJI, FLICK, QWERTY, ENGLISH_FLICK, SYMBOLS, SYMBOLS2;
+    ROMAJI, FLICK, QWERTY, ENGLISH_FLICK, NUMPAD, SYMBOLS, SYMBOLS2;
 
     val isJapanese: Boolean get() = this == ROMAJI || this == FLICK
     val isEnglish: Boolean get() = this == QWERTY || this == ENGLISH_FLICK

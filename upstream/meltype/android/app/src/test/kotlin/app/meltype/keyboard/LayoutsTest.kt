@@ -12,7 +12,7 @@ class LayoutsTest {
         layout.keys.filter { it.row == row }.sortedBy { it.col }.map { it.name }
 
     @Test fun availableLayoutsIncludeFlickQwertyAndSymbols() {
-        assertEquals(setOf(LayoutId.ROMAJI, LayoutId.FLICK, LayoutId.QWERTY, LayoutId.ENGLISH_FLICK, LayoutId.SYMBOLS, LayoutId.SYMBOLS2),
+        assertEquals(setOf(LayoutId.ROMAJI, LayoutId.FLICK, LayoutId.QWERTY, LayoutId.ENGLISH_FLICK, LayoutId.NUMPAD, LayoutId.SYMBOLS, LayoutId.SYMBOLS2),
             LayoutId.entries.toSet())
         assertEquals(LayoutId.ROMAJI, Layouts.romaji.id)
         assertEquals(LayoutId.QWERTY, Layouts.qwerty.id)
@@ -40,11 +40,30 @@ class LayoutsTest {
         val groups = Layouts.englishFlick.keys.mapNotNull { it.action as? KeyAction.Flick }
         val letters = groups.flatMap { key -> Direction.entries.mapNotNull(key::character) }.filter(Char::isLetter)
         assertEquals(('a'..'z').toList(), letters)
-        val abc = groups.first()
+        val abc = assertIs<KeyAction.Flick>(Layouts.englishFlick.keyAt(2.5f, .5f)?.action)
         assertEquals('a', abc.character(Direction.TAP))
         assertEquals('b', abc.character(Direction.LEFT))
         assertEquals('c', abc.character(Direction.UP))
-        assertNull(abc.character(Direction.DOWN))
+        assertEquals('2', abc.character(Direction.DOWN))
+        assertNull(abc.character(Direction.RIGHT))
+        val digits = (0..2).flatMap { row -> (1..3).map { col ->
+            assertIs<KeyAction.Flick>(Layouts.englishFlick.keyAt(col + .5f, row + .5f)?.action).character(Direction.DOWN)
+        } }
+        assertEquals(('1'..'9').toList(), digits)
+        val zero = assertIs<KeyAction.Flick>(Layouts.englishFlick.keyAt(2.5f, 3.5f)?.action)
+        assertEquals('0', zero.character(Direction.TAP))
+    }
+
+    @Test fun japaneseAndEnglishOpenTheSameNumericPad() {
+        for (layout in listOf(Layouts.flick, Layouts.englishFlick)) {
+            assertEquals(KeyAction.Switch(LayoutId.NUMPAD), layout.keyAt(.5f, 2.5f)?.action)
+        }
+        val pad = Layouts.numpad
+        for ((row, digits) in listOf("123", "456", "789").withIndex()) {
+            assertEquals(digits.map { KeyAction.Text(it.toString()) }, (1..3).map { pad.keyAt(it + .5f, row + .5f)?.action })
+        }
+        assertEquals(KeyAction.Text("0"), pad.keyAt(2.5f, 3.5f)?.action)
+        assertEquals(KeyAction.Back, pad.keyAt(.5f, 3.5f)?.action)
     }
     @Test fun japaneseLettersProduceRomajiEvents() {
         val sent = Layouts.romaji.keys.mapNotNull { (it.action as? KeyAction.Romaji)?.char }.joinToString("")
@@ -52,7 +71,7 @@ class LayoutsTest {
     }
     @Test fun supportedLayoutsHaveNonOverlappingKeysAndRepeatOnlyDelete() {
         for (layout in layouts) {
-            assertEquals(if (layout.id == LayoutId.FLICK || layout.id == LayoutId.ENGLISH_FLICK) 5f else 10f, layout.columns)
+            assertEquals(if (layout.id.isFlick || layout.id == LayoutId.NUMPAD) 5f else 10f, layout.columns)
             assertEquals(4, layout.rows)
             for (row in 0..3) {
                 val keys = layout.keys.filter { it.row == row }.sortedBy { it.col }
