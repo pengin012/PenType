@@ -24,7 +24,7 @@ mac/build/PenType.app/Contents/MacOS/Meltype --self-test
 mac/build/PenType.app/Contents/MacOS/Meltype --check-inputs mac/Resources/InputChecks.tsv
 ```
 
-ビルド済みの 2 つのアプリは `upstream/meltype/mac/build/` に作られます。既定では Zenzai をダウンロードしません。必要なら `PENTYPE_WITH_ZENZAI=1 bash mac/build.sh --no-install` としてください。Zenzai のモデルと実行ファイルはハッシュを検証します。
+ビルド済みの 2 つのアプリは `upstream/meltype/mac/build/` に作られます。既定では Zenzai をダウンロードしません。ローカルモデルの取り込みを試す DMG は、`PENTYPE_WITH_LLAMA_RUNNER=1 bash mac/build.sh --no-install` で作成できます。SHA-256 を検証した llama-server を同梱し、モデルは利用者が選びます。
 
 ## インストールと更新
 

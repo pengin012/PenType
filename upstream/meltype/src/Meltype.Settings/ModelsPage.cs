@@ -10,7 +10,7 @@ namespace Meltype.SettingsApp;
 internal static class ModelsPage
 {
     public const string Title = "モデル";
-    private static readonly string[] BuiltIns = ["Mozc のみ", "同梱の Zenzai"];
+    private static readonly string[] BuiltIns = ["Mozc のみ", "同梱の Zenzai（搭載時）"];
 
     public static Control Build(SettingsStore store, Window owner)
     {
