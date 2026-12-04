@@ -40,7 +40,7 @@ internal static class ImeSession
         field ??= state.Field;
         if (!IsComposing(state) || IsPassword(field)) return;
         state.Field = field;
-        if (ForbidsLearning(field)) CompositionController.MarkPrivate(state.Composition);
+        if (ForbidsLearning(field, env.Settings)) CompositionController.MarkPrivate(state.Composition);
         CommitPending(state, ForField(state, env));
     }
 
@@ -60,7 +60,8 @@ internal static class ImeSession
     private static bool IsTerminal(ImeField field) =>
         field.Traits.Contains(ImeTrait.Terminal) || field.App is { } app && LineContext.ClassifyFocus(app, field.Element) == CodeFocus.Terminal;
 
-    private static bool ForbidsLearning(ImeField? field) => IsPassword(field) || field?.Traits.Contains(ImeTrait.Private) == true;
+    private static bool ForbidsLearning(ImeField? field, Settings settings) =>
+        settings.PrivateInputMode || IsPassword(field) || field?.Traits.Contains(ImeTrait.Private) == true;
 
     /// <summary>
     /// この入力欄で入力を受け持つか。設定「動作モード」がこのフロントの入力方式で、一時停止中・アプリ別設定で OFF・ゲーム (Meltype キーボード)・パスワード欄・全画面 (設定)・
@@ -95,7 +96,7 @@ internal static class ImeSession
     public static ImeOutput Handle(ImeSessionState state, ImeEnv env, ImeEvent e, long rev)
     {
         var field = e.Field ?? state.Field;
-        if (ForbidsLearning(field)) CompositionController.MarkPrivate(state.Composition);
+        if (ForbidsLearning(field, env.Settings)) CompositionController.MarkPrivate(state.Composition);
         if (IsPassword(field))
         {
             if (!IsPassword(state.Field))
@@ -555,7 +556,7 @@ internal static class ImeSession
     /// そうでなければ (英数キー・無変換) 直接入力にする。
     /// </summary>
     private static (FieldModes? Modes, string? Key) FieldModeOf(ImeEnv env, ImeField? field) =>
-        (ForbidsLearning(field) || !env.Settings.ForApp(field?.App).LearningEnabled ? null : env.Parts.Services.FieldModes,
+        (ForbidsLearning(field, env.Settings) || !env.Settings.ForApp(field?.App).LearningEnabled ? null : env.Parts.Services.FieldModes,
          FieldModes.KeyOf(field?.App, field?.Element?.ClassName));
 
     /// <summary>入力欄で前に切り替えたモード (日本語なら true)。覚えていない・ゲームなら null。</summary>
@@ -652,12 +653,14 @@ internal static class ImeSession
     {
         var settings = env.App;
         var lateResults = env.Parts.LateResults();
-        var before = LineBefore(state, state.Field);
+        var privateField = ForbidsLearning(state.Field, env.Settings) || CompositionController.IsPrivate(state.Composition);
+        var before = privateField ? null : LineBefore(state, state.Field);
         CompositionEnv composition = null!;
-        composition = new(env.Parts.Detector, env.Parts.Converter, settings.LearningEnabled ? env.Parts.Services : env.Parts.Services.WithoutLearning(), settings)
+        var services = settings.LearningEnabled && !env.Settings.PrivateInputMode ? env.Parts.Services : env.Parts.Services.WithoutLearning();
+        composition = new(env.Parts.Detector, env.Parts.Converter, services, settings)
         {
             ReadingOf = env.Parts.ReadingOf,
-            PrivateField = ForbidsLearning(state.Field),
+            PrivateField = privateField,
             ClassifyDirect = env.Parts.ClassifyDirect is { } classify ? (letters, final) => classify(letters, final, settings) : null,
             NowMs = env.TimeMs(),
             Selection = state.Field?.Selection,
@@ -666,10 +669,10 @@ internal static class ImeSession
             OtherTipVersion = () => env.Environment.OtherTipVersion,
             NowPlaying = env.Parts.NowPlaying,
             // 直した誤判定の記録 (トレイの「直した誤判定を報告...」) は打った文字を残すので、学習しない入力欄 (シークレットウィンドウ) では残さない
-            Corrected = ForbidsLearning(state.Field) ? null : env.Parts.Corrected,
+            Corrected = privateField ? null : env.Parts.Corrected,
             Before = before,
-            EditableBefore = keyField is { CanRemove: true, Composing: false, Selection: null or "" } field ? field.Before : null,
-            After = state.Field?.After,
+            EditableBefore = !privateField && keyField is { CanRemove: true, Composing: false, Selection: null or "" } field ? field.Before : null,
+            After = privateField ? null : state.Field?.After,
             CodeString = CodeInput(state) && CodeLineKind(state, before, settings) == LineKind.String,
             LateResults = lateResults,
             ShowTypingCandidates = state.Field?.ShowTypingCandidates == true,

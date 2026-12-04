@@ -416,6 +416,32 @@ internal static class ZenzaiConverterTests
     }
 
     [Test]
+    public static void TwoModelsStartConcurrently_AndSecondBecomesACandidate()
+    {
+        using var started = new CountdownEvent(2);
+        using var release = new ManualResetEventSlim();
+        string Answer(string text)
+        {
+            started.Signal();
+            return release.Wait(5000) ? text : "";
+        }
+        using var primaryServer = new FakeServer { Answer = _ => Answer("橋") };
+        using var secondaryServer = new FakeServer { Answer = _ => Answer("箸") };
+        using var first = new ZenzaiConverter(primaryServer.Endpoint, timeoutMs: 6000);
+        using var second = new ZenzaiConverter(secondaryServer.Endpoint, timeoutMs: 6000);
+        using var mozc = MozcConverterTests.Fake();
+        var hybrid = new HybridConverter(mozc, () => (first, second));
+        var request = new ConversionRequest("はし", null) { Deadline = 0 };
+        hybrid.Convert(request);
+        var bothStarted = started.Wait(5000);
+        release.Set();
+        Assert.True(bothStarted, "どちらかの回答を待たずに、両方へ依頼する");
+        Assert.True(SpinWait.SpinUntil(() => first.HasAnswered && second.HasAnswered, 5000), "両方の回答が届く");
+        var result = hybrid.Convert(request);
+        Assert.True(result is [{ Text: "橋", Candidates: { } choices }] && choices.Contains("箸"), "主モデルの表示を維持し、追加モデルの答えを候補へ足す");
+    }
+
+    [Test]
     public static void Deadline_AnswersFromTheWorker_AndNotifies()
     {
         using var server = new FakeServer { Answer = p => p.Contains("キョウ") ? "今日</s>" : "" };

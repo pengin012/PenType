@@ -12,3 +12,7 @@ enum class Direction { TAP, LEFT, UP, RIGHT, DOWN;
         }
     }
 }
+
+enum class FlickSensitivity(val label: String, val distance: Float) {
+    Sensitive("高め", 0.18f), Standard("標準", 0.25f), Steady("低め", 0.34f),
+}

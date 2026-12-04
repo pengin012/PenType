@@ -17,6 +17,7 @@ import android.view.MotionEvent
 import android.view.View
 import app.meltype.keyboard.input.Direction
 import app.meltype.keyboard.input.EnterKind
+import app.meltype.keyboard.input.FlickSensitivity
 import app.meltype.keyboard.input.KeyRepeater
 import app.meltype.keyboard.input.ShiftState
 import app.meltype.keyboard.input.SoftKeyTapAcceptance
@@ -76,6 +77,16 @@ class KeyboardView(context: Context) : View(context) {
         set(value) { field = value; rebuildFaces(); invalidate() }
     var listener: KeyListener? = null
 
+    var keyboardHeight = KeyboardHeight.Standard
+        set(value) {
+            if (field == value) return
+            field = value
+            cancelTouch()
+            requestLayout()
+        }
+
+    var flickSensitivity = FlickSensitivity.Standard
+
     private var palette = Palette.of(context)
     private val density = resources.displayMetrics.density
 
@@ -99,7 +110,7 @@ class KeyboardView(context: Context) : View(context) {
         val widthDp = if (widthPx > 0) widthPx / density
                       else resources.configuration.screenWidthDp.toFloat()
         val heightDp = displayHeightDp()
-        val nextMetrics = KeyboardHeights.forViewport(widthDp, heightDp)
+        val nextMetrics = KeyboardHeights.forViewport(widthDp, heightDp, keyboardHeight)
         val nextLayout = FoldSplitLayout.forWindow(
             sourceLayout, widthDp, heightDp,
             resources.configuration.smallestScreenWidthDp,
@@ -403,7 +414,7 @@ class KeyboardView(context: Context) : View(context) {
         }
         when (k.action) {
             is KeyAction.Flick, KeyAction.FlickModify -> {
-                val direction = Direction.fromDelta(x - downX, y - downY, minOf(cellW, cellH) * 0.25f)
+                val direction = flickAt(x, y)
                 if (direction != flickDirection) {
                     flickDirection = direction
                     if (flickGuideVisible) invalidate()
@@ -432,8 +443,7 @@ class KeyboardView(context: Context) : View(context) {
                 }
                 action == KeyAction.Space && cursorGesture.end() -> Unit
                 flickChoices(action) != null -> {
-                    val direction = Direction.fromDelta(x - downX, y - downY, minOf(cellW, cellH) * 0.25f)
-                    fire(action, direction, time)
+                    fire(action, flickAt(x, y), time)
                 }
                 SoftKeyTapAcceptance.shouldCommit(
                     sameKey = keyAtPoint(x, y) === k,
@@ -449,6 +459,9 @@ class KeyboardView(context: Context) : View(context) {
         }
         releaseTouch()
     }
+
+    private fun flickAt(x: Float, y: Float): Direction =
+        Direction.fromDelta(x - downX, y - downY, minOf(cellW, cellH) * flickSensitivity.distance)
 
     /** 押し続け・案内・カーソルの移動を止める。何も入力しない。 */
     fun cancelTouch() { tracker.cancel(); releaseTouch() }

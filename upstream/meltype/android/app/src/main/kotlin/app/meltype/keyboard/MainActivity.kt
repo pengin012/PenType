@@ -33,6 +33,8 @@ import android.widget.TextView
 import app.meltype.keyboard.dictionary.TypedReading
 import app.meltype.keyboard.dictionary.CoreUserDictionary
 import app.meltype.keyboard.dictionary.UserWord
+import app.meltype.keyboard.input.FlickSensitivity
+import app.meltype.keyboard.view.KeyboardHeight
 
 /** 設定、初期セットアップ、入力レイアウトの試し打ちを提供する。 */
 class MainActivity : Activity() {
@@ -485,6 +487,18 @@ class MainActivity : Activity() {
             }
         }
         card(content, "キー") {
+            entry("キーボードの高さ", settings.keyboardHeight.label) {
+                choose("キーボードの高さ", settings.keyboardHeight.ordinal,
+                    KeyboardHeight.entries.map { height -> height.label to { settings.keyboardHeight = height } })
+            }
+            if (settings.flickEnabled) {
+                divider()
+                entry("フリック感度", settings.flickSensitivity.label) {
+                    choose("フリック感度", settings.flickSensitivity.ordinal,
+                        FlickSensitivity.entries.map { sensitivity -> sensitivity.label to { settings.flickSensitivity = sensitivity } })
+                }
+            }
+            divider()
             entry("日本語入力時のスペース", if (settings.japaneseSpaceFullWidth) "全角" else "半角") {
                 choose("日本語入力時のスペース", if (settings.japaneseSpaceFullWidth) 0 else 1,
                     listOf("全角" to { settings.japaneseSpaceFullWidth = true },

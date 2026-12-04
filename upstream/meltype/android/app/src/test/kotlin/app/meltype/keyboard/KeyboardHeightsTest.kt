@@ -3,6 +3,7 @@
 package app.meltype.keyboard
 
 import app.meltype.keyboard.view.KeyboardHeights
+import app.meltype.keyboard.view.KeyboardHeight
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -37,6 +38,19 @@ class KeyboardHeightsTest {
         val square = KeyboardHeights.forViewport(820f, 840f)
         assertTrue(square.rowDp >= 54)
         assertTrue(square.barDp >= 48)
+    }
+
+    @Test fun compactAndLargeSizesRetainVisibleKeyTargets() {
+        for ((width, height) in listOf(410f to 800f, 800f to 360f, 820f to 840f)) {
+            val compact = KeyboardHeights.forViewport(width, height, KeyboardHeight.Compact)
+            val normal = KeyboardHeights.forViewport(width, height, KeyboardHeight.Standard)
+            val large = KeyboardHeights.forViewport(width, height, KeyboardHeight.Large)
+            assertTrue(compact.rowDp - compact.gapYDp >= 42)
+            assertTrue(compact.rowDp <= normal.rowDp)
+            assertTrue(compact.barDp <= normal.barDp)
+            assertTrue(compact.topDp + compact.bottomDp < normal.topDp + normal.bottomDp)
+            assertTrue(large.rowDp > normal.rowDp)
+        }
     }
 
     @Test fun logicalDpNotRawScreenPixelsControlsSizing() {

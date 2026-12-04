@@ -348,6 +348,24 @@ public sealed class Settings
      Description("「予測変換の候補」が ON のとき、読みを打ちかけたところで、英字で書く社名・サービス名・語の候補も出します (しゃお → Xiaomi、ぎっとは → GitHub)。読みを 3 文字以上打ったときだけ出します。英単語の続き (decis → decision) は「予測変換の候補」だけで出ます。")]
     public bool EnglishNamePredictions { get; set; }
 
+    [Category("セキュリティ"), DisplayName("プライバシーモード"),
+     Description("学習と入力欄ごとのモード記憶を止め、周辺テキストを変換に使いません。変換は Mozc のみを使用します。端末全体の設定です。")]
+    public bool PrivateInputMode { get; set; }
+
+    [Category("セキュリティ"), DisplayName("取り込んだローカルモデルを許可する"),
+     Description("利用者が選んでデータフォルダーにコピーした GGUF を読み込みます。既定では同梱モデルだけを許可します。")]
+    public bool AllowImportedModels { get; set; }
+
+    [Category("セキュリティ"), DisplayName("外部のモデル実行ファイルを許可する"),
+     Description("自分で指定した llama-server は実行ファイルです。信頼しているファイルを用意した場合にだけ有効にしてください。")]
+    public bool AllowExternalModelRunner { get; set; }
+
+    [Browsable(false)]
+    public string ImportedModelId { get; set; } = "";
+
+    [Browsable(false)]
+    public string SecondaryModelId { get; set; } = "";
+
     [Category("変換"), DisplayName("Zenzai を使う"),
      Description("ニューラルかな漢字変換モデル Zenzai (azooKey の zenz) で、前の文脈を見て変換します。同梱の llama.cpp の llama-server と zenz-v3.2-small を使います。使えないとき・応答が遅いときは、Mozc で変換します。変換結果は、Mozc の文節ごとの候補で作れるときは Mozc の文節に分け、作れないときは読み全体で 1 つの文節になります。既定は ON です。")]
     public bool UseZenzai { get; set; } = true;
@@ -357,7 +375,7 @@ public sealed class Settings
     public string ZenzaiServerPath { get; set; } = "";
 
     [Category("変換"), DisplayName("Zenzai: モデル (GGUF) の場所"),
-     Description("zenz のモデルファイル (例: zenz-v3.2-small の ggml-model-Q5_K_M.gguf) の場所。空なら同梱の zenz-v3.2-small を使います (既定)。「Zenzai を使う」が ON のときに使います。")]
+     Description("zenz のモデルファイル (GGUF) の旧設定です。モデルを変更するには設定の「モデル」で取り込んで選択してください。")]
     public string ZenzaiModelPath { get; set; } = "";
 
     [Category("変換"), DisplayName("Zenzai: 使う GPU"), Platforms(Platform.Windows | Platform.Linux),
@@ -695,6 +713,7 @@ public sealed class Settings
     private static readonly string[] LocalKeys =
     [
         nameof(ZenzaiServerPath), nameof(ZenzaiModelPath), nameof(ZenzaiDevice),
+        nameof(PrivateInputMode), nameof(AllowImportedModels), nameof(AllowExternalModelRunner),
         nameof(FileLog), nameof(LogTypedText), nameof(AllowInjectedInput),
     ];
 

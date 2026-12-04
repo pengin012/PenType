@@ -865,8 +865,12 @@ class KeyboardService : InputMethodService(), KeyListener {
     /** キーボードの配列を、いまのページと Core の言語モードに合わせる（絵文字の画面はそのまま）。 */
     private fun renderKeys() {
         val view = keyboardView ?: return
-        view.hapticEnabled = Settings(this).hapticEnabled
-        nav.flick = Settings(this).flickEnabled
+        val height = keyboardSettings.keyboardHeight
+        view.keyboardHeight = height
+        view.flickSensitivity = keyboardSettings.flickSensitivity
+        candidateBar?.keyboardHeight = height
+        view.hapticEnabled = keyboardSettings.hapticEnabled
+        nav.flick = keyboardSettings.flickEnabled
         val baseLayout = Layouts.of(nav.current)
         val layout = if (Settings(this).emojiEnabled) baseLayout else
             noEmojiLayouts.getOrPut(nav.current) { baseLayout.withoutEmoji() }

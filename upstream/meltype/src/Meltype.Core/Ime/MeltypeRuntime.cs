@@ -198,9 +198,20 @@ public sealed class MeltypeRuntime : IDisposable
         var zenzai = new ZenzaiHolder(refine: (hiragana, answer) => HybridConverter.DropUntypedReading(mozc, hiragana, answer));
         _converters.Add(zenzai);
         ZenzaiStatus = () => Settings.Current.UseZenzai ? zenzai.Status ?? "まだ起動していません (日本語を変換すると起動します)" : null;
-        var converter = new HybridConverter(mozc, () => Settings.Current is { UseZenzai: true } settings
-            ? zenzai.Get(ZenzaiBundle.ServerPath(settings.ZenzaiServerPath, appDirectory), ZenzaiBundle.ModelPath(settings.ZenzaiModelPath, appDirectory), settings.ZenzaiDevice)
-            : zenzai.Get("", ""));
+        var secondary = new ZenzaiHolder(refine: (hiragana, answer) => HybridConverter.DropUntypedReading(mozc, hiragana, answer));
+        _converters.Add(secondary);
+        var library = new ModelLibrary(DataDirectory);
+        var converter = new HybridConverter(mozc, () =>
+        {
+            var settings = Settings.Current;
+            if (!settings.UseZenzai) return (zenzai.Get("", ""), secondary.Get("", ""));
+            var runner = ZenzaiBundle.ServerPath(settings.AllowExternalModelRunner ? settings.ZenzaiServerPath : "", appDirectory);
+            var imported = settings.AllowImportedModels ? library.PathFor(settings.ImportedModelId) : null;
+            var model = imported ?? ZenzaiBundle.ModelPath("", appDirectory);
+            var alternative = settings.AllowImportedModels ? library.PathFor(settings.SecondaryModelId) : null;
+            if (string.Equals(model, alternative, StringComparison.OrdinalIgnoreCase)) alternative = null;
+            return (zenzai.Get(runner, model, settings.ZenzaiDevice), secondary.Get(runner, alternative ?? "", settings.ZenzaiDevice));
+        });
         ForgetZenzaiHallucinations(converter);
         ConnectUserDictionary(converter);
         return converter;

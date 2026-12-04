@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import app.meltype.keyboard.core.CoreConfig
 import app.meltype.keyboard.core.coreDataDirectory
+import app.meltype.keyboard.input.FlickSensitivity
+import app.meltype.keyboard.view.KeyboardHeight
 
 /**
  * 設定の保存先。値はアプリ専用の領域に残る。
@@ -46,6 +48,20 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean(KEY_FLICK, false)
         set(value) { prefs.edit().putBoolean(KEY_FLICK, value).apply() }
 
+    var keyboardHeight: KeyboardHeight
+        get() {
+            val saved = prefs.getString(KEY_KEYBOARD_HEIGHT, null)
+            return KeyboardHeight.entries.firstOrNull { it.name == saved } ?: KeyboardHeight.Standard
+        }
+        set(value) { prefs.edit().putString(KEY_KEYBOARD_HEIGHT, value.name).apply() }
+
+    var flickSensitivity: FlickSensitivity
+        get() {
+            val saved = prefs.getString(KEY_FLICK_SENSITIVITY, null)
+            return FlickSensitivity.entries.firstOrNull { it.name == saved } ?: FlickSensitivity.Standard
+        }
+        set(value) { prefs.edit().putString(KEY_FLICK_SENSITIVITY, value.name).apply() }
+
     var backgroundUri: String?
         get() = prefs.getString(KEY_BACKGROUND, null)
         set(value) { prefs.edit().putString(KEY_BACKGROUND, value).apply() }
@@ -62,6 +78,8 @@ class Settings(private val context: Context) {
         const val KEY_PRIVATE_MODE = "private_mode"
         const val KEY_EDITOR_CONTEXT = "read_editor_context"
         const val KEY_FLICK = "flick_enabled"
+        private const val KEY_KEYBOARD_HEIGHT = "keyboard_height"
+        private const val KEY_FLICK_SENSITIVITY = "flick_sensitivity"
         const val KEY_BACKGROUND = "background_uri"
         const val KEY_EMOJI_ENABLED = "emoji_enabled"
         const val KEY_HAPTIC_ENABLED = "haptic_enabled"

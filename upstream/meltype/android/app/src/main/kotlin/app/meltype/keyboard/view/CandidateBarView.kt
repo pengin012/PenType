@@ -21,6 +21,13 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
     private var palette = Palette.of(context)
     private val density = resources.displayMetrics.density
 
+    var keyboardHeight = KeyboardHeight.Standard
+        set(value) {
+            if (field == value) return
+            field = value
+            requestLayout()
+        }
+
     private val row = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         // Also restores the 12dp leading/trailing inset visible on iOS.
@@ -112,7 +119,7 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
             resources.configuration.screenHeightDp.toFloat(),
             resources.displayMetrics.heightPixels / density,
         )
-        val barHeight = (KeyboardHeights.forViewport(widthDp, heightDp).barDp * density).toInt()
+        val barHeight = (KeyboardHeights.forViewport(widthDp, heightDp, keyboardHeight).barDp * density).toInt()
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(barHeight, MeasureSpec.EXACTLY))
     }
 }
