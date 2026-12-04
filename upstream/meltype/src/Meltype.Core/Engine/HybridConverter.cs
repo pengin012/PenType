@@ -11,10 +11,14 @@ namespace Meltype.Engine;
 /// Zenzai が使えればその答えを Mozc の文節に当てはめ、使えなければ Mozc で変換する。Mozc が使えなければ変換しない (かなのまま)。
 /// 組み立ては Ime の MeltypeRuntime.CreateConverter。
 /// </summary>
-internal sealed class HybridConverter(MozcConverter mozc, Func<ZenzaiConverter?>? zenzai = null)
+internal sealed class HybridConverter(MozcConverter mozc, Func<(ZenzaiConverter? Primary, ZenzaiConverter? Secondary)>? models = null)
     : IKanjiConverter
 {
+    internal HybridConverter(MozcConverter mozc, Func<ZenzaiConverter?>? primary)
+        : this(mozc, () => (primary?.Invoke(), null)) { }
+
     private ZenzaiConverter? _subscribedZenzai;
+    private ZenzaiConverter? _subscribedSecondary;
     private Action? _zenzaiReady;
 
     /// <summary>Mozc のヘルパーがあるか (起動できるかは使ってみるまで分からない)。</summary>
@@ -41,12 +45,12 @@ internal sealed class HybridConverter(MozcConverter mozc, Func<ZenzaiConverter?>
     }
 
     // ZenzaiHolder が Zenzai を作り直すので、今の Zenzai にだけつなぐ
-    private void Subscribe(ZenzaiConverter z)
+    private void Subscribe(ref ZenzaiConverter? current, ZenzaiConverter? next)
     {
-        if (ReferenceEquals(z, _subscribedZenzai)) return;
-        if (_subscribedZenzai is not null) _subscribedZenzai.ResultReady -= OnZenzaiReady;
-        _subscribedZenzai = z;
-        z.ResultReady += OnZenzaiReady;
+        if (ReferenceEquals(next, current)) return;
+        if (current is not null) current.ResultReady -= OnZenzaiReady;
+        current = next;
+        if (next is not null) next.ResultReady += OnZenzaiReady;
     }
 
     private void OnZenzaiReady() => _zenzaiReady?.Invoke();
@@ -70,12 +74,8 @@ internal sealed class HybridConverter(MozcConverter mozc, Func<ZenzaiConverter?>
     /// 設定で Zenzai が使えるとき、その変換結果 (読み全体で 1 つの文節)。使えない・変換できなければ null (Mozc で変換する)。
     /// Zenzai の失敗 (作れない・答えない・壊れた答え) は例外にならない。続けて失敗した Zenzai は自分で諦め (GaveUp)、持ち主 (ZenzaiHolder) が止めて作り直す。
     /// </summary>
-    private List<ConversionClause>? Zenzai(ConversionRequest request)
-    {
-        if (zenzai?.Invoke() is not { IsAvailable: true } z) return null;
-        Subscribe(z);
-        return z.Convert(request)?.Select(c => c with { Zenzai = true }).ToList();
-    }
+    private static List<ConversionClause>? NeuralAnswer(ZenzaiConverter? model, ConversionRequest request) =>
+        model is { IsAvailable: true } ? model.Convert(request)?.Select(c => c with { Zenzai = true }).ToList() : null;
 
     /// <summary>
     /// Zenzai の答え (answer) を、Mozc の文節ごとの候補を 1 つずつ選んでつなげて作れるか (前の文脈なし)。Mozc が答えなかったら null。
@@ -99,9 +99,34 @@ internal sealed class HybridConverter(MozcConverter mozc, Func<ZenzaiConverter?>
     /// </summary>
     public IReadOnlyList<ConversionClause>? Convert(ConversionRequest request)
     {
+        var (primary, secondary) = request.Zenzai && models is not null ? models() : (null, null);
+        if (request.Zenzai)
+        {
+            Subscribe(ref _subscribedZenzai, primary);
+            Subscribe(ref _subscribedSecondary, secondary);
+        }
+        var noWait = request with { Deadline = 0 };
+        // ２つのモデルに先に依頼し、追加モデルの回答で入力を遅らせない。
+        if (secondary is not null)
+        {
+            _ = NeuralAnswer(primary, noWait);
+            _ = NeuralAnswer(secondary, noWait);
+        }
         var fromMozc = mozc.ConvertWithCandidates(request);
-        if (!request.Zenzai || Zenzai(request) is not { Count: > 0 } z) return fromMozc?.Select(s => s.Clause with { Candidates = s.Candidates }).ToList();
-        return Choose(request.Hiragana, fromMozc, z);
+        var preferred = NeuralAnswer(primary, request) is { Count: > 0 } answer
+            ? Choose(request.Hiragana, fromMozc, answer)
+            : fromMozc?.Select(s => s.Clause with { Candidates = s.Candidates }).ToList();
+        if (NeuralAnswer(secondary, noWait) is not { Count: > 0 } extra) return preferred;
+        return AddAlternative(preferred, Choose(request.Hiragana, fromMozc, extra));
+    }
+
+    internal static IReadOnlyList<ConversionClause>? AddAlternative(IReadOnlyList<ConversionClause>? preferred, IReadOnlyList<ConversionClause>? extra)
+    {
+        if (preferred is null) return extra;
+        if (extra is null || !preferred.Select(c => c.Reading).SequenceEqual(extra.Select(c => c.Reading))) return preferred;
+        return preferred.Select((clause, index) => extra[index] is { Zenzai: true } added && added.Text != clause.Text && clause.Candidates?.Contains(added.Text) != true
+            ? clause with { Candidates = [.. clause.Candidates ?? [], added.Text] }
+            : clause).ToArray();
     }
 
     /// <summary><see cref="Convert"/> の、Zenzai の答え z と Mozc の結果 fromMozc から使う結果を選ぶところ。</summary>
