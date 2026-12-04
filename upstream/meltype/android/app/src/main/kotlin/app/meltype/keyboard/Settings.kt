@@ -66,6 +66,15 @@ class Settings(private val context: Context) {
         get() = prefs.getString(KEY_BACKGROUND, null)
         set(value) { prefs.edit().putString(KEY_BACKGROUND, value).apply() }
 
+    var backgroundOpacity: Int
+        get() = prefs.getInt(KEY_BACKGROUND_OPACITY, DEFAULT_BACKGROUND_OPACITY)
+            .takeIf { it in BACKGROUND_OPACITY_LEVELS } ?: DEFAULT_BACKGROUND_OPACITY
+        set(value) { prefs.edit().putInt(KEY_BACKGROUND_OPACITY, value).apply() }
+
+    var flickGuideEnabled: Boolean
+        get() = prefs.getBoolean(KEY_FLICK_GUIDE, true)
+        set(value) { prefs.edit().putBoolean(KEY_FLICK_GUIDE, value).apply() }
+
     var privateMode: Boolean
         get() = prefs.getBoolean(KEY_PRIVATE_MODE, false)
         set(value) { prefs.edit().putBoolean(KEY_PRIVATE_MODE, value).apply() }
@@ -81,6 +90,10 @@ class Settings(private val context: Context) {
         private const val KEY_KEYBOARD_HEIGHT = "keyboard_height"
         private const val KEY_FLICK_SENSITIVITY = "flick_sensitivity"
         const val KEY_BACKGROUND = "background_uri"
+        const val KEY_BACKGROUND_OPACITY = "background_opacity"
+        private const val KEY_FLICK_GUIDE = "flick_guide_enabled"
+        private const val DEFAULT_BACKGROUND_OPACITY = 43
+        val BACKGROUND_OPACITY_LEVELS = listOf(20, DEFAULT_BACKGROUND_OPACITY, 60)
         const val KEY_EMOJI_ENABLED = "emoji_enabled"
         const val KEY_HAPTIC_ENABLED = "haptic_enabled"
 

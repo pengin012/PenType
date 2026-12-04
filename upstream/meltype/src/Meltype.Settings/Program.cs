@@ -58,7 +58,7 @@ internal sealed class App : Application
 {
     public override void Initialize()
     {
-        Name = "Meltype";
+        Name = "PenType";
         // UseSystemFontOnWindows: 既定のフォントを Segoe UI にしない (Segoe UI に漢字が無い。JapaneseFont を参照)
         // ワークアラウンド: FluentAvalonia 3.1.0 は、PreferSystemTheme・PreferUserAccentColor で Linux の OS の設定を gsettings で読み、gsettings が無いと起動時に例外を投げる (GUI の無い環境など)。
         // ライト / ダークは Avalonia の既定 (RequestedThemeVariant = Default) で OS に合わせ、アクセントの色は Avalonia が OS から読んだ色を渡す

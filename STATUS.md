@@ -8,7 +8,7 @@ macOS と Android の試用ビルドを開発しています。Windows x64 の�
 - .NET 11 SDK
 - 対応アーキテクチャの Mozc ヘルパー `meltype_mozc_helper` と `MOZC-LICENSE.txt`、`MOZC-CREDITS.html` を `upstream/meltype/native/mozc/bin/mac/` に配置
 
-ヘルパーは Meltype の [macOS ビルド手順](upstream/meltype/mac/README.md#ビルドする) に従い、対応する新しい main の Actions 成果物から用意するか、固定された Mozc ソースからビルドしてください。Meltype 1.7.1 以前のヘルパーは現在の辞書プロトコルに対応していません。成果物のライセンスファイルも必ず同じ成果物から取得してください。
+ヘルパーは Meltype の [macOS ビルド手順](https://github.com/yksr-melt/Meltype/blob/ba489320e28518cbcc79dabd41b3f46dcddafeb7/mac/README.md#ビルドする) に従い、対応する新しい main の Actions 成果物から用意するか、固定された Mozc ソースからビルドしてください。Meltype 1.7.1 以前のヘルパーは現在の辞書プロトコルに対応していません。成果物のライセンスファイルも必ず同じ成果物から取得してください。
 
 ## ビルドとインストール前の検査
 

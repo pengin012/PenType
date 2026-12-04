@@ -23,7 +23,7 @@ internal sealed class MainWindow : Window
         "全般", "入力方式", "英語 / 日本語の判定", "変換", ModelsPage.Title, "セキュリティ", "便利変換", "記号・スペース", "キー操作", "表示", "動作する場面",
         UserDictionaryPage.Title, SnippetsPage.Title, LearningPage.Title, "打鍵数・ログ", "更新", "バックアップ",
         // プロファイルは使う人が少ないので、一覧の下に置く
-        "プロファイル", "Meltype について",
+        "プロファイル", "PenType について",
     ];
 
     private readonly SettingsStore _store = new();
@@ -35,7 +35,7 @@ internal sealed class MainWindow : Window
 
     public MainWindow(string[] args)
     {
-        Title = "Meltype の設定";
+        Title = "PenType の設定";
         Width = 1000;
         Height = 720;
         MinWidth = 640;
@@ -121,7 +121,7 @@ internal sealed class MainWindow : Window
     /// </summary>
     private static Border Preview()
     {
-        var text = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 72, PlaceholderText = "Meltype でここに打つと、今の設定を試せます (変えた設定は 1 秒ほどで反映します)" };
+        var text = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 72, PlaceholderText = "例　明日の予定を入力して、変換やキー操作を試す" };
         AutomationProperties.SetName(text, "入力プレビュー");
         var header = new DockPanel();
         // 入力欄にフォーカスを戻さない: 戻すと、fcitx5 では変換中の文字が、消した後の入力欄に確定する

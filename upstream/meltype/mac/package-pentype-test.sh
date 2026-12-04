@@ -22,7 +22,7 @@ for bundle in 'PenType.app' 'PenType Settings.app'; do
 done
 ln -s ../Helpers "$resources/build"
 cp "$here/install-pentype-test.sh" "$resources/"
-cp "$here/../LICENSE" "$here/../THIRD-PARTY-NOTICES.md" "$resources/"
+cp "$here/../../../NOTICES.md" "$here/../LICENSE" "$here/../THIRD-PARTY-NOTICES.md" "$resources/"
 sips -s format icns "$here/Resources/Settings/icon.png" --out "$resources/Installer.icns" >/dev/null
 cp "$here/Installer/Info.plist" "$app/Contents/Info.plist"
 "$plist" -c "Set :CFBundleShortVersionString $version" "$app/Contents/Info.plist"

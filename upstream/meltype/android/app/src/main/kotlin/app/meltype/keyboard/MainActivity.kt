@@ -43,6 +43,9 @@ class MainActivity : Activity() {
     private fun dp(n: Int) = (n * density + .5f).toInt()
     private enum class Page { HOME, LANGUAGES, GENERAL, CORRECTION, PRIVACY, EMOJI, DICTIONARY, WORD_EDIT }
     private var page = Page.HOME
+    private var renderedPage: Page? = null
+    private var renderedPane: ScrollView? = null
+    private var sampleText = ""
     /** 単語の画面で直している語。null なら新しく登録する。 */
     private var editingWord: UserWord? = null
 
@@ -320,21 +323,29 @@ class MainActivity : Activity() {
      */
     private fun render() {
         val expanded = resources.configuration.screenWidthDp >= 700
-        if (!expanded) {
-            setContentView(protectSystemBars(pane(page)))
-            return
+        val active = if (expanded && page == Page.HOME) Page.GENERAL else page
+        val previousScroll = renderedPane?.scrollY?.takeIf { renderedPage == active } ?: 0
+        val activePane = pane(active)
+        if (previousScroll > 0) {
+            activePane.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+                override fun onLayoutChange(view: View, left: Int, top: Int, right: Int, bottom: Int,
+                                            oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int) {
+                    activePane.removeOnLayoutChangeListener(this)
+                    activePane.scrollTo(0, previousScroll)
+                }
+            })
         }
-
-        val active = if (page == Page.HOME) Page.GENERAL else page
-        val split = LinearLayout(this).apply {
+        renderedPage = active
+        renderedPane = activePane
+        val root = if (!expanded) activePane else LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(theme.background)
             addView(pane(Page.HOME, active), LinearLayout.LayoutParams(0, -1, 1f))
             addView(View(this@MainActivity).apply { setBackgroundColor(theme.line) },
                 LinearLayout.LayoutParams(dp(1), -1))
-            addView(pane(active), LinearLayout.LayoutParams(0, -1, 1f))
+            addView(activePane, LinearLayout.LayoutParams(0, -1, 1f))
         }
-        setContentView(protectSystemBars(split))
+        setContentView(protectSystemBars(root))
     }
 
     private fun pane(target: Page, selected: Page? = null): ScrollView {
@@ -380,6 +391,10 @@ class MainActivity : Activity() {
             isFillViewport = true
             setBackgroundColor(theme.background)
             addView(content)
+            if (target == Page.GENERAL || target == Page.LANGUAGES) {
+                isFocusableInTouchMode = true
+                descendantFocusability = ViewGroup.FOCUS_BEFORE_DESCENDANTS
+            }
         }
     }
 
@@ -425,7 +440,7 @@ class MainActivity : Activity() {
                 selected = selected == Page.DICTIONARY || selected == Page.WORD_EDIT) { navigate(Page.DICTIONARY) }
         }
         card(content) {
-            entry("ライセンス", "オープンソースに関する情報", "ⓘ") {
+            entry("PenType について", "ソースコード・著作権・同梱ライセンス", "ⓘ") {
                 startActivity(Intent(this@MainActivity, LicensesActivity::class.java))
             }
         }
@@ -455,19 +470,33 @@ class MainActivity : Activity() {
                         "フリック" to { settings.flickEnabled = true }))
             }
         }
+        typingSample(content)
+        if (settings.flickEnabled) {
+            hint(content, "「゛小」は左で濁点、右で半濁点、上で小文字です。「ABC」で英字フリック、「123」でテンキーに切り替えます。英字キーは下にフリックすると、右下に小さく表示された数字を入力できます。")
+        }
+    }
+
+    private fun typingSample(content: LinearLayout) {
         card(content, "試し打ち") {
             addView(EditText(this@MainActivity).apply {
                 hint = if (settings.flickEnabled) "きって、ぱん、abc123" else "ここに入力"
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                isSaveEnabled = false
+                setText(sampleText)
+                setSelection(length())
+                addTextChangedListener(object : TextWatcher {
+                    override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                    override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) {
+                        sampleText = text?.toString().orEmpty()
+                    }
+                    override fun afterTextChanged(text: Editable?) = Unit
+                })
                 setTextColor(theme.text)
                 setHintTextColor(theme.secondary)
                 minHeight = dp(56)
                 setPadding(dp(18), dp(12), dp(18), dp(12))
             }, LinearLayout.LayoutParams(-1, -2))
-        }
-        if (settings.flickEnabled) {
-            hint(content, "「゛小」は左で濁点、右で半濁点、上で小文字です。「ABC」で英字フリック、「123」でテンキーに切り替えます。英字キーは下にフリックすると、右下に小さく表示された数字を入力できます。")
         }
     }
 
@@ -483,6 +512,12 @@ class MainActivity : Activity() {
             }
             if (settings.backgroundUri != null) {
                 divider()
+                val levels = Settings.BACKGROUND_OPACITY_LEVELS
+                entry("背景画像の濃さ", "${settings.backgroundOpacity}%") {
+                    choose("背景画像の濃さ", levels.indexOf(settings.backgroundOpacity),
+                        levels.map { opacity -> "$opacity%" to { settings.backgroundOpacity = opacity } })
+                }
+                divider()
                 entry("背景画像を解除", "標準の背景に戻す") { settings.backgroundUri = null; render() }
             }
         }
@@ -497,6 +532,9 @@ class MainActivity : Activity() {
                     choose("フリック感度", settings.flickSensitivity.ordinal,
                         FlickSensitivity.entries.map { sensitivity -> sensitivity.label to { settings.flickSensitivity = sensitivity } })
                 }
+                divider()
+                entry("フリックの方向ガイド", "キーを長押しすると方向と文字を表示",
+                    checked = settings.flickGuideEnabled, onToggle = { settings.flickGuideEnabled = it })
             }
             divider()
             entry("日本語入力時のスペース", if (settings.japaneseSpaceFullWidth) "全角" else "半角") {
@@ -509,6 +547,7 @@ class MainActivity : Activity() {
                 checked = settings.hapticEnabled,
                 onToggle = { settings.hapticEnabled = it })
         }
+        typingSample(content)
     }
 
     private fun correction(content: LinearLayout) {
@@ -606,7 +645,7 @@ class MainActivity : Activity() {
         lateinit var word: EditText
         card(content) {
             setPadding(0, 0, 0, dp(8))
-            reading = inputField(this, "読み", original?.reading.orEmpty(), "めるたいぷ (ローマ字でも可)")
+            reading = inputField(this, "読み", original?.reading.orEmpty(), "例　ぺんたいぷ")
             // ローマ字で打ったら、登録する読み (ひらがな) を出す。設定アプリと同じ
             val preview = text("", 13f, muted = true).apply { visibility = View.GONE }
             addView(preview, LinearLayout.LayoutParams(-1, -2).apply { marginStart = dp(18) })
@@ -621,7 +660,7 @@ class MainActivity : Activity() {
                     preview.visibility = if (kana != null) View.VISIBLE else View.GONE
                 }
             })
-            word = inputField(this, "単語", original?.word.orEmpty(), "PenType")
+            word = inputField(this, "単語", original?.word.orEmpty(), "例　PenType")
         }
         val error = text("", 13f, muted = true).apply { visibility = View.GONE }
         content.addView(error, LinearLayout.LayoutParams(-1, -2).apply { marginStart = dp(8) })

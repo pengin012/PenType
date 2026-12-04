@@ -368,7 +368,7 @@ final class MeltypeInputController: IMKInputController, ModeServiceTarget {
         guard AXIsProcessTrusted() else {
             if !Self.explainedCaretPermission {
                 Self.explainedCaretPermission = true
-                NSLog("Meltype: 括弧内へキャレットを移動するには、システム設定のアクセシビリティで Meltype を許可してください")
+                NSLog("Meltype: 入力後にカーソルを括弧の内側へ移すには、システム設定のアクセシビリティで PenType を許可してください")
             }
             return
         }

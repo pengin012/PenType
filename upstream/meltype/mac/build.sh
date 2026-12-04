@@ -9,10 +9,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-# インストーラーの識別子を分離するまでは、既存の Meltype を置換しない。
-INSTALL=0
 if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "--no-install" ) ]]; then
-    echo 'PenType の macOS インストールは未対応です。ビルドのみ実行できます。' >&2
+    echo '使い方: build.sh [--no-install]。インストール用の DMG は package-pentype-test.sh で作成できます。' >&2
     exit 1
 fi
 
@@ -23,7 +21,7 @@ case "$(uname -m)" in
 esac
 
 BUILD=build
-VERSION="${MELTYPE_VERSION:-4.0.0-alpha.6}"
+VERSION="${MELTYPE_VERSION:-4.0.0-alpha.7}"
 if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then VERSION="${GITHUB_REF_NAME#v}"; fi
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || { echo "版番号が不正です: $VERSION" >&2; exit 1; }
 APP="$BUILD/PenType.app"
@@ -156,6 +154,15 @@ cp Resources/Settings/Info.plist "$SETTINGS_APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$SETTINGS_APP/Contents/Info.plist"
 cp -R Resources/Settings/ja.lproj "$SETTINGS_APP/Contents/Resources/"
 sips -s format icns Resources/Settings/icon.png --out "$SETTINGS_APP/Contents/Resources/icon.icns" > /dev/null
+for bundle in "$APP" "$SETTINGS_APP"; do
+    cp ../../../NOTICES.md ../LICENSE ../THIRD-PARTY-NOTICES.md "$bundle/Contents/Resources/"
+    cp ../licenses/benizara-MIT.txt "$bundle/Contents/Resources/"
+done
+ditto Resources/ThirdParty "$SETTINGS_APP/Contents/Resources/ThirdParty"
+python3 ../tools/copy-native-licenses.py ../src/Meltype.Settings/obj/project.assets.json "$RID" \
+    "$SETTINGS_APP/Contents/Resources/ThirdParty"
+python3 ../tools/copy-native-licenses.py ../src/Meltype.Core.CApi/obj/project.assets.json "$RID" \
+    "$APP/Contents/Resources/ThirdParty"
 
 # 同梱する実行ファイル・ライブラリの最低の macOS が、Meltype.app の LSMinimumSystemVersion より新しければ止める
 # (Bazel でビルドした Mozc のヘルパーは、指定しないとビルドした Mac の SDK の版になり、古い macOS で起動できなかった)
@@ -193,14 +200,3 @@ else
     codesign --force --deep --sign - "$SETTINGS_APP"
 fi
 echo "作成しました: ${APP}・${SETTINGS_APP}"
-
-if [[ $INSTALL -eq 1 ]]; then
-    TARGET="$HOME/Library/Input Methods"
-    bash "$PWD/install-app.sh" "$APP" "$TARGET/Meltype.app"
-    echo "インストールしました: $TARGET/Meltype.app"
-    bash "$PWD/install-settings-app.sh" "$SETTINGS_APP"
-    # Keep the build copy out of the input-source add dialog after installing.
-    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$PWD/$APP" 2>/dev/null || true
-    echo "初めてのときは、いったんログアウトしてログインし直してから、"
-    echo "システム設定 → キーボード → 入力ソース →「編集…」→「+」→ 日本語 → Meltype を追加してください。"
-fi

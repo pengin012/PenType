@@ -30,7 +30,7 @@ class LicensesActivity : Activity() {
             addView(text)
             padForSystemBars()
         })
-        title = getString(R.string.licenses_link)
+        title = "PenType について"
         val assets = applicationContext.assets
         Thread {
             val all = FILES.joinToString("\n\n") { name ->
@@ -45,6 +45,8 @@ class LicensesActivity : Activity() {
     }
 
     companion object {
-        private val FILES = listOf("THIRD-PARTY-NOTICES.md", "LICENSE", "MOZC_NOTICES.txt")
+        private val FILES = listOf("NOTICES.md", "LICENSE", "THIRD-PARTY-NOTICES.md",
+            "CORE-THIRD-PARTY-NOTICES.md", "MOZC_NOTICES.txt", "APACHE-2.0.txt",
+            "benizara-MIT.txt", "dotnet-license.txt", "dotnet-third-party-notices.txt")
     }
 }

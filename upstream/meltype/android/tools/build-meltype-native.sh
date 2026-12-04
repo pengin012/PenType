@@ -39,6 +39,10 @@ for spec in "arm64-v8a:linux-bionic-arm64:aarch64-linux-android" "x86_64:linux-b
   DEST="$ROOT/android/app/prebuilt/$ABI"
   mkdir -p "$DEST"
   cp "$SOURCE" "$DEST/libMeltypeNative.so"
+  if [[ "$ABI" == arm64-v8a ]]; then
+    python3 "$ROOT/tools/copy-native-licenses.py" "$ROOT/src/Meltype.Core.CApi/obj/project.assets.json" \
+      "$RID" "$ROOT/android/app/prebuilt/licenses"
+  fi
   # Android dynamic linker resolves DT_NEEDED by soname, not CI filesystem path.
   # Without an explicit SONAME, CMake records the absolute imported path
   # in libmeltype_jni.so and the IME fails to load on real Android devices.

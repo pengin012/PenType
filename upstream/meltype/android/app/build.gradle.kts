@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.pengin012.pentype"
         minSdk = 26
         targetSdk = 36
-        versionCode = System.getenv("MELTYPE_VERSION_CODE")?.toIntOrNull() ?: 404
-        versionName = System.getenv("MELTYPE_VERSION_NAME") ?: "4.0.0-alpha.5"
+        versionCode = System.getenv("MELTYPE_VERSION_CODE")?.toIntOrNull() ?: 405
+        versionName = System.getenv("MELTYPE_VERSION_NAME") ?: "4.0.0-alpha.6"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     // Bridge to the existing C# Meltype.Core compiled as Android NativeAOT.
@@ -42,19 +42,25 @@ android {
 // ライセンスの全文（リポジトリ直下の LICENSE）と android/THIRD-PARTY-NOTICES.md を、ビルドのたびにアセットへ写す（複製はコミットしない）。
 abstract class CopyNotices : DefaultTask() {
     @get:InputFiles abstract val sources: ConfigurableFileCollection
+    @get:InputFile abstract val fromCoreNotices: RegularFileProperty
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
 
     @TaskAction fun copy() {
         val out = outputDir.get().asFile
         out.deleteRecursively(); out.mkdirs()
         sources.files.forEach { it.copyTo(out.resolve(it.name)) }
+        fromCoreNotices.get().asFile.copyTo(out.resolve("CORE-THIRD-PARTY-NOTICES.md"))
     }
 }
 
 androidComponents {
     onVariants { variant ->
         val task = tasks.register<CopyNotices>("copyNotices${variant.name.replaceFirstChar { it.uppercase() }}") {
-            sources.from(rootProject.file("../LICENSE"), rootProject.file("THIRD-PARTY-NOTICES.md"))
+            sources.from(rootProject.file("../LICENSE"), rootProject.file("THIRD-PARTY-NOTICES.md"),
+                rootProject.file("../../../NOTICES.md"), rootProject.file("APACHE-2.0.txt"),
+                rootProject.file("../licenses/benizara-MIT.txt"),
+                project.fileTree("prebuilt/licenses") { include("*.txt") })
+            fromCoreNotices.set(rootProject.layout.projectDirectory.file("../THIRD-PARTY-NOTICES.md"))
         }
         variant.sources.assets?.addGeneratedSourceDirectory(task, CopyNotices::outputDir)
     }

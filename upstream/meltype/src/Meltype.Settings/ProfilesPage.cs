@@ -18,7 +18,7 @@ internal static class ProfilesPage
         var page = new StackPanel { Spacing = 8, Classes = { "page" } };
         page.Children.Add(new TextBlock
         {
-            Text = "設定の値をまとめて名前を付け、切り替えて使えます (例: 仕事用・趣味用)。切り替えると、ほかのページの設定はそのプロファイルの値になります。Meltype の有効 / 無効・ログ・更新はプロファイルによらず共通です。",
+            Text = "場面ごとの入力設定を保存できます。たとえば普段用と文章作成用を作り、必要なときに切り替えます。入力の有効状態、ログ、更新の設定は共通です。",
             TextWrapping = Avalonia.Media.TextWrapping.Wrap,
             Opacity = 0.7,
         });
@@ -75,7 +75,7 @@ internal static class ProfilesPage
         {
             Title = "プロファイルを書き出す",
             SuggestedFileName = $"{store.Current.ActiveProfile}.meltype-profile.json",
-            FileTypeChoices = [new FilePickerFileType("Meltype のプロファイル") { Patterns = ["*.json"] }],
+            FileTypeChoices = [new FilePickerFileType("PenType のプロファイル") { Patterns = ["*.json"] }],
         });
         if (file is null) return;
         await using var stream = await file.OpenWriteAsync();
@@ -88,19 +88,19 @@ internal static class ProfilesPage
         var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "プロファイルを読み込む",
-            FileTypeFilter = [new FilePickerFileType("Meltype のプロファイル") { Patterns = ["*.json"] }],
+            FileTypeFilter = [new FilePickerFileType("PenType のプロファイル") { Patterns = ["*.json"] }],
         });
         if (files.Count == 0) return;
         await using var stream = await files[0].OpenReadAsync();
         // プロファイルは数 KB。大きすぎるファイルは読まない
         if (stream.Length > 1024 * 1024)
         {
-            await Dialogs.Inform(owner, "プロファイルを読み込む", "ファイルが大きすぎます。Meltype で書き出したプロファイルを選んでください。");
+            await Dialogs.Inform(owner, "プロファイルを読み込む", "ファイルが大きすぎます。PenType で保存したプロファイルを選んでください。");
             return;
         }
         using var reader = new StreamReader(stream);
         var json = await reader.ReadToEndAsync();
         if (!store.Replace(s => s.ImportProfile(json)))
-            await Dialogs.Inform(owner, "プロファイルを読み込む", "Meltype のプロファイルとして読めませんでした。");
+            await Dialogs.Inform(owner, "プロファイルを読み込む", "PenType のプロファイルとして読めませんでした。");
     }
 }

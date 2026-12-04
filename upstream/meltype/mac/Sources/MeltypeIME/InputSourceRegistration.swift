@@ -170,7 +170,7 @@ enum InputSourceRegistration {
                     wait()
                 } else {
                     FileHandle.standardError.write(Data(
-                        "Input-source registration is pending (enabled selectable Japanese modes: \(count)). Allow Meltype if macOS asks. If Meltype is missing from the input menu, add it in Keyboard settings or log out and back in.\n".utf8))
+                        "Input-source registration is pending (enabled selectable Japanese modes: \(count)). If macOS requests approval, allow PenType. To add PenType to the input menu, open Keyboard settings. You can also sign out and back in to refresh the list.\n".utf8))
                 }
             }
             return .pending

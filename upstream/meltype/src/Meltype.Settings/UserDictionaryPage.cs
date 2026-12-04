@@ -24,10 +24,10 @@ internal static class UserDictionaryPage
     {
         var typed = new TypedReading(AppPaths.DataDirectory);
 
-        var reading = new TextBox { PlaceholderText = "読み (ローマ字・ひらがな)", Width = 220, Text = newWord?.Reading };
+        var reading = new TextBox { PlaceholderText = "読み　例：ぺんたいぷ", Width = 220, Text = newWord?.Reading };
         var preview = Pages.Hint("");
         preview.VerticalAlignment = VerticalAlignment.Center;
-        var word = new TextBox { PlaceholderText = "単語", Width = 220, Text = newWord?.Word };
+        var word = new TextBox { PlaceholderText = "単語　例：PenType", Width = 220, Text = newWord?.Word };
         // 分類: 登録・取り込み・「分類を変える」で語に付ける名前 (Google 日本語入力の辞書を分ける使い方の代わり)
         var category = new AutoCompleteBox { PlaceholderText = "分類 (なくてもよい)", Width = 220, FilterMode = AutoCompleteFilterMode.Contains };
         const string AllCategories = "すべての分類";
@@ -254,7 +254,7 @@ internal static class UserDictionaryPage
         var export = SettingEditors.Button("書き出す…", async () =>
         {
             var dictionary = Open();
-            if (await Pages.SaveFile(owner, "ユーザー辞書を書き出す", "辞書のテキストファイル", "*.txt", $"Meltype-ユーザー辞書-{DateTime.Now:yyyyMMdd}.txt", UserDictionaryFile.Export(dictionary.Words)))
+            if (await Pages.SaveFile(owner, "ユーザー辞書を書き出す", "辞書のテキストファイル", "*.txt", $"PenType-ユーザー辞書-{DateTime.Now:yyyyMMdd}.txt", UserDictionaryFile.Export(dictionary.Words)))
                 Pages.Show(message, $"{dictionary.Count} 語を書き出しました。Microsoft IME・Google 日本語入力・ATOK の辞書ツールで取り込めます。");
         });
         var remove = SettingEditors.Button("選んだ語を削除", RemoveSelected);

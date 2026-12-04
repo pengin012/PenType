@@ -318,11 +318,15 @@ class KeyboardService : InputMethodService(), KeyListener {
     private var inputRoot: View? = null
     private var keyColumn: View? = null
     private var backgroundImage: android.widget.ImageView? = null
+    private var backgroundUri: String? = null
     private var backgroundGeneration = 0
 
     private fun refreshBackground() {
         val target = backgroundImage ?: return
-        val uri = Settings(this).backgroundUri
+        target.imageAlpha = keyboardSettings.backgroundOpacity * 255 / 100
+        val uri = keyboardSettings.backgroundUri
+        if (uri == backgroundUri) return
+        backgroundUri = uri
         val generation = ++backgroundGeneration
         if (uri == null) { target.setImageDrawable(null); return }
         worker.execute {
@@ -474,9 +478,9 @@ class KeyboardService : InputMethodService(), KeyListener {
             this.background = ImeGlassSurface.keyboardBackground(this@KeyboardService)
             val photo = android.widget.ImageView(this@KeyboardService).apply {
                 scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
-                imageAlpha = 110
             }
             backgroundImage = photo
+            backgroundUri = null
             addView(photo, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             refreshBackground()
             addView(column, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
@@ -881,6 +885,7 @@ class KeyboardService : InputMethodService(), KeyListener {
         val height = keyboardSettings.keyboardHeight
         view.keyboardHeight = height
         view.flickSensitivity = keyboardSettings.flickSensitivity
+        view.flickGuideEnabled = keyboardSettings.flickGuideEnabled
         candidateBar?.keyboardHeight = height
         view.hapticEnabled = keyboardSettings.hapticEnabled
         nav.flick = keyboardSettings.flickEnabled

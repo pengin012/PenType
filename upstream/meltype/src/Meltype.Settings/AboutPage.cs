@@ -20,19 +20,28 @@ internal static class AboutPage
             if (!await owner.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(AppPaths.DataDirectory)))
                 Pages.Show(message, "フォルダーを開けませんでした。上のパスをファイルマネージャーで開いてください。", error: true);
         });
-        var source = SettingEditors.Button("ソースコード", async () => await owner.Launcher.LaunchUriAsync(new Uri(ProjectInfo.SourceUrl)));
-        return Pages.Layout("Meltype について", "",
+        const string repository = "https://github.com/pengin012/PenType";
+        var source = SettingEditors.Button("PenType のソースコード", async () =>
+            await owner.Launcher.LaunchUriAsync(new Uri(repository)));
+        var notices = SettingEditors.Button("出典とライセンス", async () =>
+        {
+            var local = new FileInfo(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Resources", "NOTICES.md")));
+            if (local.Exists && await owner.Launcher.LaunchFileInfoAsync(local)) return;
+            await owner.Launcher.LaunchUriAsync(new Uri(repository + "/blob/main/NOTICES.md"));
+        });
+        return Pages.Layout("PenType について", "",
             Pages.Card(
-                Pages.Heading($"Meltype {ProjectInfo.WithCommit(ProjectInfo.CoreVersion)}"),
+                Pages.Heading($"PenType {ProjectInfo.WithCommit(ProjectInfo.CoreVersion)}"),
                 new SelectableTextBlock
                 {
-                    Text = "Copyright (C) 2026 雪代 / Yukishiro (@yksr_melt / @yksr-melt)\n\n" +
-                        "このプログラムはフリーソフトウェアです。GNU General Public License (バージョン 3、またはそれ以降のバージョン) の条件で再配布・改変できます。" +
-                        "このプログラムは無保証です。詳しくは GNU GPL を参照してください。\n" +
-                        "同梱のライブラリ・辞書のライセンスは THIRD-PARTY-NOTICES を参照してください。",
+                    Text = "PenType は日本語と英語を入力するオープンソース IME です。\n" +
+                        "ライセンスは GPL-3.0-or-later です。\n\n" +
+                        "ソースの基盤は Meltype です。Copyright (C) 2026 雪代 / Yukishiro " +
+                        "(@yksr_melt / @yksr-melt) および Meltype Contributors。\n" +
+                        "数字表記の扱いは Mozkey の設計を参考にしています。",
                     TextWrapping = Avalonia.Media.TextWrapping.Wrap,
                 },
-                Pages.Row(source)),
+                Pages.Row(source, notices)),
             Pages.Card(
                 Pages.Heading("データフォルダー"),
                 Pages.Hint("設定 (config.json)・ユーザー辞書・学習データ・定型文・ログの置き場所です。"),

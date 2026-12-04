@@ -91,6 +91,10 @@ jobs:
             exit 1
           fi
           node android/tools/check-apk-16k.ts "$APK"
+          for notice in LICENSE NOTICES.md THIRD-PARTY-NOTICES.md CORE-THIRD-PARTY-NOTICES.md MOZC_NOTICES.txt APACHE-2.0.txt benizara-MIT.txt dotnet-license.txt dotnet-third-party-notices.txt; do
+            unzip -p "$APK" "assets/$notice" > /tmp/pentype-notice
+            test -s /tmp/pentype-notice
+          done
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:

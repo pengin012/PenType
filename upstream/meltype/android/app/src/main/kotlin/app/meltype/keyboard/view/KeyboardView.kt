@@ -86,6 +86,16 @@ class KeyboardView(context: Context) : View(context) {
         }
 
     var flickSensitivity = FlickSensitivity.Standard
+    var flickGuideEnabled = true
+        set(value) {
+            if (field == value) return
+            field = value
+            if (!value) {
+                removeCallbacks(showFlickGuide)
+                flickGuideVisible = false
+                invalidate()
+            }
+        }
 
     private var palette = Palette.of(context)
     private val density = resources.displayMetrics.density
@@ -402,7 +412,7 @@ class KeyboardView(context: Context) : View(context) {
         if (k == null) return false
         downX = x; downY = y
         flickDirection = Direction.TAP
-        if (flickChoices(k.action) != null) postDelayed(showFlickGuide, 180)
+        if (flickGuideEnabled && flickChoices(k.action) != null) postDelayed(showFlickGuide, 180)
         KeyFeedback.play(this, hapticEnabled, KeyFeedback.Kind.TAP)
         val action = k.action
         when {
