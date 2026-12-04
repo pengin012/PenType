@@ -37,7 +37,7 @@ guard status == noErr else {
     FileHandle.standardError.write(Data("入力ソースに登録できませんでした (OSStatus \(status)): \(appPath)\n".utf8))
     exit(1)
 }
-print("入力ソースに Meltype を登録しました: \(appPath)")
+print("入力ソースに PenType を登録しました: \(appPath)")
 
 // このアプリが有効な入力ソースとして見えているか。
 // TISCreateInputSourceList(nil, false) は、有効な入力ソースだけを返す。
@@ -75,8 +75,8 @@ for _ in 0..<30 {
 guard available else {
     FileHandle.standardError.write(Data("""
         登録処理は実行しましたが、有効な入力ソースとして確認できませんでした。
-        有効化の確認が表示されたら「許可」を押し、入力メニューから Meltype を選んでください。
-        入力メニューに無い場合は、システム設定 → キーボード →（テキスト入力の）入力ソース →「編集…」→「+」→ 日本語 → Meltype から追加してください。
+        有効化の確認が表示されたら「許可」を押し、入力メニューから PenType を選んでください。
+        入力メニューに無い場合は、システム設定 → キーボード →（テキスト入力の）入力ソース →「編集…」→「+」→ 日本語 → PenType から追加してください。
 
         """.utf8))
     exit(2)

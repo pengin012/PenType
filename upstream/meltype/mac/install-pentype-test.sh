@@ -31,5 +31,14 @@ if ! ditto "$source_ime" "$target_ime" || ! ditto "$source_settings" "$target_se
 fi
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$target_ime"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$target_settings"
-echo 'PenType を配置しました。システム設定のキーボード → 入力ソースから PenType を追加してください。'
-echo '表示されない場合はログアウトして再ログインしてください。現在の入力ソースは自動で変更しません。'
+# 同じ ID のビルドコピーが登録先として選ばれないようにする。
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$source_ime" 2>/dev/null || true
+# Launch Services への登録だけでは入力ソースとして発見されないため、TIS にも登録する。
+status=0
+"$target_ime/Contents/MacOS/MeltypeRegisterInputSource" "$target_ime" --keep-input-menu || status=$?
+case "$status" in
+    0) echo 'PenType を登録しました。' ;;
+    2) echo 'PenType を登録しましたが、macOS がまだ入力ソースとして認識していません。ログアウトして再ログイン後、入力ソースの追加画面を確認してください。' ;;
+    *) echo "入力ソースの登録に失敗しました (終了コード $status)。" >&2; exit "$status" ;;
+esac
+echo 'システム設定のキーボード → 入力ソースから PenType を追加してください。現在の入力ソースは自動で変更しません。'
