@@ -348,6 +348,10 @@ public sealed class Settings
      Description("「予測変換の候補」が ON のとき、読みを打ちかけたところで、英字で書く社名・サービス名・語の候補も出します (しゃお → Xiaomi、ぎっとは → GitHub)。読みを 3 文字以上打ったときだけ出します。英単語の続き (decis → decision) は「予測変換の候補」だけで出ます。")]
     public bool EnglishNamePredictions { get; set; }
 
+    [Category("セキュリティ"), DisplayName("プライバシーモード"),
+     Description("学習と入力欄ごとのモード記憶を止め、周辺テキストを変換に使いません。変換は Mozc のみを使用します。端末全体の設定です。")]
+    public bool PrivateInputMode { get; set; }
+
     [Category("セキュリティ"), DisplayName("取り込んだローカルモデルを許可する"),
      Description("利用者が選んでデータフォルダーにコピーした GGUF を読み込みます。既定では同梱モデルだけを許可します。")]
     public bool AllowImportedModels { get; set; }
@@ -709,7 +713,7 @@ public sealed class Settings
     private static readonly string[] LocalKeys =
     [
         nameof(ZenzaiServerPath), nameof(ZenzaiModelPath), nameof(ZenzaiDevice),
-        nameof(AllowImportedModels), nameof(AllowExternalModelRunner),
+        nameof(PrivateInputMode), nameof(AllowImportedModels), nameof(AllowExternalModelRunner),
         nameof(FileLog), nameof(LogTypedText), nameof(AllowInjectedInput),
     ];
 

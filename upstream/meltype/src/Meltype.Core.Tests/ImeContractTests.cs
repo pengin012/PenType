@@ -1018,6 +1018,40 @@ internal static class ImeContractTests
         }
     }
 
+    [Test]
+    public static void PrivacyMode_DoesNotUseNeuralModelOrEditorContext()
+    {
+        foreach (var privateField in new[] { false, true })
+        {
+            var converter = new PrivacyProbeConverter();
+            var front = new Front { SendsImeOpen = false, Converter = converter };
+            front.Settings.PrivateInputMode = !privateField;
+            if (privateField) front.Traits.Add("Private");
+            front.Document = "入力済み。";
+
+            front.Type("nihongo");
+            // 変換の途中で通常モードに戻しても、この入力の取り扱いを維持する。
+            front.Settings.PrivateInputMode = false;
+            front.Traits.Clear();
+            front.Type(" \n");
+
+            Assert.True(converter.Requests.Count > 0, front.Trace);
+            Assert.True(converter.Requests.All(request => !request.Zenzai && request.Before is null), front.Trace);
+            Assert.True(front.Document.EndsWith("日本語", StringComparison.Ordinal), front.Trace);
+        }
+    }
+
+    private sealed class PrivacyProbeConverter : IKanjiConverter
+    {
+        public List<ConversionRequest> Requests { get; } = [];
+
+        public IReadOnlyList<ConversionClause> Convert(ConversionRequest request)
+        {
+            Requests.Add(request);
+            return [new ConversionClause(request.Hiragana, "日本語")];
+        }
+    }
+
     private static Front TypingCandidatesFront(bool showTypingCandidates = true, TypingCandidatesConverter? converter = null)
     {
         converter ??= new TypingCandidatesConverter();

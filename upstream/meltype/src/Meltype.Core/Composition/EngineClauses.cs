@@ -225,7 +225,8 @@ internal static class EngineClauses
     /// <summary>変換エンジンで文節に区切って変換する (待つのは env.Deadline まで)。zenzai は Zenzai にも頼むか (<see cref="ConversionRequest.Zenzai"/>)。</summary>
     private static List<ConversionClause>? Engine(CompositionEnv env, string kana, string? before, bool zenzai)
     {
-        var request = new ConversionRequest(kana, string.IsNullOrEmpty(before) ? null : before) { Zenzai = zenzai, Deadline = env.Deadline };
+        var context = env.PrivateField || string.IsNullOrEmpty(before) ? null : before;
+        var request = new ConversionRequest(kana, context) { Zenzai = zenzai && !env.PrivateField, Deadline = env.Deadline };
         var result = env.Converter.Convert(request);
         return result?.SelectMany(SplitAtMarks).ToList();
     }
