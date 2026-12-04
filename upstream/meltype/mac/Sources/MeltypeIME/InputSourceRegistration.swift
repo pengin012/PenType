@@ -5,7 +5,7 @@ import Carbon
 import Foundation
 
 enum InputSourceRegistration {
-    static let identifier = "io.github.pengin012.PenType.InputMethod"
+    static let identifier = "io.github.pengin012.inputmethod.PenType"
     static let japaneseIdentifier = identifier + ".Japanese"
     static let legacyDomain = "com.apple.HIToolbox"
     static let thirdPartyDomain = "com.apple.inputsources"

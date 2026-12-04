@@ -13,7 +13,7 @@ if [[ -e "$target_ime" || -L "$target_ime" || -e "$target_settings" || -L "$targ
     echo 'PenType のインストール先が既に存在します。上書きせず停止します。' >&2
     exit 1
 fi
-for pair in "$source_ime:io.github.pengin012.PenType.InputMethod" "$source_settings:io.github.pengin012.PenType.Settings"; do
+for pair in "$source_ime:io.github.pengin012.inputmethod.PenType" "$source_settings:io.github.pengin012.PenType.Settings"; do
     app="${pair%:*}"
     expected="${pair##*:}"
     [[ -d "$app" && ! -L "$app" ]] || { echo "ビルド済みアプリがありません: $app" >&2; exit 1; }

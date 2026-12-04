@@ -7,7 +7,7 @@
 	<key>CFBundleExecutable</key>
 	<string>Meltype</string>
 	<key>CFBundleIdentifier</key>
-	<string>io.github.pengin012.PenType.InputMethod</string>
+	<string>io.github.pengin012.inputmethod.PenType</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
@@ -58,13 +58,13 @@
 	</array>
 
 	<key>InputMethodConnectionName</key>
-	<string>io.github.pengin012.PenType.InputMethod_Connection</string>
+	<string>io.github.pengin012.inputmethod.PenType_Connection</string>
 	<key>InputMethodServerControllerClass</key>
 	<string>MeltypeInputController</string>
 	<key>InputMethodServerDelegateClass</key>
 	<string>MeltypeInputController</string>
 	<key>TISInputSourceID</key>
-	<string>io.github.pengin012.PenType.InputMethod</string>
+	<string>io.github.pengin012.inputmethod.PenType</string>
 	<key>TISIntendedLanguage</key>
 	<string>ja</string>
 	<key>tsInputMethodIconFileKey</key>
@@ -83,10 +83,10 @@
 	<dict>
 		<key>tsInputModeListKey</key>
 		<dict>
-			<key>io.github.pengin012.PenType.InputMethod.Japanese</key>
+			<key>io.github.pengin012.inputmethod.PenType.Japanese</key>
 			<dict>
 				<key>TISInputSourceID</key>
-				<string>io.github.pengin012.PenType.InputMethod.Japanese</string>
+				<string>io.github.pengin012.inputmethod.PenType.Japanese</string>
 				<key>TISIntendedLanguage</key>
 				<string>ja</string>
 				<key>tsInputModeScriptKey</key>
@@ -114,7 +114,7 @@
 		</dict>
 		<key>tsVisibleInputModeOrderedArrayKey</key>
 		<array>
-			<string>io.github.pengin012.PenType.InputMethod.Japanese</string>
+			<string>io.github.pengin012.inputmethod.PenType.Japanese</string>
 		</array>
 	</dict>
 </dict>

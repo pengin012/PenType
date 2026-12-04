@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 MAC = Path(__file__).resolve().parents[1] / 'upstream' / 'meltype' / 'mac'
-INPUT_ID = 'io.github.pengin012.PenType.InputMethod'
+INPUT_ID = 'io.github.pengin012.inputmethod.PenType'
 SETTINGS_ID = 'io.github.pengin012.PenType.Settings'
 
 

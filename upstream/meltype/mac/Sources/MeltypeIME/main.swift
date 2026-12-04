@@ -227,7 +227,7 @@ moveModeIndicatorSettingToConfig()
 NativeCore.shared.initialize()
 
 // Input Method Kit のサーバーを起動する。入力欄 (クライアント) ごとに MeltypeInputController が作られる。
-let connectionName = Bundle.main.object(forInfoDictionaryKey: "InputMethodConnectionName") as? String ?? "io.github.pengin012.PenType.InputMethod_Connection"
+let connectionName = Bundle.main.object(forInfoDictionaryKey: "InputMethodConnectionName") as? String ?? "io.github.pengin012.inputmethod.PenType_Connection"
 guard let bundleIdentifier = Bundle.main.bundleIdentifier,
       let server = IMKServer(name: connectionName, bundleIdentifier: bundleIdentifier) else {
     NSLog("Meltype: IMKServer を起動できませんでした (Meltype.app から起動してください)")
