@@ -20,10 +20,10 @@ internal static class AboutPage
             if (!await owner.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(AppPaths.DataDirectory)))
                 Pages.Show(message, "フォルダーを開けませんでした。上のパスをファイルマネージャーで開いてください。", error: true);
         });
-        var source = SettingEditors.Button("ソースコード", async () => await owner.Launcher.LaunchUriAsync(new Uri(ProjectInfo.SourceUrl)));
-        return Pages.Layout("Meltype について", "",
+        var source = SettingEditors.Button("ソースコード", async () => await owner.Launcher.LaunchUriAsync(new Uri("https://github.com/pengin012/PenType")));
+        return Pages.Layout("PenType について", "",
             Pages.Card(
-                Pages.Heading($"Meltype {ProjectInfo.WithCommit(ProjectInfo.CoreVersion)}"),
+                Pages.Heading($"PenType {ProjectInfo.WithCommit(ProjectInfo.CoreVersion)}"),
                 new SelectableTextBlock
                 {
                     Text = "Copyright (C) 2026 雪代 / Yukishiro (@yksr_melt / @yksr-melt)\n\n" +

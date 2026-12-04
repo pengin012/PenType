@@ -14,7 +14,7 @@
     <AssemblyName>MeltypeSettings</AssemblyName>
     <RootNamespace>Meltype.SettingsApp</RootNamespace>
     <Product>Meltype</Product>
-    <ApplicationIcon>..\..\native\tip\meltype.ico</ApplicationIcon>
+    <ApplicationIcon>..\Meltype.Windows\PenType.ico</ApplicationIcon>
     <InvariantGlobalization>false</InvariantGlobalization>
     <!-- LibraryImport (fontconfig のワークアラウンド) が生成するコードに要る -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

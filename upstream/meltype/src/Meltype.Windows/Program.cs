@@ -18,8 +18,14 @@ internal static class Program
         {
             Native.AttachConsole(0xFFFFFFFF);
             using var writer = new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true };
-            writer.WriteLine($"Meltype {AppInfo.Version}");
+            writer.WriteLine($"PenType {AppInfo.Version}");
             return 0;
+        }
+        if (!AppPaths.IsPortable)
+        {
+            MessageBox.Show("PenType のポータブル版をフォルダーごと展開してから起動してください。", "PenType",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return 1;
         }
         // Meltype.exe --selftest [結果ファイル]: キーボードフックを掛けずに、主な機能が動くかだけを確かめる。
         if (args.FirstOrDefault() == "--selftest") return SelfTest.Run(args.ElementAtOrDefault(1));
@@ -27,7 +33,7 @@ internal static class Program
         if (args.FirstOrDefault() == "--exit") return ExitSignal.Send() ? 0 : 1;
 
         // フックを二重に掛けると同じ打鍵を二重に保留・再入力してしまうので、多重起動させない。
-        using var mutex = new Mutex(initiallyOwned: true, @"Local\Meltype.SingleInstance", out var createdNew);
+        using var mutex = new Mutex(initiallyOwned: true, @"Local\PenType.SingleInstance", out var createdNew);
         if (!createdNew) return 0;
 
         ApplicationConfiguration.Initialize();
@@ -41,7 +47,6 @@ internal static class Program
             Config.LearningSaves.FlushAll();
         };
 
-        if (!AppPaths.IsPortable) AppPaths.MigrateFromOldName();
         try
         {
             Directory.CreateDirectory(AppPaths.DataDirectory);
@@ -50,14 +55,16 @@ internal static class Program
         {
             MessageBox.Show(
                 $"データ保存先を作成できませんでした。保存先に書き込めることを確認してください。\n\n{AppPaths.DataDirectory}\n\n{ex.Message}",
-                "Meltype", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                "PenType", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
         var state = AppState.Load(AppPaths.StateFile, AppPaths.ConfigFile);
         var settings = Settings.Load(AppPaths.ConfigFile);
         if (!File.Exists(AppPaths.ConfigFile))
         {
-            try { settings.Save(AppPaths.ConfigFile); } catch { }
+            // 初回は他の入力方式と打鍵を取り合わないよう、トレイから有効にしてもらう。
+            settings.Enabled = false;
+            settings.Save(AppPaths.ConfigFile);
         }
 
         // ダウンロード済みの新しい版があれば、起動せずに更新する (インストーラーが新しい版を起動する)。
@@ -77,12 +84,9 @@ internal static class Program
         catch (Exception ex)
         {
             WriteCrashLog(ex);
-            MessageBox.Show($"Meltype を開始できませんでした。\n\n{ex.Message}\n\n詳しい内容: {AppPaths.CrashLogFile}", "Meltype", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show($"PenType を開始できませんでした。\n\n{ex.Message}\n\n詳しい内容: {AppPaths.CrashLogFile}", "PenType", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
-
-        // スタートアップのフォルダー・Run の登録 (サインインの後、遅れて起動する) を、すぐ起動するタスクに移す (#283)
-        if (!AppPaths.IsPortable) ThreadPool.QueueUserWorkItem(_ => Startup.MigrateToTask());
 
         using (engine)
         {
@@ -93,5 +97,5 @@ internal static class Program
         return 0;
     }
 
-    private static void WriteCrashLog(object exception) => CrashLog.Write($"Meltype {AppInfo.Version}", exception);
+    private static void WriteCrashLog(object exception) => CrashLog.Write($"PenType {AppInfo.Version}", exception);
 }

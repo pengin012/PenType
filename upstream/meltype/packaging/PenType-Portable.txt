@@ -1,0 +1,7 @@
+PenType Alpha v4.0 Windows x64 テスト版
+
+ZIP をフォルダーごと展開し、PenType.exe を開きます。
+通知領域にある PenType のアイコンを右クリックすると、設定・辞書と入力の有効化を選べます。
+初回起動は一時停止中です。有効化すると、変換ボックスを使う入力方式で試せます。
+設定と辞書は PenType.exe の隣の data フォルダーに入ります。
+不具合の報告先は https://github.com/pengin012/PenType/issues です。
