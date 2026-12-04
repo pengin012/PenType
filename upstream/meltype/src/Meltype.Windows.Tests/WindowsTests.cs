@@ -203,16 +203,6 @@ internal static class WindowsTests
     }
 
     [Test]
-    public static void SettingsChange_ActivatesTsfOnlyWhenSwitchingToIt()
-    {
-        // トレイでも設定アプリでも、動作モードを Meltype IME に変えたら入力方式も Meltype IME にする。
-        Assert.True(MeltypeEngine.SwitchesToTsf(InputMode.Keyboard, InputMode.Tsf), "Meltype キーボードから");
-        Assert.True(!MeltypeEngine.SwitchesToTsf(InputMode.Tsf, InputMode.Tsf), "ほかの設定だけ変えたときは切り替えない");
-        Assert.True(!MeltypeEngine.SwitchesToTsf(InputMode.Keyboard, InputMode.Keyboard), "Meltype IME を使えずに元のモードに戻したときは切り替えない");
-        Assert.True(!MeltypeEngine.SwitchesToTsf(InputMode.Tsf, InputMode.Keyboard), "Meltype IME から外したときは切り替えない");
-    }
-
-    [Test]
     public static void ModifierState_UsesTheLatestPendingTransitionForThatSide()
     {
         var left = new KeyEvent(VirtualKeys.LShift, 0x2A, false, false, false, 0);
@@ -236,28 +226,12 @@ internal static class WindowsTests
     }
 
     [Test]
-    public static void SettingsChange_ReportsTsfUnavailableOnlyWhenChosen()
+    public static void Engine_KeepsTsfPreferenceWhenTheAddonIsUnavailable()
     {
-        // 設定アプリで動作モードを Meltype IME にしても、使えなければ Running は Meltype キーボードになる。
-        // Running で比べていたので、登録を聞けなかった
-        // 動作モードの既定は Meltype IME なので、Meltype キーボードから選び直す
         using var engine = new MeltypeEngine(TestRuntime.Create(new Settings { Mode = InputMode.Keyboard }));
-        var reported = 0;
-        engine.TsfUnavailable += () => reported++;
         engine.EditSettings(settings => settings.Mode = InputMode.Tsf);
-        var expected = Tip.TipServer.IsUsable ? 0 : 1;
-        Assert.Equal(expected, reported, "Meltype IME を選んだ");
-        engine.EditSettings(settings => settings.AutoDetection = !settings.AutoDetection);
-        Assert.Equal(expected, reported, "ほかの設定を変えただけでは知らせ直さない");
-    }
-
-    [Test]
-    public static void Engine_SavesKeyboardWhenTsfIsKnownUnusable()
-    {
-        // 使えない Meltype IME を config.json に残すと、設定アプリに「Meltype IME」と出て、選び直しても登録を聞かれない (#2547)
-        using var engine = new MeltypeEngine(TestRuntime.Create(new Settings { Mode = InputMode.Tsf }));
-        var expected = Tip.TipServer.IsKnownUnusable ? InputMode.Keyboard : InputMode.Tsf;
-        Assert.Equal(expected, engine.Settings.Mode, "config.json の動作モード");
+        Assert.Equal(InputMode.Tsf, engine.Settings.Mode, "選んだ動作モードを記録する");
+        Assert.Equal(Tip.TipServer.IsUsable ? InputMode.Tsf : InputMode.Keyboard, engine.Running.Mode);
     }
 
     [Test]

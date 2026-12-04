@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Meltype Contributors
-param([Parameter(Mandatory)][string]$Output)
+param(
+    [Parameter(Mandatory)][string]$Output,
+    [string]$TipBuild,
+    [string]$Version = '4.0.0-alpha.1'
+)
 
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows) { throw 'PowerShell 7 on Windows is required.' }
@@ -16,14 +20,19 @@ foreach ($name in @('meltype_mozc_helper.exe', 'MOZC-LICENSE.txt', 'MOZC-CREDITS
 if (Test-Path -LiteralPath $Output) { throw "Output already exists: $Output" }
 try {
     New-Item -ItemType Directory -Path $app | Out-Null
-    $version = '4.0.0-alpha.1'
-    dotnet publish (Join-Path $root 'src/Meltype.Windows') -c Release -r win-x64 --self-contained -o $app -p:Version=$version
+    dotnet publish (Join-Path $root 'src/Meltype.Windows') -c Release -r win-x64 --self-contained -o $app -p:Version=$Version
     if ($LASTEXITCODE -ne 0) { throw 'PenType build failed.' }
     $settings = Join-Path $work 'settings'
-    dotnet publish (Join-Path $root 'src/Meltype.Settings') -c Release -r win-x64 -o $settings -p:Version=$version
+    dotnet publish (Join-Path $root 'src/Meltype.Settings') -c Release -r win-x64 -o $settings -p:Version=$Version
     if ($LASTEXITCODE -ne 0) { throw 'Settings GUI build failed.' }
     Copy-Item -Path (Join-Path $settings '*.dll'), (Join-Path $settings 'MeltypeSettings.exe') -Destination $app
     New-Item -ItemType File -Path (Join-Path $app 'PenType.portable') | Out-Null
+    if ($TipBuild) {
+        foreach ($arch in 'x64', 'x86') {
+            $folder = New-Item -ItemType Directory -Path (Join-Path $app "tip/$arch") -Force
+            Copy-Item -LiteralPath (Join-Path $TipBuild "$arch/MeltypeTipImpl.dll.sha256") -Destination $folder.FullName
+        }
+    }
     $mozcTarget = New-Item -ItemType Directory -Path (Join-Path $app 'mozc')
     Get-ChildItem -LiteralPath $mozc -File | Copy-Item -Destination $mozcTarget.FullName
     Copy-Item -LiteralPath (Join-Path $root 'LICENSE'), (Join-Path $root 'THIRD-PARTY-NOTICES.md') -Destination $app

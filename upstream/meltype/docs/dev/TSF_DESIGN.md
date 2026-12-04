@@ -1,6 +1,6 @@
 # Meltype IME (TSF) の設計
 
-PenType の TSF 開発版では、COM クラス、入力プロファイル、下線の識別子、名前付きパイプを PenType 専用にしています。`native/tip/build.ps1 -Architectures x64,x86` で DLL を作り、`python3 -m unittest discover -s tests -p 'test_windows*.py'` で識別子を検査します。配布用 Windows ビルドは変換ボックス方式で動作します。以下は移植元の構成です。
+PenType の TSF 開発版では、COM クラス、入力プロファイル、下線の識別子、名前付きパイプを PenType 専用にしています。`native/tip/build.ps1 -Architectures x64,x86` で DLL を作り、`python3 -m unittest discover -s tests -p 'test_windows*.py'` で識別子を検査します。`packaging/Build-PenTypeIme.ps1` は、DLL を Program Files に置く専用セットアップを作ります。セットアップで登録したあと、利用者が Windows のキーボード一覧に PenType を追加し、通知領域の「PenType IME」と Win + Space で選びます。以下は移植元の構成です。
 
 Windows 版の Meltype を、Windows 正規の IME の仕組み (TSF, Text Services Framework) でも動くようにしたもの。
 打った文字が入力欄そのものに下線付きで入り、変換の候補だけを入力位置の下に一覧で出す。
