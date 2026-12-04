@@ -39,6 +39,16 @@ public sealed class ModelLibrary(string dataDirectory)
 
     private static bool IsSha256(string digest) => digest.Length == 64 && digest.All(char.IsAsciiHexDigit);
 
+    public async Task<bool> VerifyAsync(Entry entry, CancellationToken cancellationToken = default)
+    {
+        if (PathFor(entry.Id) is not { } path || !IsSha256(entry.Sha256))
+            throw new InvalidDataException("取り込んだモデルの識別子または SHA-256 が無効です。");
+        await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        var digest = await SHA256.HashDataAsync(input, cancellationToken).ConfigureAwait(false);
+        return string.Equals(entry.Sha256, Convert.ToHexStringLower(digest), StringComparison.OrdinalIgnoreCase);
+    }
+
     public async Task<Entry> ImportAsync(Stream source, string displayName, string? expectedSha256 = null,
         CancellationToken cancellationToken = default)
     {

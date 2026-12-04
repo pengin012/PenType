@@ -18,6 +18,23 @@ internal static class ModelLibraryTests
     }
 
     [Test]
+    public static void ModelLibrary_RechecksTheInstalledFileEvenWhenItsSizeIsUnchanged()
+    {
+        var root = Directory.CreateTempSubdirectory("pentype-models-verification-");
+        try
+        {
+            var library = new ModelLibrary(root.FullName);
+            var payload = FakeGguf();
+            var entry = library.ImportAsync(new MemoryStream(payload), "試験モデル").GetAwaiter().GetResult();
+            Assert.True(library.VerifyAsync(entry).GetAwaiter().GetResult(), "取り込んだ元の内容が一致する");
+            payload[^1] ^= 1;
+            File.WriteAllBytes(library.PathFor(entry.Id)!, payload);
+            Assert.True(!library.VerifyAsync(entry).GetAwaiter().GetResult(), "同じ長さでも内容が変われば一致しない");
+        }
+        finally { root.Delete(recursive: true); }
+    }
+
+    [Test]
     public static void ModelLibrary_ImportsAndDistinguishesTwoLocalModels()
     {
         var root = Path.Combine(Path.GetTempPath(), "pentype-models-" + Guid.NewGuid().ToString("N"));

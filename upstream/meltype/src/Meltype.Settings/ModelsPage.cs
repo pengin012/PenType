@@ -90,7 +90,43 @@ internal static class ModelsPage
         {
             var index = secondary.SelectedIndex;
             if (index < 0) return;
-            store.Edit(next => next.SecondaryModelId = index == 0 ? "" : alternatives[index - 1].Id, settings.ActiveProfile);
+            store.Edit(next => next.SecondaryModelId = index == 0 ? "" : alternatives[index - 1].Id,
+                settings.ActiveProfile, showAll: true);
+        };
+        var selectedModels = models.Where(entry => entry.Id == settings.ImportedModelId || entry.Id == settings.SecondaryModelId).ToArray();
+        var verify = new Button
+        {
+            Content = "選んだモデルの SHA-256 を再確認する",
+            IsEnabled = settings.UseZenzai && settings.AllowImportedModels && selectedModels.Length > 0,
+        };
+        var verification = Pages.Message();
+        verify.Click += async (_, _) =>
+        {
+            verify.IsEnabled = false;
+            Pages.Show(verification, "取り込んだモデルの内容を確認しています…");
+            var results = new List<string>();
+            var failed = false;
+            try
+            {
+                foreach (var entry in selectedModels)
+                {
+                    try
+                    {
+                        var matches = await library.VerifyAsync(entry);
+                        failed |= !matches;
+                        results.Add(matches
+                            ? $"{entry.Name} · {entry.Sha256[..8]}　保存時と一致"
+                            : $"{entry.Name} · {entry.Sha256[..8]}　保存時と不一致");
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+                    {
+                        failed = true;
+                        results.Add($"{entry.Name} · {entry.Sha256[..8]}　確認できませんでした。{ex.Message}");
+                    }
+                }
+                Pages.Show(verification, string.Join("\n", results), error: failed);
+            }
+            finally { verify.IsEnabled = true; }
         };
         return Pages.Layout(Title, "読みを変換するエンジンとモデルを選びます。",
             Pages.Card(Pages.Heading("使用するモデル"), choices,
@@ -98,6 +134,7 @@ internal static class ModelsPage
             Pages.Card(Pages.Heading("追加モデル（試験機能）"), secondary,
                 Pages.Hint("２つのモデルを同時に動かし、追加モデルの結果を候補に加えます。メモリ使用量が増えます。")),
             Pages.Card(Pages.Heading("ローカルモデル"), checksum, import,
-                Pages.Hint("「セキュリティ」で取り込みを許可し、手元のファイルを選びます。SHA-256 を指定した場合は、一致を確認してから保存します。"), message));
+                Pages.Hint("「セキュリティ」で取り込みを許可し、手元のファイルを選びます。SHA-256 を指定した場合は、一致を確認してから保存します。"), message,
+                verify, verification));
     }
 }

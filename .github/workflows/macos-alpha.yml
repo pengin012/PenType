@@ -17,6 +17,9 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: macos-alpha-${{ github.ref }}
+
 jobs:
   disk-image:
     name: macOS ${{ matrix.arch }}
