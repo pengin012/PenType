@@ -1,6 +1,6 @@
-# PenType — Alpha v2.5（macOS テスト版）
+# PenType — Alpha v3.0
 
-PenType は、Meltype を基盤に、プライバシーを重視する日本語入力を目指す開発プロジェクトです。Alpha v2.5 は **macOS 14 以降で初期テストを行うための開発版**です。日常利用や配布向けの完成版ではありません。Android 版は初期開発中です。Windows・Linux はこの版の検証対象外です。
+PenType は、Meltype を基盤に、プライバシーを重視する日本語入力を目指す開発プロジェクトです。Alpha v3.0 は macOS 14 以降と Android 向けの開発版です。日常利用や配布向けの完成版ではありません。Windows・Linux はこの版の検証対象外です。
 
 交流・フィードバック: [PenType Discord サーバー](https://discord.gg/GZjswwV8kG)
 
@@ -14,7 +14,7 @@ macOS では入力ソース ID、アプリ名、データ保存先を Meltype �
 
 ## Android
 
-Android 版は Meltype の試作を基に、PenType 専用のアプリ ID・名称・アイコンへ分離した初期開発版です。実機での基本的な入力を検証しています。設定の「言語」でフリック入力を選べます。背景画像は「設定」から選択・解除できます。ビルドには Linux x86_64、Android SDK/NDK、JDK 17、.NET 11 が必要です。手順は [開発状況](STATUS.md) を参照してください。
+Android 版は Meltype の試作を基に、PenType 専用のアプリ ID・名称・アイコンへ分離した初期開発版です。実機での基本的な入力を検証しています。設定の「言語」でフリック入力を選べます。かなキーを長押しするかフリックすると入力方向の案内が表示されます。背景画像は「設定」から選択・解除できます。フリック入力中も日英自動判定が働くため、英語候補が混ざることがあります。ビルドには Linux x86_64、Android SDK/NDK、JDK 17、.NET 11 が必要です。手順は [開発状況](STATUS.md) を参照してください。
 
 ## 出典とライセンス
 

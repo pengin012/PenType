@@ -53,14 +53,26 @@ object Layouts {
         )))
     }
 
+    /** 左右に操作キー、中央に 12 個のかなキーを置く。 */
     val flick: KeyboardLayout by lazy {
-        fun kana(vararg chars: String) = key(KeyAction.Flick(chars.toList()), chars[0])
-        KeyboardLayout(LayoutId.FLICK, 5f, 4, build(listOf(
-            0f to listOf(kana("あ", "い", "う", "え", "お"), kana("か", "き", "く", "け", "こ"), kana("さ", "し", "す", "せ", "そ"), symbols(1f), delete()),
-            0f to listOf(kana("た", "ち", "つ", "て", "と"), kana("な", "に", "ぬ", "ね", "の"), kana("は", "ひ", "ふ", "へ", "ほ"), key(KeyAction.FlickModify, "゛小", "濁点・小文字"), space()),
-            0f to listOf(kana("ま", "み", "む", "め", "も"), kana("や", "", "ゆ", "", "よ"), kana("ら", "り", "る", "れ", "ろ"), language(), enter()),
-            0f to listOf(kana("わ", "を", "ん", "ー", "〜"), kana("、", "。", "？", "！", "・"), kana("っ", "ゃ", "ゅ", "ょ", "ー"), space(), enter()),
-        )))
+        fun kana(row: Int, col: Int, vararg chars: String) =
+            Key(KeyAction.Flick(chars.toList()), chars[0], chars[0], col.toFloat(), row)
+        fun control(row: Int, col: Int, action: KeyAction, label: String, name: String, rows: Int = 1) =
+            Key(action, label, name, col.toFloat(), row, rowSpan = rows)
+        KeyboardLayout(LayoutId.FLICK, 5f, 4, listOf(
+            control(0, 0, KeyAction.Switch(LayoutId.SYMBOLS), "?123", "記号"),
+            kana(0, 1, "あ", "い", "う", "え", "お"), kana(0, 2, "か", "き", "く", "け", "こ"),
+            kana(0, 3, "さ", "し", "す", "せ", "そ"), control(0, 4, KeyAction.Delete, "", "削除"),
+            control(1, 0, KeyAction.FlickModify, "゛小", "濁点・小文字"),
+            kana(1, 1, "た", "ち", "つ", "て", "と"), kana(1, 2, "な", "に", "ぬ", "ね", "の"),
+            kana(1, 3, "は", "ひ", "ふ", "へ", "ほ"), control(1, 4, KeyAction.Space, "", "空白"),
+            control(2, 0, KeyAction.Language, "あa", "かな・英字切り替え"),
+            kana(2, 1, "ま", "み", "む", "め", "も"), kana(2, 2, "や", "", "ゆ", "", "よ"),
+            kana(2, 3, "ら", "り", "る", "れ", "ろ"), control(2, 4, KeyAction.Enter, "", "確定", rows = 2),
+            control(3, 0, KeyAction.Text("。"), "。", "句点"),
+            kana(3, 1, "わ", "を", "ん", "ー", "〜"), kana(3, 2, "、", "。", "？", "！", "・"),
+            kana(3, 3, "っ", "ゃ", "ゅ", "ょ", "ー"),
+        ))
     }
 
     val symbols: KeyboardLayout by lazy {
