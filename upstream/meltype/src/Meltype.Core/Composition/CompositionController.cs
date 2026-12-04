@@ -149,6 +149,9 @@ internal static class CompositionController
 
     internal static void MarkPrivate(CompositionState state) => CompositionLifecycle.MarkPrivate(state);
 
+    internal static bool IsPrivate(CompositionState state) => state.Scene is
+        CompositionScene.WithInput { Input.Private: true } or CompositionScene.Judging { Word.Private: true };
+
     internal static bool IsComposing(CompositionState state) => CompositionLifecycle.IsComposing(state);
 
     internal static bool IsConverting(CompositionState state) => CompositionLifecycle.IsConverting(state);
