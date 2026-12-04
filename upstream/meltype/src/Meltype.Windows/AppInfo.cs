@@ -8,7 +8,7 @@ namespace Meltype;
 /// <summary>バージョン・著作権・ライセンスの表示 (トレイの「Meltype について...」)。</summary>
 internal static class AppInfo
 {
-    public const string SourceUrl = Config.ProjectInfo.SourceUrl;
+    public const string SourceUrl = "https://github.com/pengin012/PenType";
 
     /// <summary>公開した版 (1.0.0 以降) か。それまではリポジトリが非公開なので、GitHub で報告する道は出さない。</summary>
     public static bool IsPublicRelease => Config.ProjectInfo.IsPublicRelease(Version);
@@ -30,7 +30,7 @@ internal static class AppInfo
         typeof(AppInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "?";
 
     public static string AboutText => $"""
-        Meltype {Version}
+        PenType {Version}
         Copyright (C) 2026 雪代 / Yukishiro (@yksr_melt / @yksr-melt)
 
         このプログラムはフリーソフトウェアです。GNU General Public License
@@ -39,7 +39,6 @@ internal static class AppInfo
         https://www.gnu.org/licenses/gpl-3.0.html
 
         ソースコード: {SourceUrl}
-        GPL v3 の条件で使えない (非公開で利用したい) 場合は、メールでご相談ください: {Contact}
 
         同梱の .NET ランタイムは MIT ライセンスです (app\dotnet\LICENSE.txt)。
         変換エンジン Mozc は BSD-3-Clause ライセンスです (app\mozc\MOZC-LICENSE.txt、辞書は app\mozc\MOZC-CREDITS.html)。

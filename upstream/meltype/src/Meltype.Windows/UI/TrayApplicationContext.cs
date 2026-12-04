@@ -30,7 +30,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly Keyboard.KeyboardFront _keyboard;
     private readonly ToolStripMenuItem _tsfModeItem;
     private LogForm? _logForm;
-    private ReportDialog? _reportDialog;
     private KeyCountForm? _keyCountForm;
     private WelcomeForm? _welcomeForm;
     private readonly Updater _updater;
@@ -75,8 +74,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         var menu = new ContextMenuStrip();
         _statusItem = new ToolStripMenuItem { Enabled = false };
-        _enabledItem = new ToolStripMenuItem("Meltype を有効にする", null, (_, _) => ToggleEnabled()) { CheckOnClick = false };
-        _keyboardModeItem = new ToolStripMenuItem("Meltype キーボード (変換ボックスで入力)", null, (_, _) => SetMode(InputMode.Keyboard));
+        _enabledItem = new ToolStripMenuItem("PenType を有効にする", null, (_, _) => ToggleEnabled()) { CheckOnClick = false };
+        _keyboardModeItem = new ToolStripMenuItem("PenType キーボード (変換ボックスで入力)", null, (_, _) => SetMode(InputMode.Keyboard));
         _tsfModeItem = new ToolStripMenuItem("Meltype IME (入力欄に直接入力)", null, (_, _) => SelectTsf());
         menu.Items.Add(_statusItem);
         menu.Items.Add(_zenzaiItem);
@@ -105,9 +104,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
         menu.Items.Add("ログ / 判定理由...", null, (_, _) => ShowLog());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("データフォルダを開く", null, (_, _) => OpenDataFolder());
-        menu.Items.Add("不具合の報告・提案...", null, (_, _) => OpenReport());
-        menu.Items.Add("直した誤判定を報告...", null, (_, _) => new CorrectionReportDialog(_composition.Corrections, _engine.Running).Show());
-        menu.Items.Add("Meltype について...", null, (_, _) => MessageBox.Show(AppInfo.AboutText, "Meltype について", MessageBoxButtons.OK, MessageBoxIcon.Information));
+        menu.Items.Add("不具合の報告・提案...", null, (_, _) =>
+            Process.Start(new ProcessStartInfo(AppInfo.SourceUrl + "/issues/new") { UseShellExecute = true }));
+        menu.Items.Add("PenType について...", null, (_, _) => MessageBox.Show(AppInfo.AboutText, "PenType について", MessageBoxButtons.OK, MessageBoxIcon.Information));
         menu.Items.Add("打鍵数...", null, (_, _) => ShowKeyCount());
         if (!AppPaths.IsPortable) menu.Items.Add("アンインストール...", null, (_, _) => Uninstall());
         // 更新: 自動更新の ON/OFF、今すぐ確認、ダウンロード済みなら更新して再起動
@@ -131,13 +130,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
         menu.Opening += (_, _) => UpdateStatus();
 
         // 入力モードは Windows の入力インジケーターと ModeIndicatorWindow が表示するので、トレイは Meltype のアイコンだけにする
-        using (var icon = typeof(TrayApplicationContext).Assembly.GetManifestResourceStream("Meltype.icon.ico")!)
+        using (var icon = typeof(TrayApplicationContext).Assembly.GetManifestResourceStream("PenType.icon.ico")!)
             _tray = new NotifyIcon { Icon = new Icon(icon, SystemInformation.SmallIconSize), ContextMenuStrip = menu, Visible = true };
         _tray.DoubleClick += (_, _) => ToggleEnabled();
         _hotkey = new HotkeyWindow(ToggleEnabled, HotkeyWindow.WithCustom(_engine.Settings.PauseHotkey, HotkeyWindow.ToggleKeys));
         _registerHotkey = new HotkeyWindow(RegisterSelectedWord, HotkeyWindow.RegisterWordKeys, "単語の登録");
         _engine.ToggleRequested += OnToggleRequested;
-        _enabledItem.Text = _hotkey.Name is { } hotkey ? $"Meltype を有効にする (Ctrl+半角/全角, {hotkey})" : "Meltype を有効にする (Ctrl+半角/全角)";
+        _enabledItem.Text = _hotkey.Name is { } hotkey ? $"PenType を有効にする (Ctrl+半角/全角, {hotkey})" : "PenType を有効にする (Ctrl+半角/全角)";
         _updater = new Updater(() => false, () => Prerelease);
         _updater.Ready += OnUpdateReady;
         ShowUpdateItem();
@@ -445,26 +444,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         _engine.Enabled = !_engine.Enabled;
         // 設定で通知を OFF にしていれば出さない (Windows の通知は音も鳴る)。
-        if (_engine.Settings.ShowNotifications) ShowBalloonTip(1500, "Meltype", _engine.Enabled ? "Meltype を有効にしました" : "Meltype を一時停止しました");
+        if (_engine.Settings.ShowNotifications) ShowBalloonTip(1500, "PenType", _engine.Enabled ? "PenType を有効にしました" : "PenType を一時停止しました");
     }
 
     /// <summary>
     /// 不具合の報告の画面 (GitHub のアカウントが無くても報告できる)。実行環境とログを見せ、ログはコピーボタンで、フォームはボタンで開く。
     /// ログは URL に入れない (履歴に残る・長さの上限がある)。
     /// </summary>
-    private void OpenReport()
-    {
-        if (_reportDialog is { IsDisposed: false })
-        {
-            _reportDialog.Activate();
-            return;
-        }
-        using var dialog = new ReportDialog(_engine.Running);
-        _reportDialog = dialog;
-        dialog.FormClosed += (_, _) => _reportDialog = null;
-        dialog.ShowDialog();
-    }
-
     private static void ToggleStartup()
     {
         try
@@ -550,7 +536,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         var zenzai = _composition.Runtime.ZenzaiStatus();
         _zenzaiItem.Visible = zenzai is not null;
         if (zenzai is not null) _zenzaiItem.Text = $"Zenzai: {zenzai}";
-        var tip = $"Meltype — {status}";
+        var tip = $"PenType — {status}";
         _tray.Text = tip.Length > 63 ? tip[..63] : tip;
     }
 
@@ -637,7 +623,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
         Config.LearningSaves.FlushAll();
         _composition.Dispose();
         _logForm?.Close();
-        _reportDialog?.Close();
         _welcomeForm?.Close();
         _updater.Dispose();
         _hotkey.Dispose();

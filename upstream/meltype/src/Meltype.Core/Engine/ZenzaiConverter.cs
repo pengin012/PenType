@@ -471,7 +471,7 @@ internal sealed partial class ZenzaiConverter : IKanjiConverter, IDisposable
 
     // 起動した llama-server 1 つにつき 1 ファイル。同じ PC で Meltype が複数動く (IME と自己診断など) ので、持ち主の Meltype も書く
     // 他の Meltype のサーバーを終了しないよう、macOS では記録先を分ける。
-    internal static string PidDirectory => Path.Combine(Path.GetTempPath(), OperatingSystem.IsMacOS() ? "pentype-zenzai" : "meltype-zenzai");
+    internal static string PidDirectory => Path.Combine(Path.GetTempPath(), (OperatingSystem.IsMacOS() || OperatingSystem.IsWindows()) ? "pentype-zenzai" : "meltype-zenzai");
 
     private string? _pidFile;
 
