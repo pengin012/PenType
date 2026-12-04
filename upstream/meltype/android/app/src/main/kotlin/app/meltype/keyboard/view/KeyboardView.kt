@@ -15,6 +15,7 @@ import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import app.meltype.keyboard.input.Direction
 import app.meltype.keyboard.input.EnterKind
 import app.meltype.keyboard.input.FlickSensitivity
@@ -175,8 +176,10 @@ class KeyboardView(context: Context) : View(context) {
     private var downX = 0f
     private var downY = 0f
     private val flickPopup = FlickGuidePopup(context)
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private var flickDirection = Direction.TAP
     private var flickGuideVisible = false
+    internal fun flickGuideVisibleForSmokeTest(): Boolean = flickGuideVisible
     private val showFlickGuide = Runnable {
         val key = pressed
         if (key != null && flickChoices(key.action) != null && holds(key)) {
@@ -424,7 +427,9 @@ class KeyboardView(context: Context) : View(context) {
         if (k == null) return false
         downX = x; downY = y
         flickDirection = Direction.TAP
-        if (flickGuideEnabled && flickChoices(k.action) != null) postDelayed(showFlickGuide, 180)
+        if (flickGuideEnabled && flickChoices(k.action) != null) {
+            postDelayed(showFlickGuide, ViewConfiguration.getLongPressTimeout().toLong())
+        }
         KeyFeedback.play(this, hapticEnabled, KeyFeedback.Kind.TAP)
         val action = k.action
         when {
@@ -448,6 +453,10 @@ class KeyboardView(context: Context) : View(context) {
         when (k.action) {
             is KeyAction.Flick, KeyAction.FlickModify -> {
                 val direction = flickAt(x, y)
+                val moved = maxOf(kotlin.math.abs(x - downX), kotlin.math.abs(y - downY))
+                if (!flickGuideVisible && (direction != Direction.TAP || moved > touchSlop)) {
+                    removeCallbacks(showFlickGuide)
+                }
                 if (direction != flickDirection) {
                     flickDirection = direction
                     if (flickGuideVisible) invalidate()

@@ -13,8 +13,8 @@ android {
         minSdk = 26
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = System.getenv("MELTYPE_VERSION_CODE")?.toIntOrNull() ?: 406
-        versionName = System.getenv("MELTYPE_VERSION_NAME") ?: "4.0.0-alpha.7"
+        versionCode = System.getenv("MELTYPE_VERSION_CODE")?.toIntOrNull() ?: 407
+        versionName = System.getenv("MELTYPE_VERSION_NAME") ?: "4.0.0-alpha.8"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     // Bridge to the existing C# Meltype.Core compiled as Android NativeAOT.

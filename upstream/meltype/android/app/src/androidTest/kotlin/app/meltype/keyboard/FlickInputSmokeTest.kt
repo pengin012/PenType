@@ -6,12 +6,15 @@ import android.content.Intent
 import android.os.SystemClock
 import android.text.InputType
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import androidx.test.platform.app.InstrumentationRegistry
 import app.meltype.keyboard.layout.LayoutId
 import app.meltype.keyboard.view.FlickAlignment
+import app.meltype.keyboard.view.KeyboardView
+import org.junit.Assert.assertFalse
 import org.junit.Assert.fail
 import org.junit.Test
 
@@ -21,6 +24,8 @@ class FlickInputSmokeTest {
 
     @Test fun kanaVariantsAndEnglishNumbersReachTheEditor() {
         settings.flickEnabled = true
+        settings.flickGuideEnabled = true
+        settings.flickAlignment = FlickAlignment.Full
         settings.liveConversionEnabled = false
         val context = instrumentation.targetContext
         val activity = instrumentation.startActivitySync(
@@ -52,6 +57,7 @@ class FlickInputSmokeTest {
             }
             eventually("The kana flick layout opened") { layout() == LayoutId.FLICK }
 
+            verifyFlickGuide()
             press("た", dy = -1)
             press("゛小", dy = -1)
             press("か")
@@ -83,24 +89,54 @@ class FlickInputSmokeTest {
 
     private fun layout() = KeyboardService.activeForSmokeTest?.get()?.activeKeysForSmokeTest()?.layout?.id
 
+    private fun verifyFlickGuide() {
+        lateinit var gesture: Touch
+        instrumentation.runOnMainSync { gesture = startTouch("た") }
+        try {
+            eventually("A stationary long press opened the guide") { gesture.view.flickGuideVisibleForSmokeTest() }
+        } finally {
+            instrumentation.runOnMainSync { gesture.send(MotionEvent.ACTION_CANCEL) }
+        }
+        instrumentation.runOnMainSync {
+            gesture = startTouch("た")
+            gesture.send(MotionEvent.ACTION_MOVE, dy = -1)
+        }
+        try {
+            SystemClock.sleep(ViewConfiguration.getLongPressTimeout().toLong() + 100)
+            instrumentation.runOnMainSync {
+                assertFalse("A flick already in motion should not open the guide", gesture.view.flickGuideVisibleForSmokeTest())
+            }
+        } finally {
+            instrumentation.runOnMainSync { gesture.send(MotionEvent.ACTION_CANCEL) }
+        }
+    }
+
     private fun press(label: String, dx: Int = 0, dy: Int = 0) {
         instrumentation.runOnMainSync {
-            val keys = checkNotNull(KeyboardService.activeForSmokeTest?.get()?.activeKeysForSmokeTest())
-            val key = checkNotNull(keys.layout.keys.firstOrNull { it.label == label }) {
-                "Missing key $label on ${keys.layout.id}"
-            }
-            val (x, y) = keys.keyCenterForSmokeTest(key)
-            val distance = 30 * keys.resources.displayMetrics.density
-            val down = SystemClock.uptimeMillis()
-            fun touch(action: Int, px: Float, py: Float) {
-                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, px, py, 0)
-                try { keys.dispatchTouchEvent(event) } finally { event.recycle() }
-            }
-            touch(MotionEvent.ACTION_DOWN, x, y)
-            if (dx != 0 || dy != 0) touch(MotionEvent.ACTION_MOVE, x + dx * distance, y + dy * distance)
-            touch(MotionEvent.ACTION_UP, x + dx * distance, y + dy * distance)
+            val gesture = startTouch(label)
+            if (dx != 0 || dy != 0) gesture.send(MotionEvent.ACTION_MOVE, dx, dy)
+            gesture.send(MotionEvent.ACTION_UP, dx, dy)
         }
         instrumentation.waitForIdleSync()
+    }
+
+    private fun startTouch(label: String): Touch {
+        val view = checkNotNull(KeyboardService.activeForSmokeTest?.get()?.activeKeysForSmokeTest())
+        val key = checkNotNull(view.layout.keys.firstOrNull { it.label == label }) {
+            "Missing key $label on ${view.layout.id}"
+        }
+        val (x, y) = view.keyCenterForSmokeTest(key)
+        return Touch(view, x, y).also { it.send(MotionEvent.ACTION_DOWN) }
+    }
+
+    private class Touch(val view: KeyboardView, val x: Float, val y: Float) {
+        private val down = SystemClock.uptimeMillis()
+        private val distance = 30 * view.resources.displayMetrics.density
+
+        fun send(action: Int, dx: Int = 0, dy: Int = 0) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x + dx * distance, y + dy * distance, 0)
+            try { view.dispatchTouchEvent(event) } finally { event.recycle() }
+        }
     }
 
     private fun eventually(description: String, condition: () -> Boolean) {
