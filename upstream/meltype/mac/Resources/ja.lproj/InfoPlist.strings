@@ -1,0 +1,5 @@
+/* システム設定の入力ソースの一覧に出す名前 (無いと内部の ID がそのまま出る) */
+"CFBundleName" = "PenType";
+"CFBundleDisplayName" = "PenType";
+"io.github.pengin012.PenType.InputMethod" = "PenType";
+"io.github.pengin012.PenType.InputMethod.Japanese" = "PenType";
