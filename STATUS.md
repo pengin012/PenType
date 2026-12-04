@@ -64,6 +64,10 @@ GitHub Actions の Android alpha build は、デバッグ APK の生成・テス
 
 ソースから作る場合は Windows 上で `native/mozc/Build-MozcHelper.ps1` を実行し、PowerShell 7 で `packaging/Build-PenTypePortable.ps1 -Output PenType-preview.zip` を実行します。Windows の CI でも同じ自己テストを実行して ZIP を作ります。
 
+## Windows x64 セットアップ
+
+Windows x64 のセットアップは、検証済みの PenType ポータブル ZIP から `upstream/meltype/packaging/Build-PenTypeSetup.ps1` で作成します。現在のユーザーのアプリ領域に配置し、起動はスタートメニューから行います。インストールと削除で入力方式を切り替えません。設定と辞書はアプリの `data` フォルダーに残ります。
+
 ## 未完了
 
 - 各 macOS バージョンや実アプリでの入力・共存確認、更新・アンインストールの自動化、署名・公証、配布物の作成。

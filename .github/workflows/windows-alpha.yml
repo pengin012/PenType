@@ -53,3 +53,14 @@ jobs:
           name: pentype-windows-portable
           path: ${{ runner.temp }}/PenType-4.0.0-alpha.1-win-x64.zip
           if-no-files-found: error
+      - name: Build and verify the PenType installer
+        shell: pwsh
+        run: |
+          $portable = Join-Path $env:RUNNER_TEMP 'PenType-4.0.0-alpha.1-win-x64.zip'
+          .\packaging\Build-PenTypeSetup.ps1 -PortableZip $portable -OutputDirectory $env:RUNNER_TEMP
+          .\packaging\Test-PenTypeSetup.ps1 -Installer (Join-Path $env:RUNNER_TEMP 'PenType-4.0.0-alpha.1-win-x64-Setup.exe')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pentype-windows-setup
+          path: ${{ runner.temp }}/PenType-4.0.0-alpha.1-win-x64-Setup.exe
+          if-no-files-found: error
