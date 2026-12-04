@@ -375,7 +375,7 @@ class KeyboardService : InputMethodService(), KeyListener {
             setPadding(pad, pad, pad, pad)
             setBackgroundColor(Color.WHITE)
             addView(TextView(this@KeyboardService).apply {
-                text = "Meltype を起動できませんでした"
+                text = "PenType を起動できませんでした"
                 textSize = 16f
                 setTextColor(Color.BLACK)
             })

@@ -9,7 +9,7 @@ android {
     namespace = "app.meltype.keyboard"
     compileSdk = 36
     defaultConfig {
-        applicationId = "app.meltype.keyboard"
+        applicationId = "io.github.pengin012.pentype"
         minSdk = 26
         targetSdk = 36
         versionCode = System.getenv("MELTYPE_VERSION_CODE")?.toIntOrNull() ?: 1

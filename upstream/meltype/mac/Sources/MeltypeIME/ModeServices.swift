@@ -31,20 +31,20 @@ final class ModeServices: NSObject {
     @objc func changeInputMode(_ pasteboard: NSPasteboard, userData: String?,
                                error: AutoreleasingUnsafeMutablePointer<NSString?>) {
         guard Thread.isMainThread else {
-            error.pointee = "Meltypeの入力モードはメインスレッドで変更してください。"
+            error.pointee = "PenTypeの入力モードはメインスレッドで変更してください。"
             return
         }
         guard let userData, let action = ModeShortcutAction(serviceIdentifier: userData) else {
-            error.pointee = "Meltypeの入力モードの指定が不正です。"
+            error.pointee = "PenTypeの入力モードの指定が不正です。"
             return
         }
         guard isMeltypeSelected() else {
-            error.pointee = "入力ソースでMeltypeを選択してください。"
+            error.pointee = "入力ソースでPenTypeを選択してください。"
             return
         }
         // モードは入力欄ごとに本体が持つので、入力欄が無ければ選べない
         guard let target = activeTarget, target.selectModeFromService(action) else {
-            error.pointee = "Meltypeの入力欄を取得できませんでした。"
+            error.pointee = "PenTypeの入力欄を取得できませんでした。"
             return
         }
     }

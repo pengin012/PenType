@@ -2,5 +2,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 Meltype Contributors -->
 <resources>
-    <color name="meltype_icon_background">#F5F9FF</color>
+    <color name="meltype_icon_background">#0F1F38</color>
 </resources>

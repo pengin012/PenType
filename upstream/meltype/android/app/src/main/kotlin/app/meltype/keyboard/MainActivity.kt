@@ -363,7 +363,7 @@ class MainActivity : Activity() {
                 marginEnd = dp(16)
             })
         }
-        top.addView(text(if (target == Page.HOME) "Meltype の設定" else "設定",
+        top.addView(text(if (target == Page.HOME) "PenType の設定" else "設定",
             19f, strong = true))
         content.addView(top)
         when (target) {
@@ -386,12 +386,12 @@ class MainActivity : Activity() {
         content.addView(View(this), LinearLayout.LayoutParams(1, dp(14)))
         when (setupStatus()) {
             1 -> card(content) {
-                entry("Meltypeを有効にする", "Androidのキーボード設定を開く", "⌨") {
+                entry("PenTypeを有効にする", "Androidのキーボード設定を開く", "⌨") {
                     startActivity(Intent(SystemSettings.ACTION_INPUT_METHOD_SETTINGS))
                 }
             }
             2 -> card(content) {
-                entry("Meltypeを選択する", "入力方法として有効にする", "⌨") {
+                entry("PenTypeを選択する", "入力方法として有効にする", "⌨") {
                     (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
                 }
             }
@@ -399,7 +399,7 @@ class MainActivity : Activity() {
         // Never hide the emergency exits behind IME enable/selection state.
         card(content, "緊急時の切り替え") {
             entry("別のキーボードに切り替える",
-                "Meltypeが動かない場合もAndroidの切替画面を開く", "⌨") {
+                "PenTypeが動かない場合もAndroidの切替画面を開く", "⌨") {
                 showSystemKeyboardPicker()
             }
          }
@@ -550,7 +550,7 @@ class MainActivity : Activity() {
                     preview.visibility = if (kana != null) View.VISIBLE else View.GONE
                 }
             })
-            word = inputField(this, "単語", original?.word.orEmpty(), "Meltype")
+            word = inputField(this, "単語", original?.word.orEmpty(), "PenType")
         }
         val error = text("", 13f, muted = true).apply { visibility = View.GONE }
         content.addView(error, LinearLayout.LayoutParams(-1, -2).apply { marginStart = dp(8) })

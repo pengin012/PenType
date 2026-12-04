@@ -116,6 +116,21 @@ internal static class ZenzaiConverterTests
     }
 
     [Test]
+    public static void HybridConverter_PreservesTypedTechnicalMarks()
+    {
+        static string Result(string reading, string mozc, string zenz)
+        {
+            var baseline = new[] { (new ConversionClause(reading, mozc), (IReadOnlyList<string>)[mozc, zenz]) };
+            return string.Concat(HybridConverter.Choose(reading, baseline, [new(reading, zenz)])!.Select(c => c.Text));
+        }
+
+        Assert.Equal("#猫", Result("#ねこ", "#猫", "猫"), "Mozc の候補にあっても記号を消さない");
+        Assert.Equal("猫@家", Result("ねこ@いえ", "猫@家", "猫/家"), "記号を別の記号にしない");
+        Assert.Equal("猫＃家", Result("ねこ#いえ", "猫#家", "猫＃家"), "同じ記号の全角表記は許す");
+        Assert.Equal("今日は良い天気", Result("きょうはよいてんき", "今日はいい天気", "今日は良い天気"), "記号のない補正は従来どおり");
+    }
+
+    [Test]
     public static void Prompt_UsesKatakanaAndContext()
     {
         Assert.Equal("キョウ", ZenzaiConverter.Prompt("きょう", null), "文脈なし");

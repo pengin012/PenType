@@ -16,7 +16,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme">
         <activity
-            android:name=".MainActivity"
+            android:name="app.meltype.keyboard.MainActivity"
             android:exported="true"
             android:enableOnBackInvokedCallback="true"
             android:windowSoftInputMode="adjustResize|stateHidden">
@@ -26,11 +26,11 @@
             </intent-filter>
         </activity>
         <activity
-            android:name=".LicensesActivity"
+            android:name="app.meltype.keyboard.LicensesActivity"
             android:exported="false" />
         <!-- BIND_INPUT_METHOD は、このサービスをシステムだけが呼べるようにする属性。権限の要求ではない。 -->
         <service
-            android:name=".KeyboardService"
+            android:name="app.meltype.keyboard.KeyboardService"
             android:exported="true"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_INPUT_METHOD">
