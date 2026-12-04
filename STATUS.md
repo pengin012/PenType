@@ -1,38 +1,46 @@
-# 開発状況 — Alpha v0.2
+# 開発状況 — Alpha v2.5
 
-## Alpha v0.2 の変更
+macOS 向けの初期テスト版です。実際の入力欄での動作、macOS の入力ソース登録、既存 Meltype との共存は環境により異なるため、テスト結果と未確認項目を区別してください。旧 Meltype 用のインストール・更新・パッケージ用スクリプトは停止したままです。
 
-- macOS の旧インストール・更新・起動補助・配布スクリプトの直接実行を停止。CLI の `--install`・`--all` も準備処理より先に拒否。
-- macOS のサービス表示名を PenType に統一し、Swift テストの不一致を修正。
-- 隔離した HOME で旧経路が既存ファイルを変更せず停止することを確認するテストと GitHub Actions を追加。
+## 必要なもの
 
-### ローカルで検証する
+- macOS 14 以降、Swift 6.1 以降を含む Xcode または Command Line Tools
+- .NET 11 SDK
+- 対応アーキテクチャの Mozc ヘルパー `meltype_mozc_helper` と `MOZC-LICENSE.txt`、`MOZC-CREDITS.html` を `upstream/meltype/native/mozc/bin/mac/` に配置
 
-macOS と .NET 11 SDK、Swift が必要です。IME をインストールしないテストです。
+ヘルパーは Meltype の [macOS ビルド手順](upstream/meltype/mac/README.md#ビルドする) に従い、対応する新しい main の Actions 成果物から用意するか、固定された Mozc ソースからビルドしてください。Meltype 1.7.1 以前のヘルパーは現在の辞書プロトコルに対応していません。成果物のライセンスファイルも必ず同じ成果物から取得してください。
+
+## ビルドとインストール前の検査
+
+リポジトリのルートから実行します。
 
 ```sh
 python3 -m unittest discover -s tests -v
 cd upstream/meltype
 dotnet run --project src/Meltype.Core.Tests
 swift test --package-path mac
+bash mac/build.sh --no-install
+mac/build/PenType.app/Contents/MacOS/Meltype --self-test
+mac/build/PenType.app/Contents/MacOS/Meltype --check-inputs mac/Resources/InputChecks.tsv
 ```
 
-## 実装済みの初期変更
+ビルド済みの 2 つのアプリは `upstream/meltype/mac/build/` に作られます。既定では Zenzai をダウンロードしません。必要なら `PENTYPE_WITH_ZENZAI=1 bash mac/build.sh --no-install` としてください。Zenzai のモデルと実行ファイルはハッシュを検証します。
 
-- Meltype のソースを固定して取り込み、元のライセンス・通知を保持。
-- 通常入力での GitHub 照会、Discord 連携、Windows 内蔵更新、自動起動時の旧更新適用を無効化。
-- 端末内のループバック HTTP による Zenzai 補正を復元。プロキシと HTTP リダイレクトを無効化。
-- Mozkey の方針を参考に、入力した数字が変わる Zenzai 補正を採用せず Mozc へ戻す。
-- 入力文字のログ記録を旧設定にかかわらず無効化。
-- macOS の入力ソース・設定アプリ・サービスの ID、データ保存先、Zenzai のプロセス記録先を分離。旧 AutoIME データを自動移動しない。
-- 旧 macOS インストーラーの入口 `mac/install.sh` を停止し、`mac/build.sh` はインストールしない。個別のインストール・更新用スクリプトも停止。
+## 初回テスト用インストール
+
+上記の検査が成功した後、`upstream/meltype` から次を実行します。
+
+```sh
+bash mac/install-pentype-test.sh
+```
+
+`~/Library/Input Methods/PenType.app` と `~/Applications/PenType Settings.app` に配置します。どちらかが既に存在する場合は上書きせず停止します。システム設定 → キーボード → 入力ソース → 編集 → 追加 → 日本語から PenType を選んでください。表示されない場合はログアウト後に再ログインします。入力ソースの切り替えは手動です。
+
+削除するときは別の入力ソースを選び、システム設定で PenType を入力ソースから外してから上記の 2 つのアプリを削除してください。設定・学習データは別途、`~/Library/Application Support/PenType` に残ります。設定アプリの「情報」で実際の保存先を確認できます。
 
 ## 未完了
 
-- macOS のアプリ名、インストール先、インストーラー、署名の分離と実機での共存確認。Windows・Android の登録識別子と保存先の分離。
-- 全経路のネットワーク監査と、Android のマニフェストを含む配布物の検証。
-- 独立した署名検証付き更新アプリ、Mozkey 機能の移植、プライベートモードの検証・改善、テーマ機能。
-- Android のフリック入力、各 OS の実機試験。
-- ビルド成果物ごとの依存物・辞書・モデルのライセンス台帳と再配布確認。
-
-upstream の説明や設定項目は現時点の動作と一致しないものがあります。実機へのインストールは識別子と保存先の分離、および安全性の検証後に行ってください。
+- 各 macOS バージョンや実アプリでの入力・共存確認、更新・アンインストールの自動化、署名・公証、配布物の作成。
+- 全ネットワーク経路の監査、設定画面の旧名称・説明の整理。
+- Mozkey 機能の移植、プライベートモードやテーマの改善。
+- 成果物に含まれる依存物・辞書・モデルの再配布条件の個別確認。

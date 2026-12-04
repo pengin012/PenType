@@ -2,9 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Meltype Contributors
 #
-# Meltype の Mac 版をビルドして ~/Library/Input Methods にインストールする。
-#   ./build.sh            ビルドだけ
-#   ./build.sh --no-install  ビルドだけ (build/Meltype.app と build/Meltype Settings.app)
+# PenType の macOS テスト版をビルドする。
+#   ./build.sh [--no-install]  build/PenType.app と build/PenType Settings.app を作る
 # 必要なもの: macOS 14.0 以降、Xcode (またはコマンドライン ツール: xcode-select --install)、.NET 11 SDK、
 # Mozc の変換ヘルパー (mac/README.md の「ビルドする」に従って native/mozc/bin/mac/ に置く)
 set -euo pipefail
@@ -24,12 +23,12 @@ case "$(uname -m)" in
 esac
 
 BUILD=build
-VERSION="${MELTYPE_VERSION:-$(dotnet msbuild ../src/Meltype.Core/Meltype.Core.csproj -nologo -getProperty:Version)}"
+VERSION="${MELTYPE_VERSION:-2.5.0-alpha}"
 if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then VERSION="${GITHUB_REF_NAME#v}"; fi
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || { echo "版番号が不正です: $VERSION" >&2; exit 1; }
-APP="$BUILD/Meltype.app"
+APP="$BUILD/PenType.app"
 # 設定アプリ (src/Meltype.Settings)。入力メソッドの Meltype.app は Launchpad に出ない場所 (~/Library/Input Methods) に入るので、別の .app にする
-SETTINGS_APP="$BUILD/Meltype Settings.app"
+SETTINGS_APP="$BUILD/PenType Settings.app"
 MOZC=../native/mozc/bin/mac
 if [[ ! -x "$MOZC/meltype_mozc_helper" ]]; then
     echo 'Mozc の変換ヘルパーがありません。mac/README.md の「ビルドする」に従って native/mozc/bin/mac/ に置いてください。' >&2
@@ -110,6 +109,7 @@ zenzai_missing() {
 ZENZAI="$APP/Contents/Resources/zenzai"
 mkdir -p "$ZENZAI"
 ZENZ_CACHE="$BUILD/cache/$ZENZ_NAME"
+if [[ "${PENTYPE_WITH_ZENZAI:-0}" == 1 ]]; then
 if fetch_verified "https://huggingface.co/Miwa-Keita/zenz-v3.2-small-gguf/resolve/$ZENZ_COMMIT/ggml-model-Q5_K_M.gguf" "$ZENZ_CACHE" "$ZENZ_SHA256"; then
     cp "$ZENZ_CACHE" "$ZENZAI/$ZENZ_NAME"
     curl -fsSL -o "$ZENZAI/LICENSE-zenz.txt" https://www.apache.org/licenses/LICENSE-2.0.txt
@@ -140,6 +140,9 @@ if fetch_verified "https://github.com/ggml-org/llama.cpp/releases/download/$LLAM
     echo "Zenzai の llama-server を同梱しました: $LLAMA_BUILD"
 else
     zenzai_missing "llama-server"
+fi
+else
+    echo "Zenzai は同梱しません (PENTYPE_WITH_ZENZAI=1 で有効化)。"
 fi
 echo "== 4/4 設定アプリ (C#, NativeAOT) をビルドして Meltype Settings.app を組み立て"
 dotnet publish ../src/Meltype.Settings/Meltype.Settings.csproj -c Release -r "$RID" \
