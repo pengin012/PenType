@@ -116,9 +116,6 @@ class KeyboardService : InputMethodService(), KeyListener {
     private var fieldReadable = true
     private val mayReadEditor get() = fieldReadable && policy.mayReadEditor(keyboardSettings.readEditorContext)
 
-    // 端末が「全画面の抽出エディター」を作ると IME 基底クラスが欄全体を読む。
-    override fun onEvaluateFullscreenMode() = false
-
 
     private fun fieldFacts(): ImeFieldFacts {
         val start = System.nanoTime()
