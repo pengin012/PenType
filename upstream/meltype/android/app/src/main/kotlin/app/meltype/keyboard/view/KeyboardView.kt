@@ -161,7 +161,7 @@ class KeyboardView(context: Context) : View(context) {
         if (k == null || k.action != KeyAction.Space || !holds(k)) return@Runnable
         if (!cursorGesture.longPress(SystemClock.uptimeMillis())) return@Runnable
         // 文字の配列では言語のメニュー。メニューを出さないとき (変換中) は、ほかの配列と同じくカーソルを動かす。
-        if ((layout.id == LayoutId.ROMAJI || layout.id == LayoutId.QWERTY) && listener?.onSpaceLanguageMenu(downX, downY) == true) {
+        if ((layout.id.isJapanese || layout.id.isEnglish) && listener?.onSpaceLanguageMenu(downX, downY) == true) {
             spaceMenuOpened = true
             KeyFeedback.play(this, hapticEnabled, KeyFeedback.Kind.LONG_PRESS)
             cursorGesture.cancel()
@@ -187,6 +187,7 @@ class KeyboardView(context: Context) : View(context) {
             val k = keys[i]
             labels[i] = when (k.action) {
                 is KeyAction.Text, is KeyAction.Romaji -> shift.apply(k.label)
+                is KeyAction.Flick -> if (layout.id.isEnglish) shift.apply(k.label) else k.label
                 KeyAction.Back -> Layouts.backLabel(backTarget)
                 else -> k.label
             }
@@ -254,10 +255,10 @@ class KeyboardView(context: Context) : View(context) {
             // あa と確定キーは、両端を半円にする。
             // Same 12dp corner geometry for Return and letter keys.
             // Color—not a distinct capsule silhouette—marks the commit key.
-            if (layout.id == LayoutId.FLICK && !isPill) {
+            if ((layout.id == LayoutId.FLICK || layout.id == LayoutId.ENGLISH_FLICK) && !isPill) {
                 fill.color = if (isPressed) palette.keyPressed else Color.TRANSPARENT
             }
-            val r = if (layout.id == LayoutId.FLICK && isPill) rect.height() / 2f else radius
+            val r = if ((layout.id == LayoutId.FLICK || layout.id == LayoutId.ENGLISH_FLICK) && isPill) rect.height() / 2f else radius
             canvas.drawRoundRect(rect, r, r, fill)
 
             val foreground = if (isPill) palette.onPill else palette.text
@@ -292,7 +293,7 @@ class KeyboardView(context: Context) : View(context) {
         }
         val flick = pressed?.action as? KeyAction.Flick
         if (flickGuideVisible && flick != null) {
-            flickPopup.draw(canvas, flick.choices, flickDirection, downX, downY, minOf(cellW, cellH), width, height)
+            flickPopup.draw(canvas, if (layout.id.isEnglish) flick.choices.map { shift.apply(it) } else flick.choices, flickDirection, downX, downY, minOf(cellW, cellH), width, height)
         }
     }
 

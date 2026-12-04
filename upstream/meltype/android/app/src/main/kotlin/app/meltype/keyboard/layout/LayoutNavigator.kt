@@ -15,7 +15,7 @@ class LayoutNavigator {
     private var page: LayoutId? = null
 
     /** 文字のページの配列。数字・記号のページの戻るキーの行き先でもある。 */
-    val letters: LayoutId get() = if (japanese) { if (flick) LayoutId.FLICK else LayoutId.ROMAJI } else LayoutId.QWERTY
+    val letters: LayoutId get() = if (japanese) { if (flick) LayoutId.FLICK else LayoutId.ROMAJI } else { if (flick) LayoutId.ENGLISH_FLICK else LayoutId.QWERTY }
 
     /** いま出している配列。絵文字の画面が開いているあいだは、開く前の配列。 */
     val current: LayoutId get() = page ?: letters
