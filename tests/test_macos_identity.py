@@ -43,7 +43,8 @@ class MacIdentityTests(unittest.TestCase):
     def test_build_rejects_install_flag(self):
         result = subprocess.run(['bash', str(MAC / 'build.sh'), '--install'], capture_output=True, text=True)
         self.assertNotEqual(0, result.returncode)
-        self.assertIn('インストールは未対応', result.stderr)
+        self.assertIn('package-pentype-test.sh', result.stderr)
+        self.assertEqual('', result.stdout)
 
     def test_legacy_entry_points_stop_before_modifying_home(self):
         with tempfile.TemporaryDirectory() as home:
