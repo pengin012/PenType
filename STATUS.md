@@ -1,6 +1,6 @@
-# 開発状況 — Alpha v3.0
+# 開発状況 — Alpha v4.0
 
-macOS と Android 向けの初期テスト版です。実際の入力欄での動作、macOS の入力ソース登録、既存 Meltype との共存は環境により異なるため、テスト結果と未確認項目を区別してください。旧 Meltype 用のインストール・更新・パッケージ用スクリプトは停止したままです。
+macOS と Android の試用ビルドを開発しています。Windows x64 のポータブル版は [PR #4](https://github.com/pengin012/PenType/pull/4) で検証中です。
 
 ## 必要なもの
 
@@ -56,7 +56,7 @@ ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash android/tools/build-melt
 (cd android && bash ./gradlew :app:testDebugUnitTest :app:assembleDebug)
 ```
 
-GitHub Actions の Android alpha build は、デバッグ APK の生成・テスト・識別子・権限を検証し、成功時に一時的な成果物を保存します。デバッグ APK は配布用ではありません。フリック入力と背景画像は実機で基本動作を確認した段階です。フリック入力でも英語候補が混ざる場合があり、端末ごとの動作とリリース署名は引き続き検証が必要です。
+GitHub Actions の [Android alpha build](https://github.com/pengin012/PenType/actions/workflows/android-alpha.yml) は、デバッグ APK の生成・テスト・識別子・権限を検証して成果物に保存します。v4.0 のビルドは CI で検証しています。実機での入力とリリース署名は確認が必要です。
 
 ## デスクトップのモデル設定
 
