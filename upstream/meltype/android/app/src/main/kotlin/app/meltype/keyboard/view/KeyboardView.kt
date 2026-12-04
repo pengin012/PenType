@@ -144,11 +144,13 @@ class KeyboardView(context: Context) : View(context) {
     private var downY = 0f
     private val flickPopup = FlickGuidePopup(context)
     private var flickDirection = Direction.TAP
+    private var flickGuideVisible = false
     private val showFlickGuide = Runnable {
         val key = pressed
         val action = key?.action as? KeyAction.Flick
         if (key != null && action != null && holds(key)) {
-            flickPopup.show(this, downX, downY, minOf(cellW, cellH), action.choices, flickDirection)
+            flickGuideVisible = true
+            invalidate()
         }
     }
 
@@ -284,6 +286,10 @@ class KeyboardView(context: Context) : View(context) {
 
             }
         }
+        val flick = pressed?.action as? KeyAction.Flick
+        if (flickGuideVisible && flick != null) {
+            flickPopup.draw(canvas, flick.choices, flickDirection, downX, downY, minOf(cellW, cellH), width, height)
+        }
     }
 
     /** A QA touch uses the painted key's actual geometry, including margins and fold reflow. */
@@ -390,7 +396,7 @@ class KeyboardView(context: Context) : View(context) {
                     flickDirection = direction
                     removeCallbacks(showFlickGuide)
                     showFlickGuide.run()
-                    flickPopup.select(direction)
+                    invalidate()
                 }
             }
             KeyAction.Space -> {
@@ -443,7 +449,7 @@ class KeyboardView(context: Context) : View(context) {
         repeater.stop()
         removeCallbacks(longPress)
         removeCallbacks(showFlickGuide)
-        flickPopup.dismiss()
+        flickGuideVisible = false
         cursorGesture.cancel()
         if (pressed != null) { pressed = null; invalidate() }
     }
