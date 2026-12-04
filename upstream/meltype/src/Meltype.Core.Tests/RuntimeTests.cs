@@ -70,6 +70,18 @@ internal static class RuntimeTests
     }
 
     [Test]
+    public static void Runtime_MozcOnlyDoesNotInitializeZenzai()
+    {
+        WithRuntime((runtime, directory) =>
+        {
+            Assert.True(runtime.Settings.Current.UseZenzai, "旧設定や既定値が ON でも確認する");
+            var converter = runtime.CreateConverter(directory, enableZenzai: false);
+            _ = converter.ConvertClauses("きょう", null);
+            Assert.Equal(null, runtime.ZenzaiStatus(), "Zenzai 非対応フロントでは生成しない");
+        });
+    }
+
+    [Test]
     public static void Issue2014_MozcLearningOfOlderVersions_IsDiscarded()
     {
         // 前の版が Mozc に覚えさせた区切り (boundary.db・segment.db) は、読みを誤った位置で区切る変換 (しょうひ → ショウ日) を固定する。変換エンジンを作るときに捨てる
