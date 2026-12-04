@@ -20,7 +20,7 @@ internal sealed class MainWindow : Window
     /// </summary>
     private static readonly string[] PageOrder =
     [
-        "全般", "入力方式", "英語 / 日本語の判定", "変換", "便利変換", "記号・スペース", "キー操作", "表示", "動作する場面",
+        "全般", "入力方式", "英語 / 日本語の判定", "変換", ModelsPage.Title, "セキュリティ", "便利変換", "記号・スペース", "キー操作", "表示", "動作する場面",
         UserDictionaryPage.Title, SnippetsPage.Title, LearningPage.Title, "打鍵数・ログ", "更新", "バックアップ",
         // プロファイルは使う人が少ないので、一覧の下に置く
         "プロファイル", "Meltype について",
@@ -42,6 +42,7 @@ internal sealed class MainWindow : Window
         MinHeight = 400;
         // 設定以外のページは、分類の設定を出していても作り直さない (ShowsSettings が false)。作り直すと、打ちかけの定型文などが消える
         Page[] others = [.. Pages.All(this, _store, () => (_view as View.Browsing)?.AddWord, title => SettingsPage.Cards(_catalog.FirstOrDefault(g => g.Category == title).Items ?? [], _store, this)),
+            new Page(ModelsPage.Title, () => ModelsPage.Build(_store, this), ShowsSettings: true),
             new Page("プロファイル", () => ProfilesPage.Build(_store, this), ShowsSettings: true)];
         _pages = [.. _catalog.Where(g => others.All(p => p.Title != g.Category))
             .Select(g => new Page(g.Category, () => SettingsPage.Build([g], _store, this, search: false), ShowsSettings: true))
