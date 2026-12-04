@@ -13,6 +13,16 @@ class LayoutNavigatorTest {
         n.japanese = false; assertEquals(LayoutId.QWERTY, n.current)
         n.japanese = true; assertEquals(LayoutId.ROMAJI, n.current)
     }
+    @Test fun flickPreferenceAlsoAppliesToEnglish() {
+        val n = LayoutNavigator()
+        n.flick = true
+        assertEquals(LayoutId.FLICK, n.current)
+        n.japanese = false
+        assertEquals(LayoutId.ENGLISH_FLICK, n.current)
+        n.switchTo(LayoutId.SYMBOLS)
+        n.back()
+        assertEquals(LayoutId.ENGLISH_FLICK, n.current)
+    }
     @Test fun numberFieldsStartWithSymbols() {
         val n = LayoutNavigator()
         n.start(symbols = true); assertEquals(LayoutId.SYMBOLS, n.current)

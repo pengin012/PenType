@@ -6,10 +6,10 @@ package app.meltype.keyboard.layout
  * 入力配列。日本語は ROMAJI QWERTY、英語は QWERTY。
  */
 enum class LayoutId {
-    ROMAJI, FLICK, QWERTY, SYMBOLS, SYMBOLS2;
+    ROMAJI, FLICK, QWERTY, ENGLISH_FLICK, SYMBOLS, SYMBOLS2;
 
     val isJapanese: Boolean get() = this == ROMAJI || this == FLICK
-    val isEnglish: Boolean get() = this == QWERTY
+    val isEnglish: Boolean get() = this == QWERTY || this == ENGLISH_FLICK
 }
 
 sealed interface KeyAction {

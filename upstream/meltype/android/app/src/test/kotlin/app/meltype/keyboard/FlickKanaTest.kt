@@ -23,7 +23,19 @@ class FlickKanaTest {
         assertEquals("が", FlickKana.modified("か"))
         assertEquals("ぱ", FlickKana.modified("ば"))
         assertEquals("は", FlickKana.modified("ぱ"))
-        assertEquals("っ", FlickKana.modified("つ"))
+        assertEquals("づ", FlickKana.modified("つ"))
+        assertEquals("っ", FlickKana.modified("づ"))
         assertNotNull(FlickKana.roman("ゔ"))
+    }
+    @Test fun committedReplacementRequiresExactMatchingText() {
+        assertEquals("か", FlickKana.committedSuffix("か", "テストか"))
+        assertEquals("ka", FlickKana.committedSuffix("か", "testka"))
+        assertEquals(null, FlickKana.committedSuffix("か", "テストき"))
+        assertEquals(null, FlickKana.committedSuffix("か", null))
+    }
+    @Test fun englishFlickProvidesEveryLetterOnce() {
+        val chars = Layouts.englishFlick.keys.mapNotNull { it.action as? KeyAction.Flick }
+            .flatMap { it.choices }.filter { it.length == 1 && it[0] in 'a'..'z' }.sorted()
+        assertEquals(('a'..'z').map { it.toString() }, chars)
     }
 }

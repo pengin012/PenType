@@ -24,8 +24,14 @@ internal object FlickKana {
         "わをんーゔ" to listOf("wa", "wo", "nn", "-", "vu"),
     )
     private val roman = rows.flatMap { (kana, values) -> kana.mapIndexed { i, c -> c.toString() to values[i] } }.toMap()
-    private val cycles = listOf("あぁ", "いぃ", "うぅゔ", "えぇ", "おぉ", "やゃ", "ゆゅ", "よょ", "つっづ", "かが", "きぎ", "くぐ", "けげ", "こご", "さざ", "しじ", "すず", "せぜ", "そぞ", "ただ", "ちぢ", "てで", "とど", "はばぱ", "ひびぴ", "ふぶぷ", "へべぺ", "ほぼぽ")
+    private val cycles = listOf("あぁ", "いぃ", "うゔぅ", "えぇ", "おぉ", "やゃ", "ゆゅ", "よょ", "つづっ", "かが", "きぎ", "くぐ", "けげ", "こご", "さざ", "しじ", "すず", "せぜ", "そぞ", "ただ", "ちぢ", "てで", "とど", "はばぱ", "ひびぴ", "ふぶぷ", "へべぺ", "ほぼぽ")
     fun roman(kana: String): String? = roman[kana] ?: kana.takeIf { it in listOf("、", "。", "？", "！", "・", "〜") }
+    /** 未確定文字が確定済みでも、直前に打ったかなかローマ字を確認できる場合だけ置き換える。 */
+    fun committedSuffix(kana: String, before: String?): String? {
+        val text = before ?: return null
+        return listOfNotNull(kana, roman[kana]).distinct()
+            .firstOrNull { it.isNotEmpty() && text.endsWith(it) }
+    }
     fun modified(kana: String): String? = cycles.firstOrNull { it.contains(kana) }?.let { cycle ->
         cycle[(cycle.indexOf(kana) + 1) % cycle.length].toString()
     }

@@ -209,6 +209,7 @@ class KeyboardService : InputMethodService(), KeyListener {
      * Core learns that the caret moved, so it does not re-commit the previous word there.
      */
     private fun caretMovedOutside() {
+        lastFlickKana = null
         outsideCaretMoves++
         val instance = core ?: return
         if (coreInput.composing) {
@@ -633,6 +634,7 @@ class KeyboardService : InputMethodService(), KeyListener {
 
     /** Core owns composition; the view merely forgets stale candidate presentation. */
     private fun dropComposition() {
+        lastFlickKana = null
         candidateBar?.show(emptyList(), null)
     }
 
@@ -680,7 +682,12 @@ class KeyboardService : InputMethodService(), KeyListener {
             }
             is KeyAction.Flick -> {
                 val value = action.choices.getOrNull(direction.ordinal).orEmpty()
-                if (value.isNotEmpty()) typeFlick(value)
+                if (value.isNotEmpty()) {
+                    if (nav.current == LayoutId.ENGLISH_FLICK) {
+                        shift.apply(value).forEach { typeCharacter(it.code) }
+                        if (value.any { it.isLetter() }) setShift(shift.onCharTyped())
+                    } else typeFlick(value)
+                }
             }
             KeyAction.Undo -> currentInputConnection?.performContextMenuAction(android.R.id.undo)
             is KeyAction.Cursor -> {
@@ -689,10 +696,21 @@ class KeyboardService : InputMethodService(), KeyListener {
                 else onCursorMove(action.steps)
             }
             KeyAction.FlickModify -> {
-                val next = lastFlickKana?.let { FlickKana.modified(it) }
-                if (next != null && coreInput.composing) {
-                    coreVirtualKey(0x08)
-                    typeFlick(next)
+                val previous = lastFlickKana
+                val next = previous?.let { FlickKana.modified(it) }
+                if (previous != null && next != null) {
+                    if (coreInput.composing) {
+                        if (coreVirtualKey(0x08)) typeFlick(next)
+                    } else if (fieldReadable && selStart == selEnd) {
+                        val input = currentInputConnection
+                        val before = input?.getTextBeforeCursor(8, 0)?.toString()
+                        val suffix = FlickKana.committedSuffix(previous, before)
+                        if (suffix != null && input != null && input.deleteSurroundingText(suffix.length, 0)) {
+                            caretWatch.lose()
+                            caretMovedOutside()
+                            typeFlick(next)
+                        }
+                    }
                 }
             }
             is KeyAction.Romaji -> {
@@ -761,7 +779,7 @@ class KeyboardService : InputMethodService(), KeyListener {
     override fun onSpaceLanguageMenu(x: Float, y: Float): Boolean {
         if (coreInput.composing) return false
         val anchor = keyboardView ?: return false
-        if (nav.current != LayoutId.ROMAJI && nav.current != LayoutId.QWERTY) return false
+        if (!nav.current.isJapanese && !nav.current.isEnglish) return false
         return languagePopup.show(
             anchor = anchor,
             touchX = x,
