@@ -9,7 +9,7 @@ PenType は、プライバシーを重視する日本語入力を目指す開発
 
 交流・フィードバック: [PenType Discord サーバー](https://discord.gg/GZjswwV8kG)
 
-連絡先メールアドレス: [penginkunpen@gmail.com](mailto:penginkunpen@gmail.com)
+不具合や提案は [GitHub Issues](https://github.com/pengin012/PenType/issues) で受け付けています。
 
 ## 試用ビルド
 
