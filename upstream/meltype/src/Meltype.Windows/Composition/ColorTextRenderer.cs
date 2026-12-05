@@ -40,6 +40,7 @@ internal sealed unsafe class ColorTextRenderer : IDisposable
 
     private IntPtr _d2d, _dwrite, _target;
     private readonly Dictionary<(string, float), IntPtr> _formats = [];
+    private readonly Dictionary<int, IntPtr> _brushes = [];
 
     public bool Available { get; }
 
@@ -89,10 +90,8 @@ internal sealed unsafe class ColorTextRenderer : IDisposable
         var backColor = ToColorF(back);
         ((delegate* unmanaged[Stdcall]<IntPtr, ColorF*, void>)Slot(_target, TargetClear))(_target, &backColor);
 
-        var foreColor = ToColorF(fore);
-        IntPtr brush;
-        var createBrush = (delegate* unmanaged[Stdcall]<IntPtr, ColorF*, IntPtr, IntPtr*, int>)Slot(_target, TargetCreateSolidColorBrush);
-        if (createBrush(_target, &foreColor, IntPtr.Zero, &brush) >= 0)
+        var brush = Brush(fore);
+        if (brush != IntPtr.Zero)
         {
             var layout = new RectF { Left = 0, Top = 0, Right = bounds.Width, Bottom = bounds.Height };
             fixed (char* chars = text)
@@ -100,11 +99,27 @@ internal sealed unsafe class ColorTextRenderer : IDisposable
                 var draw = (delegate* unmanaged[Stdcall]<IntPtr, char*, uint, IntPtr, RectF*, IntPtr, int, int, void>)Slot(_target, TargetDrawText);
                 draw(_target, chars, (uint)text.Length, format, &layout, brush, DrawTextEnableColorFont, 0);
             }
-            ReleaseObject(brush);
         }
         ulong tag1, tag2;
         var hr = ((delegate* unmanaged[Stdcall]<IntPtr, ulong*, ulong*, int>)Slot(_target, TargetEndDraw))(_target, &tag1, &tag2);
         return hr >= 0;
+    }
+
+    private IntPtr Brush(Color color)
+    {
+        var key = color.ToArgb();
+        if (_brushes.TryGetValue(key, out var cached)) return cached;
+        if (_brushes.Count >= 64)
+        {
+            foreach (var old in _brushes.Values) ReleaseObject(old);
+            _brushes.Clear();
+        }
+        var c = ToColorF(color);
+        IntPtr brush;
+        var createBrush = (delegate* unmanaged[Stdcall]<IntPtr, ColorF*, IntPtr, IntPtr*, int>)Slot(_target, TargetCreateSolidColorBrush);
+        if (createBrush(_target, &c, IntPtr.Zero, &brush) < 0) return IntPtr.Zero;
+        _brushes[key] = brush;
+        return brush;
     }
 
     private IntPtr Format(string family, float size)
@@ -139,6 +154,8 @@ internal sealed unsafe class ColorTextRenderer : IDisposable
 
     public void Dispose()
     {
+        foreach (var brush in _brushes.Values) ReleaseObject(brush);
+        _brushes.Clear();
         foreach (var format in _formats.Values) ReleaseObject(format);
         _formats.Clear();
         ReleaseObject(_target);
