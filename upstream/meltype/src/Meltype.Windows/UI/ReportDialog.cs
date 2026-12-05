@@ -7,7 +7,7 @@ namespace Meltype.UI;
 
 /// <summary>
 /// 不具合の報告・提案 (トレイの「不具合の報告・提案...」)。フォームに入れる実行環境と、貼り付けてもらう最近のログを見せる。
-/// ログは中身を確かめて (見られて困る部分は消して) からコピーしてもらう。実行環境はフォームを開くときに自動で入る。
+/// ログは中身を確かめて (見られて困る部分は消して) からコピーしてもらう。公開する情報は利用者が選ぶ。
 /// </summary>
 internal sealed class ReportDialog : Form
 {
@@ -16,7 +16,7 @@ internal sealed class ReportDialog : Form
 
     public ReportDialog(Config.Settings settings)
     {
-        Text = "Meltype 不具合の報告・提案";
+        Text = "PenType の不具合報告";
         StartPosition = FormStartPosition.CenterScreen;
         Font = new Font("Yu Gothic UI", 9.5F);
         var area = Screen.FromPoint(Cursor.Position).WorkingArea;
@@ -30,12 +30,12 @@ internal sealed class ReportDialog : Form
             AutoSize = true,
             Padding = new Padding(10, 10, 10, 6),
             MaximumSize = new Size(Width - 40, 0),
-            Text = "「GitHub で不具合を報告」を押すと、GitHub の不具合の報告の画面がブラウザーで開きます (改善の提案は下のリンクから)。下の実行環境と版は自動で入ります。\n"
-                + "ログは「ログをコピー」を押して、フォームの「ログ」の欄に貼り付けてください。見られて困る部分があれば、ここで消してからコピーしてください。",
+            Text = "「GitHub で不具合を報告」で PenType の投稿画面を開きます。再現手順と、共有できる実行環境を記入してください。\n"
+                + "ログが必要な場合は、この画面で内容を確認・編集してからコピーできます。",
         };
 
         var environment = new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Text = _environment.Replace("\n", "\r\n") };
-        var environmentBox = new GroupBox { Dock = DockStyle.Top, Height = 150, Text = "実行環境 (自動でフォームに入ります)", Padding = new Padding(8) };
+        var environmentBox = new GroupBox { Dock = DockStyle.Top, Height = 150, Text = "実行環境", Padding = new Padding(8) };
         environmentBox.Controls.Add(environment);
 
         _log = new TextBox
@@ -74,7 +74,7 @@ internal sealed class ReportDialog : Form
         {
             try
             {
-                Process.Start(new ProcessStartInfo(AppInfo.GitHubReportUrl("1-bug.yml", _environment)) { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo(AppInfo.IssuesUrl) { UseShellExecute = true });
             }
             catch (Exception ex)
             {
@@ -82,8 +82,6 @@ internal sealed class ReportDialog : Form
             }
         };
 
-        // GitHub のアカウントがある人向け (返事や修正の通知が届く)。公開 (1.0.0) まではリポジトリが非公開なので出さない。
-        if (AppInfo.IsPublicRelease) reportBox.Controls.Add(GitHubLinks());
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = new Padding(6), Margin = new Padding(0, 4, 0, 0) };
         buttons.Controls.AddRange(close, open, copy, copied);
         reportBox.Controls.Add(buttons);
@@ -93,32 +91,5 @@ internal sealed class ReportDialog : Form
         Controls.Add(intro);
         Controls.Add(reportBox);
         CancelButton = close;
-    }
-
-    /// <summary>「GitHub で報告: 不具合 / 変換・判定の間違い / 改善の提案」のリンク。</summary>
-    private LinkLabel GitHubLinks()
-    {
-        const string prefix = "GitHub のアカウントがある人は GitHub で報告 (返事や修正の通知が届きます)\n報告リンク: ";
-        (string Text, string Template)[] kinds = [("不具合", "1-bug.yml"), ("変換・判定の間違い", "2-misdetection.yml"), ("改善の提案", "4-idea.yml")];
-        var link = new LinkLabel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10, 4, 10, 4), Text = prefix + string.Join(" / ", kinds.Select(k => k.Text)) };
-        link.Links.Clear();
-        var start = prefix.Length;
-        foreach (var (text, template) in kinds)
-        {
-            link.Links.Add(start, text.Length, template);
-            start += text.Length + 3;
-        }
-        link.LinkClicked += (_, e) =>
-        {
-            try
-            {
-                Process.Start(new ProcessStartInfo(AppInfo.GitHubReportUrl((string)e.Link!.LinkData!, _environment)) { UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                Diagnostics.Log.Warn($"GitHub を開けませんでした: {ex.Message}");
-            }
-        };
-        return link;
     }
 }

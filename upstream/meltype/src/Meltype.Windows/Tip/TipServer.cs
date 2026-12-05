@@ -55,30 +55,11 @@ internal sealed class TipServer : IDisposable
     /// DLL は入力中だけ、返ったらすぐ次の wait を送る。
     /// </summary>
     private const int ConversionWaitMs = 250;
+    internal const string TextServiceClsid = "932A663E-B7F9-4685-AFB3-86865E4ADFA7";
+    internal const string TextServiceProfile = "E8A22712-0DA4-45B6-9E66-180B05159F14";
 
-    /// <summary>Meltype IME が登録されていないと確かに分かるか (レジストリを読めないときは false)。</summary>
-    public static bool IsKnownUnregistered => Registration() == false;
-    /// <summary>Meltype IME (native/tip の DLL) が Windows に登録されているか。</summary>
-    public static bool IsRegistered => Registration() == true;
-
-    /// <summary>
-    /// 動作モードに Meltype IME を選べるか (登録されていて、登録済みの impl がこの Meltype.exe と同じビルドで、
-    /// このユーザーのキーボードの一覧にある)。
-    /// </summary>
-    public static bool IsUsable =>
-        InstalledBuild() == true && IsInUserLanguageList;
-
-    /// <summary>
-    /// 登録されているが、登録済みの impl がこの Meltype.exe と別ビルドか。Meltype IME の再登録 (UAC) をせずに Meltype.exe だけを更新すると、こうなる
-    /// (setup.exe のサイレント実行・前に UAC を断ったあとの自動更新・Meltype IME の再登録後に失敗して前の版に戻した更新)。
-    /// </summary>
-    public static bool IsOtherBuildRegistered => InstalledBuild() == false;
-
-    /// <summary>
-    /// 動作モードに Meltype IME を選べないと確かに分かるか (登録されていない・この Meltype.exe と同じビルドが登録されているのにキーボードの一覧に無い)。
-    /// レジストリを読めないとき・別ビルドが登録されているとき (<see cref="IsOtherBuildRegistered"/>) は false。
-    /// </summary>
-    public static bool IsKnownUnusable => Registration() == false || (InstalledBuild() == true && UserLanguageList() == false);
+    /// <summary>全アーキテクチャの登録済み DLL が一致し、ユーザーが PenType をキーボードの一覧に追加しているか。</summary>
+    public static bool IsUsable => TipBuild.Shipped.IsComplete && InstalledBuild() == true && UserLanguageList() == true;
 
     /// <summary>
     /// 登録済みの impl がこの Meltype.exe と別ビルドなら、その Meltype IME を同梱した Meltype の版 (Register-Tip.ps1 が置く version.txt。1.5.1+abc1234)。
@@ -105,19 +86,14 @@ internal sealed class TipServer : IDisposable
     private static string? RegisteredTipFolder() =>
         RegisteredStub() is { Length: > 0 } stub ? Path.GetDirectoryName(Path.GetDirectoryName(stub)) : null;
 
-    // 登録されているか。レジストリを読めなければ null。
-    // TIP のキーだけ残り、DLL の登録 (InprocServer32) や DLL が無いことがある (セキュリティソフトが登録を途中で止めたとき)。
-    // そのときは登録されていないとみなす (Meltype キーボードで動かす)
-    private static bool? Registration() => RegisteredStub() is { } stub ? stub.Length > 0 : null;
-
     // 登録済みの stub (MeltypeTip.dll) のパス。登録されていなければ空、レジストリを読めなければ null
     private static string? RegisteredStub()
     {
         try
         {
-            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\CTF\TIP\{417D801B-A9BD-4C26-BD16-356A825A6998}");
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey($@"SOFTWARE\Microsoft\CTF\TIP\{{{TextServiceClsid}}}");
             if (key is null) return "";
-            using var server = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Classes\CLSID\{417D801B-A9BD-4C26-BD16-356A825A6998}\InprocServer32");
+            using var server = Microsoft.Win32.Registry.LocalMachine.OpenSubKey($@"SOFTWARE\Classes\CLSID\{{{TextServiceClsid}}}\InprocServer32");
             return server?.GetValue(null) is string dll && File.Exists(dll) ? dll : "";
         }
         catch
@@ -125,9 +101,6 @@ internal sealed class TipServer : IDisposable
             return null;
         }
     }
-
-    /// <summary>今のユーザーの「言語と地域」のキーボードの一覧に Meltype IME が入っているか (Win + Space で選べるか)。</summary>
-    public static bool IsInUserLanguageList => UserLanguageList() == true;
 
     // 今のユーザーのキーボードの一覧に Meltype IME が入っているか。レジストリを読めなければ null
     private static bool? UserLanguageList()
@@ -139,7 +112,7 @@ internal sealed class TipServer : IDisposable
             foreach (var language in profiles.GetSubKeyNames())
             {
                 using var key = profiles.OpenSubKey(language);
-                if (key?.GetValueNames().Any(name => name.Contains("{417D801B-A9BD-4C26-BD16-356A825A6998}", StringComparison.OrdinalIgnoreCase)) == true) return true;
+                if (key?.GetValueNames().Any(name => name.Contains($"{{{TextServiceClsid}}}{{{TextServiceProfile}}}", StringComparison.OrdinalIgnoreCase)) == true) return true;
             }
             return false;
         }
@@ -149,38 +122,8 @@ internal sealed class TipServer : IDisposable
         }
     }
 
-    [ComImport, Guid("71c6e74c-0f28-11d8-a82a-00065b84435c"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface ITfInputProcessorProfileMgr
-    {
-        [PreserveSig]
-        int ActivateProfile(uint profileType, ushort langid, ref Guid clsid, ref Guid profile, IntPtr hkl, uint flags);
-    }
-
-    /// <summary>
-    /// いま使う入力方式を Meltype IME にする (このサインインの間の、すべてのアプリで)。動作モードを Meltype IME にしたときに呼ぶ。
-    /// Win + Space で選び直さなくても、すぐに入力欄に直接打てるように。UI スレッドから呼ぶ。
-    /// </summary>
-    public static void ActivateForSession()
-    {
-        if (!IsRegistered || !IsInUserLanguageList) return;
-        try
-        {
-            var manager = (ITfInputProcessorProfileMgr)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("33C53A50-F456-4884-B049-85FD643ECFED"))!)!;
-            var clsid = new Guid("417D801B-A9BD-4C26-BD16-356A825A6998");
-            var profile = new Guid("21F643F4-72D5-4946-BF70-0A126AB52D05");
-            // 1 = TF_PROFILETYPE_INPUTPROCESSOR、0x20000000 = TF_IPPMF_FORSESSION、0x4 = TF_IPPMF_DONTCARECURRENTINPUTLANGUAGE
-            var hr = manager.ActivateProfile(1, 0x0411, ref clsid, ref profile, IntPtr.Zero, 0x20000000 | 0x4);
-            if (hr < 0) Log.Warn($"Meltype IME に切り替えられませんでした (0x{hr:X8})。Win + Space で選んでください。");
-            Marshal.ReleaseComObject(manager);
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"Meltype IME に切り替えられませんでした: {ex.Message}");
-        }
-    }
-
     /// <summary>パイプの名前。ユーザーごとに分ける (同じ PC の別のユーザーの入力を受け取らないように)。</summary>
-    public static string PipeName => $"Meltype.Tip.{WindowsIdentity.GetCurrent().User?.Value ?? "user"}";
+    public static string PipeName => $"PenType.Tip.{WindowsIdentity.GetCurrent().User?.Value ?? "user"}";
 
     public void Start()
     {
@@ -655,8 +598,8 @@ internal sealed class TipServer : IDisposable
     /// <summary>DLL がそのスレッドに作ったメッセージ用のウィンドウ (TextService::CreateMessageWindow)。</summary>
     private static IntPtr? MessageWindow(uint thread)
     {
-        for (var window = Native.FindWindowExW(Native.HWND_MESSAGE, IntPtr.Zero, "Meltype.Tip.Messages", null); window != IntPtr.Zero;
-             window = Native.FindWindowExW(Native.HWND_MESSAGE, window, "Meltype.Tip.Messages", null))
+        for (var window = Native.FindWindowExW(Native.HWND_MESSAGE, IntPtr.Zero, "PenType.Tip.Messages", null); window != IntPtr.Zero;
+             window = Native.FindWindowExW(Native.HWND_MESSAGE, window, "PenType.Tip.Messages", null))
         {
             if (Native.GetWindowThreadProcessId(window, out _) == thread) return window;
         }

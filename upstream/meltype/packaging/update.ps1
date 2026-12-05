@@ -15,6 +15,8 @@ param(
     [switch]$Prerelease
 )
 
+throw 'PenType: このスクリプトは Meltype の既存環境を変更するため停止しています。PenType 専用の Windows パッケージを使用してください。'
+
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 # 結果を UTF-8 で返す (Meltype が UTF-8 として読む)

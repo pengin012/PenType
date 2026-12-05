@@ -81,6 +81,16 @@ CI ではインストール・アンインストール、既存設定と辞書�
 
 Apple Silicon 上で `llama.cpp b11719` と `zenz-v3.2-small`、`zenz-v3.2-xsmall` の Q5_K_M を使い、両方を起動した状態で 5 件の読みを試しました。初回の変換要求は 0〜1 ms で戻り、両モデルの応答は 68〜88 ms でそろいました。この測定はモデルが起動済みで、テスト用 Mozc を併用した場合の値です。
 
+## Windows x64 ポータブル版の検証
+
+展開したフォルダーの `PenType.exe` を起動し、通知領域の PenType メニューから設定と入力の有効化を操作します。初回は一時停止で起動します。この試作では変換ボックスから入力します。Windows の入力ソースとして登録する TSF 版は別の段階です。
+
+ソースから作る場合は Windows 上で `native/mozc/Build-MozcHelper.ps1` を実行し、PowerShell 7 で `packaging/Build-PenTypePortable.ps1 -Output PenType-preview.zip` を実行します。Windows の CI でも同じ自己テストを実行して ZIP を作ります。
+
+## Windows x64 セットアップ
+
+Windows x64 のセットアップは、検証済みの PenType ポータブル ZIP から `upstream/meltype/packaging/Build-PenTypeSetup.ps1` で作成します。現在のユーザーのアプリ領域に配置し、起動はスタートメニューから行います。インストールと削除で入力方式を切り替えません。設定と辞書はアプリの `data` フォルダーに残ります。
+
 ## 未完了
 
 - 各 macOS バージョンや実アプリでの入力・共存確認、アンインストールの自動化、配布用署名・公証。

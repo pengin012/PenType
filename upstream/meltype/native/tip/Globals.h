@@ -21,23 +21,23 @@
 namespace meltype {
 
 // テキストサービスの CLSID (COM のクラス)
-// {417D801B-A9BD-4C26-BD16-356A825A6998}
-inline constexpr CLSID CLSID_TextService = {0x417d801b, 0xa9bd, 0x4c26, {0xbd, 0x16, 0x35, 0x6a, 0x82, 0x5a, 0x69, 0x98}};
+// {932A663E-B7F9-4685-AFB3-86865E4ADFA7}
+inline constexpr CLSID CLSID_TextService = {0x932a663e, 0xb7f9, 0x4685, {0xaf, 0xb3, 0x86, 0x86, 0x5e, 0x4a, 0xdf, 0xa7}};
 
 // 日本語のキーボードとしてのプロファイル
-// {21F643F4-72D5-4946-BF70-0A126AB52D05}
-inline constexpr GUID GUID_Profile = {0x21f643f4, 0x72d5, 0x4946, {0xbf, 0x70, 0x0a, 0x12, 0x6a, 0xb5, 0x2d, 0x05}};
+// {E8A22712-0DA4-45B6-9E66-180B05159F14}
+inline constexpr GUID GUID_Profile = {0xe8a22712, 0x0da4, 0x45b6, {0x9e, 0x66, 0x18, 0x0b, 0x05, 0x15, 0x9f, 0x14}};
 
 // 下線の種類: 打っている途中 / 変換した文節 / 選んでいる文節
-// {C8107D36-2806-4D8F-A183-FD0AEB8ED862}
-inline constexpr GUID GUID_AttrInput = {0xc8107d36, 0x2806, 0x4d8f, {0xa1, 0x83, 0xfd, 0x0a, 0xeb, 0x8e, 0xd8, 0x62}};
-// {E17AA399-C5EB-42E6-BE45-C44F0651F2E2}
-inline constexpr GUID GUID_AttrConverted = {0xe17aa399, 0xc5eb, 0x42e6, {0xbe, 0x45, 0xc4, 0x4f, 0x06, 0x51, 0xf2, 0xe2}};
-// {CEF94813-C47F-48C1-B4EF-D4582D5D4054}
-inline constexpr GUID GUID_AttrTarget = {0xcef94813, 0xc47f, 0x48c1, {0xb4, 0xef, 0xd4, 0x58, 0x2d, 0x5d, 0x40, 0x54}};
+// {55172BA2-40CC-4D00-B41B-B132AC8EA03D}
+inline constexpr GUID GUID_AttrInput = {0x55172ba2, 0x40cc, 0x4d00, {0xb4, 0x1b, 0xb1, 0x32, 0xac, 0x8e, 0xa0, 0x3d}};
+// {3F4A7F7D-37B1-4D76-8FAE-B2C9C2329DAC}
+inline constexpr GUID GUID_AttrConverted = {0x3f4a7f7d, 0x37b1, 0x4d76, {0x8f, 0xae, 0xb2, 0xc9, 0xc2, 0x32, 0x9d, 0xac}};
+// {5A0CC367-E666-44D3-A9DC-066A6F212B32}
+inline constexpr GUID GUID_AttrTarget = {0x5a0cc367, 0xe666, 0x44d3, {0xa9, 0xdc, 0x06, 0x6a, 0x6f, 0x21, 0x2b, 0x32}};
 
 inline constexpr LANGID kLangId = MAKELANGID(LANG_JAPANESE, SUBLANG_JAPANESE_JAPAN);
-inline constexpr wchar_t kDisplayName[] = L"Meltype";
+inline constexpr wchar_t kDisplayName[] = L"PenType";
 
 extern HINSTANCE g_module;
 
@@ -61,7 +61,7 @@ inline constexpr UINT kStubImplStale = WM_APP + 1;
 std::string ToUtf8(const std::wstring& text);
 std::wstring FromUtf8(const std::string& text);
 
-// デバッグ用のログ (%LOCALAPPDATA%\Meltype\tip.log、MELTYPE_TIP_LOG=1 のときだけ)
+// デバッグ用のログ (%LOCALAPPDATA%\PenType\tip.log、PENTYPE_TIP_LOG=1 のときだけ)
 void TipLog(const wchar_t* format, ...);
 
 }  // namespace meltype

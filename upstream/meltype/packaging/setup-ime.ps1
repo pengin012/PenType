@@ -9,6 +9,8 @@
 
 param([string]$Source, [switch]$Explain, [switch]$Uninstall)
 
+throw 'PenType: このスクリプトは Meltype の既存環境を変更するため停止しています。PenType 専用の Windows パッケージを使用してください。'
+
 $ErrorActionPreference = 'Stop'
 $log = Join-Path $env:TEMP 'Meltype-setup-ime.log'
 
