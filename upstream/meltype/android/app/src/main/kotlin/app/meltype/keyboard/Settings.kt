@@ -66,6 +66,10 @@ class Settings(private val context: Context) {
     fun unregisterChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
         prefs.unregisterOnSharedPreferenceChangeListener(listener)
 
+    internal var lastFlickJapanese: Boolean
+        get() = prefs.getBoolean("last_flick_japanese", true)
+        set(value) { prefs.edit().putBoolean("last_flick_japanese", value).apply() }
+
     var flickEnabled: Boolean
         get() = prefs.getBoolean(KEY_FLICK, false)
         set(value) { prefs.edit().putBoolean(KEY_FLICK, value).apply() }
