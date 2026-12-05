@@ -1,4 +1,6 @@
 このプロジェクトはMeltypeとMozkeyの基盤や設計思想を取り入れて開発された独立したオープンソースIMEです。両プロジェクトの開発者様およびコントリビューターの皆様に感謝します。
+Meltype https://github.com/yksr-melt/Meltype
+Mozkey https://github.com/koyasi777/mozkey
 
 # PenType — Alpha v4.0 開発版
 
