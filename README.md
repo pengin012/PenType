@@ -1,4 +1,5 @@
 このプロジェクトはMeltypeとMozkeyの基盤や設計思想を取り入れて開発された独立したオープンソースIMEです。両プロジェクトの開発者様およびコントリビューターの皆様に感謝します。
+
 Meltype https://github.com/yksr-melt/Meltype
 
 Mozkey https://github.com/koyasi777/mozkey
@@ -8,8 +9,6 @@ Mozkey https://github.com/koyasi777/mozkey
 PenType は、プライバシーを重視する日本語入力を目指す開発プロジェクトです。Alpha v4.0 では、macOS 14 以降と Android の試用ビルド、Windows x64 のポータブル版を開発しています。
 
 交流・フィードバック: [PenType Discord サーバー](https://discord.gg/GZjswwV8kG)
-
-連絡先メールアドレス: [penginkunpen@gmail.com](mailto:penginkunpen@gmail.com)
 
 ## 試用ビルド
 
