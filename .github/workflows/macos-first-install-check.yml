@@ -1,0 +1,74 @@
+name: PenType clean macOS install check
+on:
+  push:
+    branches: [codex/macos-first-install-check]
+permissions:
+  contents: read
+jobs:
+  clean-install:
+    runs-on: macos-15
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: upstream/meltype
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm a clean interactive session
+        run: |
+          test "$(uname -m)" = arm64
+          test "$(stat -f %Su /dev/console)" = "$(id -un)"
+          launchctl print "gui/$(id -u)" >/dev/null
+          test ! -e "$HOME/Library/Input Methods/PenType.app"
+          test ! -e "$HOME/Applications/PenType Settings.app"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+          dotnet-quality: preview
+      - name: Restore the identical Mozc inputs from the published Apple Silicon DMG
+        run: |
+          base="$RUNNER_TEMP/alpha3.dmg"
+          curl -fLsS --retry 3 -o "$base" 'https://github.com/pengin012/PenType/releases/download/v5.0.0-alpha.3/PenType-5.0.0-alpha.3-macOS-arm64.dmg'
+          printf '%s  %s\n' d5f72eb9d25b9a1eeb7d45bafca695aa8f708125866401ef3b7826ad528b18db "$base" | shasum -a 256 -c
+          mount="$RUNNER_TEMP/alpha3-mount"
+          mkdir "$mount"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$base"
+          trap 'hdiutil detach "$mount"' EXIT
+          mkdir -p native/mozc/bin/mac
+          ditto "$mount/Install PenType.app/Contents/Helpers/PenType.app/Contents/Resources/mozc" native/mozc/bin/mac
+      - name: Build the integration candidate
+        run: |
+          bash mac/build.sh --no-install
+          mac/build/PenType.app/Contents/MacOS/Meltype --check-inputs mac/Resources/InputChecks.tsv
+          bash mac/package-pentype-test.sh
+      - name: Verify first registration from the DMG
+        run: |
+          mount="$RUNNER_TEMP/first-install-mount"
+          mkdir "$mount"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" mac/build/PenType-5.0.0-alpha.3-macOS-arm64.dmg
+          trap 'hdiutil detach "$mount"' EXIT
+          swiftc mac/Tests/first-install-check.swift -o "$RUNNER_TEMP/check-source"
+          "$RUNNER_TEMP/check-source" absent
+          bash "$mount/Install PenType.app/Contents/Resources/install-pentype-test.sh" --install
+          "$RUNNER_TEMP/check-source" listed
+          "$RUNNER_TEMP/check-source" select
+      - name: Type Japanese into TextEdit using PenType
+        run: |
+          open -a TextEdit
+          osascript <<'APPLESCRIPT'
+          with timeout of 15 seconds
+            tell application "TextEdit"
+              activate
+              make new document
+            end tell
+            delay 1
+            tell application "System Events"
+              keystroke "nihongo"
+              key code 49
+              key code 36
+            end tell
+            delay 1
+            tell application "TextEdit" to set actualText to text of front document
+            if actualText does not contain "日本語" then error "PenType did not commit the expected Japanese text."
+            log "PenType committed 日本語 in TextEdit"
+          end timeout
+          APPLESCRIPT
