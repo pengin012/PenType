@@ -18,6 +18,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 env:
   PENTYPE_WINDOWS_VERSION: 4.0.0-alpha.3.community.1
 jobs:
@@ -80,8 +81,35 @@ jobs:
         with:
           path: upstream/meltype/native/mozc/bin
           key: pentype-mozc-win-x64-${{ hashFiles('upstream/meltype/native/mozc/MOZC_COMMIT', 'upstream/meltype/native/mozc/*.cc', 'upstream/meltype/native/mozc/*.ps1', 'upstream/meltype/native/mozc/BUILD.fragment', 'upstream/meltype/dictionaries/**') }}
+      - name: Restore the verified Mozc helper from the Windows integration build
+        id: integration-mozc
+        if: steps.mozc.outputs.cache-hit != 'true' && github.ref == 'refs/heads/codex/windows-community-preview'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # The community branch uses the same Mozc inputs as integration commit 0f85f57.
+          $artifact = Join-Path $env:RUNNER_TEMP 'integration-portable-artifact.zip'
+          try {
+            Invoke-WebRequest -Uri 'https://api.github.com/repos/pengin012/PenType/actions/artifacts/15907422190/zip' `
+              -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -OutFile $artifact
+          } catch {
+            Write-Warning 'Could not download the Windows integration artifact. Building Mozc from source.'
+            return
+          }
+          if ((Get-FileHash -LiteralPath $artifact).Hash.ToLowerInvariant() -ne '975e79a5cdad6ce10a5666d405d6fc83459cc70c21cbad391fbf914adcd3a3b2') {
+            throw 'Windows integration artifact checksum mismatch.'
+          }
+          $packageDir = Join-Path $env:RUNNER_TEMP 'integration-package'
+          $payloadDir = Join-Path $env:RUNNER_TEMP 'integration-payload'
+          Expand-Archive -LiteralPath $artifact -DestinationPath $packageDir
+          Expand-Archive -LiteralPath (Join-Path $packageDir 'PenType-4.0.0-alpha.3-win-x64.zip') -DestinationPath $payloadDir
+          $target = New-Item -ItemType Directory -Path 'native/mozc/bin' -Force
+          Copy-Item -Path (Join-Path $payloadDir 'PenType/mozc/*') -Destination $target.FullName
+          'restored=true' | Add-Content -LiteralPath $env:GITHUB_OUTPUT
       - name: Build Windows Mozc helper
-        if: steps.mozc.outputs.cache-hit != 'true'
+        if: steps.mozc.outputs.cache-hit != 'true' && steps.integration-mozc.outputs.restored != 'true'
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
