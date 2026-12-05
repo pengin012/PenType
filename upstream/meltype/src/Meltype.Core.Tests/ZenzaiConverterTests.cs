@@ -603,6 +603,7 @@ internal static class ZenzaiConverterTests
         // 文節が残るので、選び直して覚えた文節 (きしゃが → 帰社が) は Zenzai の結果の上から効く。1 文節だと効かなかった
         var history = new ConversionHistory(null);
         history.Remember("きしゃが", "帰社が");
+        history.Remember("きしゃが", "帰社が");
         var k = new TypingHarness.Keyboard(history: history, converter: hybrid);
         k.Type("kishagakita ");
         Assert.Equal("帰社が着た", k.Showing ?? "", "覚えた文節は覚えた語、ほかは Zenzai の結果");
@@ -644,6 +645,8 @@ internal static class ZenzaiConverterTests
         useZenzai = true;
         var history = new ConversionHistory(null);
         history.Remember("かく", "描く");
+        history.Remember("かく", "描く");
+        history.Remember("にほんごを", "日本語お");
         history.Remember("にほんごを", "日本語お");
         var learned = new TypingHarness.Keyboard(converter: hybrid, history: history);
         learned.Type("nihongowokaku ");

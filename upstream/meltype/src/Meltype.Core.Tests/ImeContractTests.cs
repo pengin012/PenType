@@ -1387,6 +1387,9 @@ internal static class ImeContractTests
 
         Select(front.Type("nihongo ")[^1], "日本語文");
         Commit("日本語文");
+        // 選び直した変換は 2 回選んで初めて有効になる。もう一度選んで確定したら覚える
+        Select(front.Type("nihongo ")[^1], "日本語文");
+        Commit("日本語文");
         Select(front.Type("kawa ")[^1], "river");
         Commit("river");
         var predictionIndex = Candidates(front.Type("nihongo")[^1]).IndexOf("日本語で入力");

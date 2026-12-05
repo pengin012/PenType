@@ -125,24 +125,31 @@ internal static class Repro
     /// <summary>
     /// 手順を 1 つずつ、覚える入力欄で打って確定する。手順ごとに確定したものを返す (手順が無ければ null)。
     /// 確定したものが次に打つものの前の文にならないように、手順ごとに入力欄を分ける。
+    /// 選び直した変換は 2 回選んで初めて有効になるので、手順は 2 回打って覚えさせる (1 回では「2 回目を待っている」のまま)。
+    /// 返り値は手順ごとの確定したもの (2 回打っても 1 つ)。
     /// </summary>
     internal static IReadOnlyList<string>? Learn(Func<TypingHarness.Keyboard> create, IReadOnlyList<Lesson> lessons)
     {
         if (lessons.Count == 0) return null;
         return lessons.Select(lesson =>
         {
-            var k = create();
-            k.Private = false;
-            k.Type(lesson.Keys);
-            if (lesson.Text is { } text && k.Showing != text)
+            string? committed = null;
+            for (var round = 0; round < 2; round++)
             {
-                // Space で変換して、候補の Text まで Space で進める (候補に無ければ最初の候補で確定する)
-                k.Type(" ");
-                var index = k.Host.View?.Candidates.ToList().IndexOf(text) ?? -1;
-                for (var i = 0; i < index; i++) k.Type(" ");
+                var k = create();
+                k.Private = false;
+                k.Type(lesson.Keys);
+                if (lesson.Text is { } text && k.Showing != text)
+                {
+                    // Space で変換して、候補の Text まで Space で進める (候補に無ければ最初の候補で確定する)
+                    k.Type(" ");
+                    var index = k.Host.View?.Candidates.ToList().IndexOf(text) ?? -1;
+                    for (var i = 0; i < index; i++) k.Type(" ");
+                }
+                k.Type("\n");
+                committed = k.Host.Document;
             }
-            k.Type("\n");
-            return k.Host.Document;
+            return committed!;
         }).ToList();
     }
 }

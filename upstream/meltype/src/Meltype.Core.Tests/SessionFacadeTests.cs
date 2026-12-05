@@ -1926,8 +1926,10 @@ internal static class SessionFacadeTests
         ChooseHashi(session);
         Assert.True(history.Get("はしを") is null, "プライベートの入力欄では覚えない");
 
-        // ふつうの入力欄に戻れば覚える
+        // ふつうの入力欄に戻れば覚える。選び直した変換は 2 回選んで初めて有効になる
         session.Private = false;
+        ChooseHashi(session);
+        Assert.True(history.Get("はしを") is null, "1 回ではまだ最初の候補にならない");
         ChooseHashi(session);
         Assert.Equal("箸を", history.Get("はしを"));
     }
@@ -1979,7 +1981,10 @@ internal static class SessionFacadeTests
                 session.SelectCandidate(view!.Candidates.ToList().IndexOf(word));
                 Assert.Equal(word, Type(session, "\n")[0].Commits.Single().Text, typed);
             }
+            // 選び直した変換は 2 回選んで初めて有効になるので、A・B とも 2 回選ぶ
             Choose(a, "kawa", "皮");
+            Choose(a, "kawa", "皮");
+            Choose(b, "atsui", "暑い");
             Choose(b, "atsui", "暑い");
 
             var saved = new ConversionHistory(Path.Combine(directory, "conversions.json"));

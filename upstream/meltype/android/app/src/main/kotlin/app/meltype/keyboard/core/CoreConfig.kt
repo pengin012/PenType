@@ -108,6 +108,9 @@ internal class CoreConfig(private val directory: File) {
         /** Settings.LiveConversion: convert to kanji while typing. */
         const val LIVE_CONVERSION = "LiveConversion"
 
+        /** Settings.LearningEnabled: whether the user re-selecting a conversion is learned. */
+        const val LEARNING_ENABLED = "LearningEnabled"
+
         /** Settings.SpaceWidth: whether Space in Japanese mode puts a full-width space. */
         const val SPACE_WIDTH = "SpaceWidth"
         const val SPACE_WIDTH_STANDARD = "Standard"

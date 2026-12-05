@@ -312,9 +312,20 @@ internal static class ConversionTests
         k.Type("\n");
         Assert.Equal("箸を", k.Host.Output.Single());
 
+        // 1 回選び直しただけでは、まだ最初の候補にならない (2 回目を待っている)
         k = new Keyboard(history: history);
         k.Type("hashiwo ");
-        Assert.Equal("箸を", k.Host.View!.Clauses![0], "前に選び直した変換が最初の候補になる");
+        Assert.True(k.Host.View!.Clauses![0] != "箸を", "1 回では最初の候補にならない");
+        Assert.True(!history.Entries().Single(e => e.Reading == "はしを").Active, "一覧では「2 回目を待っている」");
+        candidates = k.Host.View!.Candidates;
+        index = candidates.ToList().IndexOf("箸を");
+        for (var i = 0; i < index; i++) k.Type(" ");
+        k.Type("\n");
+        Assert.Equal("箸を", k.Host.Output.Single());
+
+        k = new Keyboard(history: history);
+        k.Type("hashiwo ");
+        Assert.Equal("箸を", k.Host.View!.Clauses![0], "前に 2 回選び直した変換が最初の候補になる");
     }
     [Test]
     public static void LearningOff_RemembersNothing()
@@ -339,6 +350,7 @@ internal static class ConversionTests
     {
         // 設定「ユーザー学習を使う」が OFF なら、今まで覚えた分も使わない。消しはしないので、ON に戻すとまた使う
         var history = new ConversionHistory(null);
+        history.Remember("はしを", "箸を");
         history.Remember("はしを", "箸を");
         var languages = new LanguageMemory(null);
         languages.Remember("tao", english: true, explicitChoice: true);

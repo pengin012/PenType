@@ -16,6 +16,7 @@ import android.provider.Settings as SystemSettings
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.text.format.DateFormat
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.WindowInsets
@@ -30,19 +31,24 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import app.meltype.keyboard.core.CoreConfig
+import app.meltype.keyboard.core.CoreLearning
+import app.meltype.keyboard.core.LearnedConversion
+import app.meltype.keyboard.core.coreDataDirectory
 import app.meltype.keyboard.dictionary.TypedReading
 import app.meltype.keyboard.dictionary.CoreUserDictionary
 import app.meltype.keyboard.dictionary.UserWord
 import app.meltype.keyboard.input.FlickSensitivity
 import app.meltype.keyboard.view.KeyboardHeight
 import app.meltype.keyboard.view.FlickAlignment
+import java.util.Date
 
 /** 設定、初期セットアップ、入力レイアウトの試し打ちを提供する。 */
 class MainActivity : Activity() {
     private val settings by lazy { Settings(this) }
     private val density by lazy { resources.displayMetrics.density }
     private fun dp(n: Int) = (n * density + .5f).toInt()
-    private enum class Page { HOME, LANGUAGES, GENERAL, CORRECTION, PRIVACY, EMOJI, DICTIONARY, WORD_EDIT }
+    private enum class Page { HOME, LANGUAGES, GENERAL, CORRECTION, PRIVACY, EMOJI, DICTIONARY, WORD_EDIT, TUNER }
     private var page = Page.HOME
     private var renderedPage: Page? = null
     private var renderedPane: ScrollView? = null
@@ -387,6 +393,7 @@ class MainActivity : Activity() {
             Page.EMOJI -> emoji(content)
             Page.DICTIONARY -> dictionary(content)
             Page.WORD_EDIT -> wordEditor(content)
+            Page.TUNER -> tuner(content)
         }
         return ScrollView(this).apply {
             isFillViewport = true
@@ -439,6 +446,10 @@ class MainActivity : Activity() {
         card(content) {
             entry("ユーザー辞書", "読みから変換する単語の一覧と登録", "✎",
                 selected = selected == Page.DICTIONARY || selected == Page.WORD_EDIT) { navigate(Page.DICTIONARY) }
+        }
+        card(content) {
+            entry("Tuner", "学習した変換の一覧と削除", "◐",
+                selected = selected == Page.TUNER) { navigate(Page.TUNER) }
         }
         card(content) {
             entry("PenType について", "ソースコード・著作権・同梱ライセンス", "ⓘ") {
@@ -585,6 +596,93 @@ class MainActivity : Activity() {
                 checked = settings.emojiEnabled,
                 onToggle = { settings.emojiEnabled = it })
         }
+    }
+
+    private fun tuner(content: LinearLayout) {
+        title(content, "Tuner")
+        val coreConfig = CoreConfig(coreDataDirectory(this))
+        card(content) {
+            entry("ユーザー学習を使う", "選び直した変換を覚えて、次から最初の候補にする",
+                checked = coreConfig.boolean(CoreConfig.LEARNING_ENABLED) ?: true,
+                onToggle = { coreConfig.set(CoreConfig.LEARNING_ENABLED, it); render() })
+        }
+        // 読めなければ entries が null で、一覧の代わりに理由を出す
+        val listed = CoreLearning.list(this)
+        val entries = listed.entries
+        card(content, "学習の状況") {
+            if (entries == null) {
+                addView(text(listed.error ?: CoreLearning.UNAVAILABLE, 14f, muted = true).apply {
+                    setPadding(dp(18), dp(18), dp(18), dp(18))
+                })
+            } else {
+                val pending = entries.count { !it.active }
+                val lastUsed = entries.maxOfOrNull { it.usedMillis } ?: 0L
+                entry("学習した変換", "${entries.size}件")
+                if (pending > 0) {
+                    divider()
+                    entry("2回目を待っている", "${pending}件")
+                }
+                if (lastUsed > 0) {
+                    divider()
+                    entry("最終学習", formatDateTime(lastUsed))
+                }
+            }
+        }
+        card(content, "学習した変換") {
+            val empty = when {
+                entries == null -> listed.error ?: CoreLearning.UNAVAILABLE
+                entries.isEmpty() -> "学習した変換はありません"
+                else -> null
+            }
+            if (empty != null) addView(text(empty, 14f, muted = true).apply {
+                setPadding(dp(18), dp(18), dp(18), dp(18))
+            })
+            // デスクトップの設定画面と同じく、新しく使ったものから
+            entries.orEmpty().take(100).forEachIndexed { index, learned ->
+                if (index > 0) divider()
+                entry(learned.text,
+                    learned.reading + if (learned.active) "" else "・2回目を待っている") {
+                    confirmForget(learned)
+                }
+            }
+            if ((entries?.size ?: 0) > 100) {
+                divider()
+                addView(text("新しい100件まで表示しています", 13f, muted = true).apply {
+                    setPadding(dp(18), dp(12), dp(18), dp(12))
+                })
+            }
+        }
+        if (!entries.isNullOrEmpty()) {
+            button(content, "学習した変換をすべて消す") {
+                AlertDialog.Builder(this)
+                    .setTitle("学習した変換をすべて消す")
+                    .setMessage("選び直した変換の学習をすべて消しますか？英字・かなの学習や予測変換の語句は残ります。")
+                    .setPositiveButton("すべて消す") { _, _ ->
+                        CoreLearning.clear(this)
+                        render()
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            }
+        }
+        hint(content, "学習データはこの端末の中だけに保存され、ほかの端末やクラウドには送りません。パスワード欄では学習しません。")
+    }
+
+    private fun confirmForget(learned: LearnedConversion) {
+        AlertDialog.Builder(this)
+            .setTitle("学習した変換を忘れる")
+            .setMessage("「${learned.reading} → ${learned.text}」を忘れますか？次から最初の候補にはなりません。")
+            .setPositiveButton("忘れる") { _, _ ->
+                CoreLearning.forget(this, learned.reading)
+                render()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun formatDateTime(millis: Long): String {
+        val date = Date(millis)
+        return DateFormat.getDateFormat(this).format(date) + " " + DateFormat.getTimeFormat(this).format(date)
     }
 
     private fun dictionary(content: LinearLayout) {

@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Meltype.Composition;
 using Meltype.Detection;
+using Meltype.Ime;
 using Meltype.Learning;
 
 namespace Meltype.Config;
@@ -75,3 +76,9 @@ internal sealed partial class KeyCountJsonContext : JsonSerializerContext;
 [JsonSerializable(typeof(Dictionary.UserDictionaryRequest))]
 [JsonSerializable(typeof(Dictionary.UserDictionaryResponse))]
 internal sealed partial class UserDictionaryJsonContext : JsonSerializerContext;
+
+/// <summary>学習データの一覧・忘れる・すべて消す (Android の設定画面の Tuner。<see cref="Ime.LearningRequests"/>) の JSON の受け渡し。</summary>
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(LearningRequest))]
+[JsonSerializable(typeof(LearningResponse))]
+internal sealed partial class LearningRequestsJsonContext : JsonSerializerContext;

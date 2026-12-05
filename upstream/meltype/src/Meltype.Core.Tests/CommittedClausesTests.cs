@@ -50,6 +50,7 @@ internal static class CommittedClausesTests
         // ライブ変換の文字は学習で選び直した後 (暑い) だが、変換エンジンの答え (熱い) は元のまま残す
         var history = new ConversionHistory(null);
         history.Remember("あつい", "暑い");
+        history.Remember("あつい", "暑い");
         var (state, env) = Composing("atsui", liveConversion: true, new AtsuiConverter(), new CompositionServices { History = history });
         Press(state, env, VirtualKeys.F6);
         Assert.Equal("あつい|熱い|あつい", Joined(CompositionCommit.CommittedClauses(Scene(state), env)));
@@ -87,12 +88,17 @@ internal static class CommittedClausesTests
     public static void WholeKanaOfOneClause_IsLearnedInThatForm()
     {
         // #1570: 入力全体を F6・F7 でかなにして確定したら、文節が 1 つなら候補からかなを選んだのと同じく覚える
+        // 選び直した変換は 2 回選んで初めて有効になるので、2 回かなにして確定する
         foreach (var (key, kana) in new[] { (VirtualKeys.F6, "いって"), (VirtualKeys.F7, "イッテ") })
         {
             var history = new ConversionHistory(null);
-            var (state, env) = Composing("itte", liveConversion: true, new ItteConverter(), new CompositionServices { History = history });
-            Press(state, env, key);
-            Press(state, env, VirtualKeys.Return, '\r');
+            for (var round = 0; round < 2; round++)
+            {
+                var (state, env) = Composing("itte", liveConversion: true, new ItteConverter(), new CompositionServices { History = history });
+                Press(state, env, key);
+                Press(state, env, VirtualKeys.Return, '\r');
+                if (round == 0) Assert.True(history.Get("いって") is null, "1 回ではまだ最初の候補にならない");
+            }
             Assert.Equal(kana, history.Get("いって"), kana);
         }
     }
@@ -101,13 +107,18 @@ internal static class CommittedClausesTests
     public static void WholeKanaAfterSpaceConversion_IsLearned()
     {
         // Space で変換して見せた文節を F6 にしたときも、ライブ変換の ON・OFF によらず覚える (変換を抜けた LeftConversion の文節)
+        // 選び直した変換は 2 回選んで初めて有効になるので、2 回かなにして確定する
         foreach (var live in new[] { true, false })
         {
             var history = new ConversionHistory(null);
-            var (state, env) = Composing("itte", liveConversion: live, new ItteConverter(), new CompositionServices { History = history });
-            Press(state, env, VirtualKeys.Space, ' ');
-            Press(state, env, VirtualKeys.F6);
-            Press(state, env, VirtualKeys.Return, '\r');
+            for (var round = 0; round < 2; round++)
+            {
+                var (state, env) = Composing("itte", liveConversion: live, new ItteConverter(), new CompositionServices { History = history });
+                Press(state, env, VirtualKeys.Space, ' ');
+                Press(state, env, VirtualKeys.F6);
+                Press(state, env, VirtualKeys.Return, '\r');
+                if (round == 0) Assert.True(history.Get("いって") is null, "1 回ではまだ最初の候補にならない");
+            }
             Assert.Equal("いって", history.Get("いって"), live ? "ライブ変換 ON" : "ライブ変換 OFF");
         }
     }
