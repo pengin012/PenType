@@ -44,12 +44,30 @@ internal sealed class UiAutomation
     private const int ConnectionTimeoutMs = 500, TransactionTimeoutMs = 2000;
 
     private readonly IUIAutomation _automation;
+    private readonly IUIAutomationCacheRequest? _focusCache;
+    private readonly IUIAutomationCacheRequest? _passwordCache;
 
     public UiAutomation()
     {
         var type = Type.GetTypeFromCLSID(ClsidCUIAutomation, throwOnError: true)!;
         _automation = (IUIAutomation)Activator.CreateInstance(type)!;
         SetTimeouts(_automation);
+        _focusCache = CreateCacheRequest(
+            BoundingRectangleProperty, ProcessIdProperty, ControlTypeProperty, NameProperty,
+            NativeWindowHandleProperty, IsKeyboardFocusableProperty, ClassNameProperty,
+            IsPasswordProperty, IsValuePatternAvailableProperty, IsTextPatternAvailableProperty,
+            ValueIsReadOnlyProperty);
+        _passwordCache = CreateCacheRequest(IsPasswordProperty);
+    }
+
+    private IUIAutomationCacheRequest? CreateCacheRequest(params int[] properties)
+    {
+        if (_automation.CreateCacheRequest(out var request) < 0 || request is null) return null;
+        foreach (var property in properties)
+        {
+            if (request.AddProperty(property) < 0) return null;
+        }
+        return request;
     }
 
     private static unsafe IntPtr VTable(IntPtr instance, int slot) =>
@@ -85,6 +103,22 @@ internal sealed class UiAutomation
         return hr >= 0 && element is not null ? new Element(element) : null;
     }
 
+    /// <summary>フォーカスのある要素を、Inspect で使うプロパティごと 1 回の COM 呼び出しで取る。</summary>
+    public Element? FocusedCached()
+    {
+        if (_focusCache is null) return Focused();
+        var hr = _automation.GetFocusedElementBuildCache(_focusCache, out var element);
+        return hr >= 0 && element is not null ? new Element(element, cached: true) : null;
+    }
+
+    /// <summary>フォーカスのある要素を、IsPassword プロパティだけ先読みして 1 回の COM 呼び出しで取る。</summary>
+    public Element? FocusedWithPassword()
+    {
+        if (_passwordCache is null) return Focused();
+        var hr = _automation.GetFocusedElementBuildCache(_passwordCache, out var element);
+        return hr >= 0 && element is not null ? new Element(element, cachedPasswordOnly: true) : null;
+    }
+
     /// <summary>画面全体 (デスクトップ) の要素。自己診断用。</summary>
     public Element? Root()
     {
@@ -111,10 +145,24 @@ internal sealed class UiAutomation
     public sealed class Element
     {
         private readonly IUIAutomationElement _element;
+        private readonly bool _cached;
+        private readonly bool _cachedPasswordOnly;
 
-        internal Element(IUIAutomationElement element) => _element = element;
+        internal Element(IUIAutomationElement element, bool cached = false, bool cachedPasswordOnly = false)
+        {
+            _element = element;
+            _cached = cached;
+            _cachedPasswordOnly = cachedPasswordOnly;
+        }
 
-        private object? Get(int property) => _element.GetCurrentPropertyValue(property, out var value) >= 0 ? value : null;
+        private object? Get(int property)
+        {
+            var useCache = _cached && property != ValueValueProperty || _cachedPasswordOnly && property == IsPasswordProperty;
+            var hr = useCache
+                ? _element.GetCachedPropertyValue(property, out var value)
+                : _element.GetCurrentPropertyValue(property, out value);
+            return hr >= 0 ? value : null;
+        }
 
         public int ControlType => Get(ControlTypeProperty) is int type ? type : 0;
         public int ProcessId => Get(ProcessIdProperty) is int process ? process : 0;
@@ -226,8 +274,11 @@ internal sealed class UiAutomation
                 ? new Rectangle((int)r[0], (int)r[1], (int)r[2], (int)r[3])
                 : null;
 
-        /// <summary>テキストのキャレット (選択範囲) の前後の文字列 (それぞれ最大 count 文字)。テキストパターンが無ければ null。</summary>
-        public (string? Before, string? After)? Surrounding(int count)
+        /// <summary>
+        /// キャレット (選択範囲) の前後 (前 beforeCount 文字・後ろ afterCount 文字) と選択文字列を、1 回の TextPattern・GetSelection で読む。
+        /// テキストパターンが無ければ null。
+        /// </summary>
+        public (string? Before, string? After, string? Selection)? ReadSurrounding(int beforeCount, int afterCount)
         {
             if (_element.GetCurrentPattern(TextPatternId, out var patternObject) < 0 || patternObject is not IUIAutomationTextPattern pattern) return null;
             if (pattern.GetSelection(out var ranges) < 0 || ranges is null) return null;
@@ -235,15 +286,28 @@ internal sealed class UiAutomation
 
             selection.Clone(out var before);
             before.MoveEndpointByRange(EndpointEnd, before, EndpointStart);
-            before.MoveEndpointByUnit(EndpointStart, TextUnitCharacter, -count, out _);
-            before.GetText(count * 2, out var beforeText);
+            before.MoveEndpointByUnit(EndpointStart, TextUnitCharacter, -beforeCount, out _);
+            before.GetText(beforeCount * 2, out var beforeText);
 
             selection.Clone(out var after);
             after.MoveEndpointByRange(EndpointStart, after, EndpointEnd);
-            after.MoveEndpointByUnit(EndpointEnd, TextUnitCharacter, count, out _);
-            after.GetText(count * 2, out var afterText);
-            return (beforeText, afterText);
+            after.MoveEndpointByUnit(EndpointEnd, TextUnitCharacter, afterCount, out _);
+            after.GetText(afterCount * 2, out var afterText);
+
+            string? selectedText = null;
+            if (length == 1)
+            {
+                // 長文の誤選択を再変換に渡さない。超過を検知するため取得は上限 + 1 文字 (SelectedText と同じ)。
+                const int limit = 128;
+                if (selection.GetText(limit + 1, out var text) >= 0 && !string.IsNullOrEmpty(text) && text.Length <= limit)
+                    selectedText = text;
+            }
+            return (beforeText, afterText, selectedText);
         }
+
+        /// <summary>テキストのキャレット (選択範囲) の前後の文字列 (それぞれ最大 count 文字)。テキストパターンが無ければ null。</summary>
+        public (string? Before, string? After)? Surrounding(int count) =>
+            ReadSurrounding(count, count) is { } r ? (r.Before, r.After) : null;
 
         /// <summary>
         /// キャレット (入力位置) の画面上の四角形 (幅 1)。テキストパターンで取れなければ null。
@@ -297,7 +361,7 @@ internal sealed class UiAutomation
         [PreserveSig] int GetRootElementBuildCache();
         [PreserveSig] int ElementFromHandleBuildCache();
         [PreserveSig] int ElementFromPointBuildCache();
-        [PreserveSig] int GetFocusedElementBuildCache();
+        [PreserveSig] int GetFocusedElementBuildCache(IUIAutomationCacheRequest cacheRequest, out IUIAutomationElement? element);
         [PreserveSig] int CreateTreeWalker();
         [PreserveSig] int get_ControlViewWalker();
         [PreserveSig] int get_ContentViewWalker();
@@ -305,10 +369,17 @@ internal sealed class UiAutomation
         [PreserveSig] int get_RawViewCondition();
         [PreserveSig] int get_ControlViewCondition();
         [PreserveSig] int get_ContentViewCondition();
-        [PreserveSig] int CreateCacheRequest();
+        [PreserveSig] int CreateCacheRequest(out IUIAutomationCacheRequest? cacheRequest);
         [PreserveSig] int CreateTrueCondition();
         [PreserveSig] int CreateFalseCondition();
         [PreserveSig] int CreatePropertyCondition(int propertyId, [MarshalAs(UnmanagedType.Struct)] object value, out IUIAutomationCondition? condition);
+    }
+
+    [ComImport, Guid("B32A92B5-BC25-4078-9C08-D7EE95C48E03"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IUIAutomationCacheRequest
+    {
+        [PreserveSig] int AddProperty(int propertyId);
+        [PreserveSig] int AddPattern(int patternId);
     }
 
     [ComImport, Guid("352FFBA8-0973-437C-A61F-F64CAFD81DF9"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -326,7 +397,7 @@ internal sealed class UiAutomation
         [PreserveSig] int BuildUpdatedCache();
         [PreserveSig] int GetCurrentPropertyValue(int propertyId, [MarshalAs(UnmanagedType.Struct)] out object? value);
         [PreserveSig] int GetCurrentPropertyValueEx();
-        [PreserveSig] int GetCachedPropertyValue();
+        [PreserveSig] int GetCachedPropertyValue(int propertyId, [MarshalAs(UnmanagedType.Struct)] out object? value);
         [PreserveSig] int GetCachedPropertyValueEx();
         [PreserveSig] int GetCurrentPatternAs();
         [PreserveSig] int GetCachedPatternAs();

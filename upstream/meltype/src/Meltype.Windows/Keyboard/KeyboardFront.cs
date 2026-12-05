@@ -311,7 +311,9 @@ internal sealed class KeyboardFront : IImeEnvironment, IDisposable
     {
         if (input.Caret is { } caret)
         {
-            Send(new ImeEvent.CaretMoved(caret), readField: !caretFollows);
+            // 通常のアプリへ通したキーの通知 (FocusEntered/FocusLeft でない CaretMoved) では、定型文もコード/ターミナル判定も不要なら UIA の周辺読み取りを省く
+            var readText = !caretFollows && NeedsTextForCaretMove(caret);
+            Send(new ImeEvent.CaretMoved(caret), readField: !caretFollows, readText: readText);
             return;
         }
         if (input.Notice && input.Event is { } pressed)
@@ -379,9 +381,9 @@ internal sealed class KeyboardFront : IImeEnvironment, IDisposable
     }
 
     /// <summary>出来事を送り、返ってきた確定・表示・入力モードを反映する。</summary>
-    private ImeOutput Send(ImeEvent e, bool apply = true, bool readField = true)
+    private ImeOutput Send(ImeEvent e, bool apply = true, bool readField = true, bool readText = true)
     {
-        var output = _host.Handle(e with { Instance = Instance, Field = readField ? Field() : null });
+        var output = _host.Handle(e with { Instance = Instance, Field = readField ? Field(readText) : null });
         var wasMode = _state.LanguageMode;
         _state = output.State;
         _stale = false;
@@ -439,22 +441,30 @@ internal sealed class KeyboardFront : IImeEnvironment, IDisposable
     /// 入力欄の事実。フォーカスを調べている最中なら、調べ終わるのを少し待つ。入力欄の文字は、UI Automation で読めたときだけ。
     /// 管理者として動くアプリ (UIPI) には SendInput が届かず、Meltype 自身の画面 (横取りしない所) には送らないので、文字を送れない所とする。
     /// </summary>
-    private ImeField Field()
+    private ImeField Field(bool readText = true)
     {
         // 変換中の文字は Meltype の変換ボックスにあり、アプリの入力欄の文字は変わらないので、変換を始めたときに読んだものを使う
         if (_composing && _fieldAtComposition is { } atComposition) return atComposition with { Composing = true };
-        _fieldAtComposition = ReadFacts();
-        return _fieldAtComposition;
+        var facts = ReadFacts(readText);
+        if (readText) _fieldAtComposition = facts;
+        return facts;
     }
 
     private ImeField? _fieldAtComposition;
 
-    private ImeField ReadFacts()
+    private bool NeedsTextForCaretMove(ImeCaret caret)
+    {
+        if (caret.FocusEntered || caret.FocusLeft) return true;
+        var focus = _composition.Focus.Current;
+        return _host.NeedsCaretSurroundingText(_foreground.Current.ProcessName, new ImeElement(focus.Name, focus.ClassName));
+    }
+
+    private ImeField ReadFacts(bool readText = true)
     {
         var app = _foreground.Current;
         var text = _composition.Focus.CanCaptureWaiting();
         var focus = _composition.Focus.Current;
-        var (before, after, selection) = _composition.Focus.ReadField(50);
+        var (before, after, selection) = readText ? _composition.Focus.ReadField(50) : (null, null, null);
         var traits = new List<ImeTrait>();
         if (focus.IsPassword) traits.Add(ImeTrait.Password);
         if (!text) traits.Add(ImeTrait.NonText);

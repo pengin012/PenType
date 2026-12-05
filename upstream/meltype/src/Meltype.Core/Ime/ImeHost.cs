@@ -98,6 +98,15 @@ public sealed class ImeHost
         _sessions.Clear();
     }
 
+    /// <summary>
+    /// 通常のキー通過に伴う CaretMoved で、キャレット周辺の文字列 (Before/After/Selection) の読み取りが必要か。
+    /// コード入力欄・ターミナル (パスワードプロンプト検出を含む) 以外で、定型文も無ければ省略できる。
+    /// </summary>
+    public bool NeedsCaretSurroundingText(string? app, ImeElement? element) =>
+        _environment.Snippets.Count > 0 || string.IsNullOrEmpty(app) ||
+        _settings().ProfileFor(app) == AppProfile.Code ||
+        LineContext.ClassifyFocus(app, element) == CodeFocus.Terminal;
+
     public ImeOutput Handle(ImeEvent e)
     {
         var output = Respond(e);

@@ -21,6 +21,7 @@ public sealed class FocusInspector : IDisposable
 {
     private readonly BlockingCollection<Action> _work = new();
     private readonly Thread _thread;
+    private readonly object _resolveGate = new();
     private long _focusSequence;
     private long _resolvedSequence = -1;
     private sealed record FocusState(FocusInfo Info, IntPtr AffinityWindow = default);
@@ -98,8 +99,7 @@ public sealed class FocusInspector : IDisposable
         var moved = Interlocked.Read(ref _resolvedSequence) != sequence && Interlocked.Read(ref _gaveUpSequence) != sequence &&
             Environment.TickCount64 - Interlocked.Read(ref _foregroundChangedAt) < 500;
         if (!moved && (!last.IsTextInput || last.IsPassword || Native.GetForegroundWindow() != _inspectedForeground)) waitMs = 0;
-        var deadline = Environment.TickCount64 + waitMs;
-        while (Interlocked.Read(ref _resolvedSequence) != Interlocked.Read(ref _focusSequence) && Environment.TickCount64 < deadline) Thread.Sleep(5);
+        WaitForResolve(waitMs);
         if (moved && Interlocked.Read(ref _resolvedSequence) != sequence) Interlocked.Exchange(ref _gaveUpSequence, sequence);
         // 調べ終わらなかったときに直前の結果を使うのは、前面のウィンドウが同じときだけ (別のアプリのパスワード欄などに移った直後は使わない)。
         if (Interlocked.Read(ref _resolvedSequence) != Interlocked.Read(ref _focusSequence) && Native.GetForegroundWindow() != _inspectedForeground) return false;
@@ -159,8 +159,7 @@ public sealed class FocusInspector : IDisposable
         Interlocked.Exchange(ref _lastRecheck, now);
         Interlocked.Exchange(ref _lastRecheckForeground, foreground.ToInt64());
         Invalidate();
-        var deadline = now + waitMs;
-        while (Interlocked.Read(ref _resolvedSequence) != Interlocked.Read(ref _focusSequence) && Environment.TickCount64 < deadline) Thread.Sleep(5);
+        WaitForResolve(waitMs);
         return CanCapture;
     }
 
@@ -194,10 +193,25 @@ public sealed class FocusInspector : IDisposable
         // このキーで RecheckStale がもう調べ直していたら (ブラウザー・LINE)、もう一度は待たない
         if (Interlocked.Read(ref _lastRecheckForeground) == foreground.ToInt64() && now - Interlocked.Read(ref _lastRecheck) < 200) return CanCapture;
         Invalidate();
-        var deadline = now + waitMs;
-        while (Interlocked.Read(ref _resolvedSequence) != Interlocked.Read(ref _focusSequence) && Environment.TickCount64 < deadline) Thread.Sleep(5);
+        WaitForResolve(waitMs);
         waitedMs = Environment.TickCount64 - now;
         return CanCapture;
+    }
+
+    /// <summary>フォーカスの調査が終わるのを最大 waitMs 待つ (Thread.Sleep の 15.6ms 刻みを避け、完了通知で即座に起きる)。</summary>
+    private void WaitForResolve(int waitMs)
+    {
+        if (waitMs <= 0 || Interlocked.Read(ref _resolvedSequence) == Interlocked.Read(ref _focusSequence)) return;
+        var deadline = Environment.TickCount64 + waitMs;
+        lock (_resolveGate)
+        {
+            while (Interlocked.Read(ref _resolvedSequence) != Interlocked.Read(ref _focusSequence))
+            {
+                var remaining = (int)(deadline - Environment.TickCount64);
+                if (remaining <= 0) break;
+                Monitor.Wait(_resolveGate, remaining);
+            }
+        }
     }
 
     /// <summary>入力欄を見た前面のウィンドウを覚える (このクラスのスレッドから呼ばれる)。多くなったら古いものから忘れる。</summary>
@@ -240,10 +254,10 @@ public sealed class FocusInspector : IDisposable
                     var failure = "";
                     try
                     {
-                        if (Automation()?.Focused() is not { } element) failure = "フォーカスのある要素が無い";
+                        if (Automation()?.FocusedWithPassword() is not { } element) failure = "フォーカスのある要素が無い";
                         else if (element.IsPassword) failure = "パスワード欄";
-                        else if (element.Surrounding(4000) is not { } surrounding) failure = "TextPattern で読めない";
-                        else result = (surrounding.Before, surrounding.After is { Length: > 20 } after ? after[..20] : surrounding.After, element.SelectedText(out _));
+                        else if (element.ReadSurrounding(4000, 20) is not { } surrounding) failure = "TextPattern で読めない";
+                        else result = (surrounding.Before, surrounding.After is { Length: > 20 } after ? after[..20] : surrounding.After, surrounding.Selection);
                     }
                     catch (Exception ex)
                     {
@@ -290,7 +304,7 @@ public sealed class FocusInspector : IDisposable
             {
                 // UI Automation で取れなければ、ウィンドウのキャレット (MSAA の OBJID_CARET) を見る。Chrome は、Google ドキュメントのように
                 // 入力位置を UI Automation で返さない編集画面でも、こちらでは返すことがある (拡大鏡などが使っている。issue #128)。
-                if (Automation()?.Focused() is { IsPassword: false } element) result = element.CaretBounds() ?? AccessibleCaretBounds();
+                if (Automation()?.FocusedWithPassword() is { IsPassword: false } element) result = element.CaretBounds() ?? AccessibleCaretBounds();
             }
             finally
             {
@@ -354,7 +368,11 @@ public sealed class FocusInspector : IDisposable
     {
         _state = new FocusState(info, affinityWindow);
         // 調べている間にまたフォーカスが変わっていたら、この結果は採用しない (次の要求で調べ直す)。
-        if (sequence == Interlocked.Read(ref _focusSequence)) Interlocked.Exchange(ref _resolvedSequence, sequence);
+        if (sequence == Interlocked.Read(ref _focusSequence))
+        {
+            Interlocked.Exchange(ref _resolvedSequence, sequence);
+            lock (_resolveGate) Monitor.PulseAll(_resolveGate);
+        }
 
         // 変換中に入力先がパスワード欄・入力欄でない所に変わったら、変換中の内容を捨てさせる (移った先に入らないように)。
         // UI Automation で調べられなかっただけ (確認できない・フォーカスなし) のときは捨てない。
@@ -446,13 +464,15 @@ public sealed class FocusInspector : IDisposable
             // Meltype 自身の画面 (設定のドロップダウンなど) には UI Automation で問い合わせない。
             // 自分の UI スレッドに問い合わせが割り込むと、開いているドロップダウンが閉じてしまう。
             if (Input.ForegroundTracker.IsOwnWindow(Native.GetForegroundWindow())) return new FocusInfo(false, false, null, "Meltype の画面");
-            var element = Automation()?.Focused();
+            var element = Automation()?.FocusedCached();
             if (element is null) return new FocusInfo(false, false, null, "フォーカスなし");
             // クリックで調べ始めたときは、フォーカスがまだ前の欄にあることがあるので、UI Automation で取った欄の窓で見る
             if (Input.ForegroundTracker.TypingAllowedWindows.ContainsKey(_inspectedForeground) &&
                 Input.ForegroundTracker.DirectInputControls.ContainsKey(new IntPtr(element.NativeWindowHandle))) return new FocusInfo(false, false, null, "Meltype の画面 (横取りしない欄)");
             var type = element.ControlType;
-            var description = $"{ControlTypeName(type)} \"{TrimElementName(element.Name)}\" ({element.ClassName})";
+            var name = element.Name;
+            var className = element.ClassName;
+            var description = $"{ControlTypeName(type)} \"{TrimElementName(name)}\" ({className})";
             if (element.IsPassword) return new FocusInfo(true, true, element.Bounds, description);
 
             var editable = false;
@@ -465,7 +485,7 @@ public sealed class FocusInspector : IDisposable
                 // 選ぶだけのドロップダウン (設定画面の はい/いいえ など) は文字を打つ欄ではない。打ち込める ComboBox だけ。
                 editable = element.HasValuePattern && !element.IsReadOnly;
             }
-            else if (IsSuggestionRow(element.ClassName))
+            else if (IsSuggestionRow(className))
             {
                 // 入力欄の候補の一覧 (Discord の @メンション・#チャンネルの候補、Vivaldi の検索欄・アドレスバーの候補、
                 // Chrome・Edge・Vivaldi のフォームの自動入力の候補 PopupRowContentView)。
@@ -473,7 +493,7 @@ public sealed class FocusInspector : IDisposable
                 // (Vivaldi の金額の欄で 25000 と打つと、候補が出ていて最初の 2 が変換ボックスを通らずに消えていた)。
                 editable = true;
             }
-            else if (KeepsPreviousTextInput(type, element.Name, element.ClassName, _info, _inspectedForegroundBefore == _inspectedForeground, _inspectedAt - _inspectedAtBefore))
+            else if (KeepsPreviousTextInput(type, name, className, _info, _inspectedForegroundBefore == _inspectedForeground, _inspectedAt - _inspectedAtBefore))
             {
                 // 自動入力の候補を閉じた直後に一瞬フォーカスが来る、種類も名前も無い要素。
                 editable = true;
@@ -484,7 +504,7 @@ public sealed class FocusInspector : IDisposable
                 // Windows Terminal などは Edit ではなく TextPattern を持つ独自コントロール。
                 editable = true;
             }
-            else if (type == ControlTypeGroup && element.IsKeyboardFocusable && LooksLikeInputClass(element.ClassName))
+            else if (type == ControlTypeGroup && element.IsKeyboardFocusable && LooksLikeInputClass(className))
             {
                 // Web アプリの独自の入力欄 (Chatwork の検索欄: Group "チャット名、メッセージ内容を検索" (… inputLong))。
                 // UI Automation では Group で、ValuePattern も TextPattern も IAccessible2 の EDITABLE も持たないが、クラス名が入力欄 (issue #70)
@@ -504,7 +524,7 @@ public sealed class FocusInspector : IDisposable
             // (サクラエディタなど、独自の編集画面を持つ Win32 のアプリ)。
             // ただし一覧・ツリーの行 (Outlook のメール一覧の LeafRow など) は、キャレットがあっても入力欄ではない。
             // 入力欄とみなすと、フォルダを開いたときに Outlook が固まって落ちていた (#1226)。
-            if (!editable && !IsListRow(type, element.ClassName) && HasCaret())
+            if (!editable && !IsListRow(type, className) && HasCaret())
             {
                 editable = true;
                 description += " (キャレットあり)";
@@ -512,7 +532,7 @@ public sealed class FocusInspector : IDisposable
             // 画面をすべて自分で描くエディター (Zed・LibreOffice) は、UI Automation でもキャレットでも入力欄と分からない (issue #75, #228)。
             // フォーカスがウィンドウそのものにあるときは編集画面とみなす。Zed は「コード」の種類なので、変換ボックスを開くのは
             // コメント・文字列の中か、半角/全角 で日本語にした行だけ (ほかの所のキーは今までどおりそのまま通す)。
-            if (!editable && element.ClassName is { } windowClass && EditorWindowClasses.Contains(windowClass))
+            if (!editable && className is { Length: > 0 } windowClass && EditorWindowClasses.Contains(windowClass))
             {
                 editable = true;
                 description += " (エディターの画面)";
@@ -524,7 +544,7 @@ public sealed class FocusInspector : IDisposable
                 description += " (ウィンドウを入力欄とみなすアプリ)";
             }
             // Affinity はキャンバスを照合し、文字編集中の IME 応答で確認する (issue #289)。
-            if (!editable && IsAffinityCanvasCandidate(ForegroundProcessName?.Invoke(), type, element.ClassName))
+            if (!editable && IsAffinityCanvasCandidate(ForegroundProcessName?.Invoke(), type, className))
             {
                 // 0 は Affinity の追加確認なしを表す。
                 var window = element.NativeWindowHandle;
@@ -535,7 +555,7 @@ public sealed class FocusInspector : IDisposable
                     description += " (Affinity のキャンバス)";
                 }
             }
-            return new FocusInfo(editable, false, element.Bounds, description, element.Name, element.ClassName ?? "");
+            return new FocusInfo(editable, false, element.Bounds, description, name, className ?? "");
         }
         catch (Exception ex)
         {

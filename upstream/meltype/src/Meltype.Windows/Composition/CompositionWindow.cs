@@ -54,20 +54,29 @@ internal sealed class CompositionWindow : PopupForm
     }
 
 
+    private static bool? _cachedLightTheme;
+    private static long _lightThemeCheckedMs = long.MinValue / 2;
+    private const long LightThemeCacheMs = 2000;
+
     /// <summary>
     /// Windows の「既定のアプリ モード」がライトか (HKCU\...\Themes\Personalize の AppsUseLightTheme)。読めなければ null。
+    /// 変換ボックスを開くたびにレジストリを開かないよう、短時間だけキャッシュする。
     /// </summary>
     public static bool? WindowsUsesLightTheme()
     {
+        var now = Environment.TickCount64;
+        if (now - _lightThemeCheckedMs < LightThemeCacheMs) return _cachedLightTheme;
         try
         {
             using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-            return key?.GetValue("AppsUseLightTheme") is int value ? value != 0 : null;
+            _cachedLightTheme = key?.GetValue("AppsUseLightTheme") is int value ? value != 0 : null;
         }
         catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException)
         {
-            return null;
+            _cachedLightTheme = null;
         }
+        _lightThemeCheckedMs = now;
+        return _cachedLightTheme;
     }
     private const string DefaultFamily = "Yu Gothic UI";
     private Font _textFont = new(DefaultFamily, 13F);
