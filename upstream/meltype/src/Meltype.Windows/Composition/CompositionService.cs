@@ -97,6 +97,8 @@ internal sealed class CompositionService : IDisposable
     {
         // 変換ボックスを出したまま確定して、続けて打っている (kyouha Space iitenki): 次に見せるときに、確定した分だけ右へずらす
         if (_window.Visible) _committedWhileVisible += text;
+        // 変換ボックスを出したまま続けて打つときも、確定した文字の計測結果は残さない
+        _window.ForgetMeasurements();
         EnsureSystemImeClosed();
         if (!paste)
         {

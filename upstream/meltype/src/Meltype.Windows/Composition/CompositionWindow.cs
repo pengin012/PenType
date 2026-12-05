@@ -136,6 +136,15 @@ internal sealed class CompositionWindow : PopupForm
         _candidateFont = new Font(_family, 11F * _scale * _monitorScale);
         // 案内の文字は小さくしすぎると読めないので、縮めるのは少しだけ
         _hintFont = new Font(_family, 8.5F * Math.Max(_scale, 0.9F) * _monitorScale);
+        ForgetMeasurements();
+    }
+
+    /// <summary>
+    /// 文字幅の計測結果を捨てる。キャッシュのキーは打った文字や候補の全文なので、今の変換の間だけ使い回し、
+    /// 確定・キャンセル・入力先の切り替え (変換ボックスを隠す) のたびに捨てて、過去の入力を持ち続けない。
+    /// </summary>
+    public void ForgetMeasurements()
+    {
         _widthCache.Clear();
         _measuredView = null;
     }
@@ -313,6 +322,7 @@ internal sealed class CompositionWindow : PopupForm
     {
         base.OnVisibleChanged(e);
         if (Visible) return;
+        ForgetMeasurements();
         _meaningTimer.Stop();
         _meaningKey = null;
         _meaningPopup?.Hide();
