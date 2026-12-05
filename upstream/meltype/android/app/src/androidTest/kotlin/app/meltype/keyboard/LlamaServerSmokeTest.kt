@@ -3,9 +3,16 @@
 package app.meltype.keyboard
 
 import androidx.test.platform.app.InstrumentationRegistry
+import app.meltype.keyboard.core.NativeApi
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.file.Files
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /**
@@ -16,6 +23,29 @@ import java.util.concurrent.TimeUnit
  * GGUF を使った変換そのものは、このテストでは確かめない (実機での確認が必要)。
  */
 class LlamaServerSmokeTest {
+    @Test fun nativeCoreImportsAndVerifiesModelChecksum() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = Files.createTempDirectory(context.cacheDir.toPath(), "zenzai-test-").toFile()
+        try {
+            // Header-only fixture exercises the importer and SHA-256 without distributing model weights.
+            val bytes = ByteBuffer.allocate(24).order(ByteOrder.LITTLE_ENDIAN)
+                .put("GGUF".encodeToByteArray()).putInt(3).putLong(1).putLong(0).array()
+            val fixture = File(directory, "fixture.gguf").apply { writeBytes(bytes) }
+            val sha256 = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+            fun request(json: JSONObject): JSONObject = JSONObject(checkNotNull(NativeApi.modelLibrary(
+                directory.absolutePath.encodeToByteArray(), json.toString().encodeToByteArray(),
+            )).decodeToString())
+            val imported = request(JSONObject().put("op", "import").put("path", fixture.absolutePath)
+                .put("name", "fixture").put("sha256", sha256))
+            val model = imported.getJSONObject("imported")
+            assertEquals(sha256, model.getString("sha256"))
+            val verify = request(JSONObject().put("op", "verify").put("id", model.getString("id")))
+            assertTrue(verify.getBoolean("verified"))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test fun serverBinaryRunsFromNativeLibraryDir() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val server = File(context.applicationInfo.nativeLibraryDir, "libllama-server.so")

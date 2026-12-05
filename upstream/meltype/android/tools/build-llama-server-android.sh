@@ -42,16 +42,15 @@ fi
 # GGML_BACKEND_DL は切る (CPU の計算部分を .so で分けると、入れるものが増える)。
 # 16 KiB のページで動くよう、リンク時の最大ページサイズを明示する (NDK 28 の既定も 16 KiB だが、CI の check-apk-16k.ts が APK で確かめる)。
 CPUS="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)"
-for spec in "arm64-v8a:arm64-v8a" "x86_64:x86_64"; do
-  IFS=: read -r ABI ANDROID_ABI <<< "$spec"
+for spec in "arm64-v8a:ON" "x86_64:OFF"; do
+  IFS=: read -r ABI KLEIDIAI <<< "$spec"
   echo "Building llama-server for $ABI ..."
   out_build="$build-$ABI"
-  rm -rf "$out_build"
   cmake -S "$src" -B "$out_build" -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
-      -DANDROID_ABI="$ANDROID_ABI" -DANDROID_PLATFORM=android-28 \
+      -DANDROID_ABI="$ABI" -DANDROID_PLATFORM=android-26 \
       -DCMAKE_EXE_LINKER_FLAGS="-Wl,-z,max-page-size=16384" \
-      -DBUILD_SHARED_LIBS=OFF -DGGML_BACKEND_DL=OFF -DGGML_CPU_KLEIDIAI=ON -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_LLAMAFILE=OFF \
+      -DBUILD_SHARED_LIBS=OFF -DGGML_BACKEND_DL=OFF -DGGML_CPU_KLEIDIAI="$KLEIDIAI" -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_LLAMAFILE=OFF \
       -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF \
       -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF
   cmake --build "$out_build" --target llama-server --parallel "$CPUS"

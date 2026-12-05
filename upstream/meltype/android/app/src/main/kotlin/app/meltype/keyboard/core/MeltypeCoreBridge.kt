@@ -18,7 +18,7 @@ internal object NativeApi {
         System.loadLibrary("meltype_jni")
     }
 
-    external fun init(directoryUtf8: ByteArray, callbacks: CoreMozcCallbacks): Boolean
+    external fun init(directoryUtf8: ByteArray, callbacks: CoreMozcCallbacks, bundledServerUtf8: ByteArray?): Boolean
     /** meltype_ime_create */
     external fun create(): Long
     /** meltype_ime_destroy */
@@ -37,10 +37,10 @@ internal object NativeApi {
 internal class MeltypeCoreHost private constructor(private var host: Long) : AutoCloseable {
     companion object {
         /** Use an app-private directory (e.g. File(context.noBackupFilesDir, "meltype")). */
-        fun open(directory: File, callbacks: CoreMozcCallbacks): MeltypeCoreHost {
+        fun open(directory: File, callbacks: CoreMozcCallbacks, bundledServer: File?): MeltypeCoreHost {
             require(directory.isAbsolute) { "Expected a private absolute path" }
             check(directory.isDirectory || directory.mkdirs()) { "Cannot create Core data directory" }
-            check(NativeApi.init(directory.absolutePath.encodeToByteArray(), callbacks)) {
+            check(NativeApi.init(directory.absolutePath.encodeToByteArray(), callbacks, bundledServer?.absolutePath?.encodeToByteArray())) {
                 "Native Core initialization failed (or conflicting data directory)"
             }
             val ptr = NativeApi.create()

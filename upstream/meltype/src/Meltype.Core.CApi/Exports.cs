@@ -54,17 +54,14 @@ public static unsafe class Exports
     /// mozcRequest に渡し、答えの 1 行を受け取る。mozcRequest は変換のスレッドから呼ばれ、malloc した UTF-8 (失敗なら NULL) を返す。
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "meltype_android_init")]
-    public static int AndroidInit(delegate* unmanaged<byte*, byte*> mozcRequest)
+    public static int AndroidInit(delegate* unmanaged<byte*, byte*> mozcRequest, byte* bundledServerPath)
     {
         try
         {
             if (mozcRequest == null) return 0;
-            // Zenzai は設定「Zenzai を使う」で切り替える (Android は既定 OFF。設定アプリが初回に false を書く)。
-            // llama-server はアプリのデータフォルダーに展開するので、appDirectory にはデータフォルダーを渡す
-            // (Mozc はコールバックで使うので Mozc のヘルパーの場所は要らず、ZenzaiBundle は appDirectory/zenzai/ を同梱の場所にする)。
-            // モデルが無ければ ZenzaiConverter.IsInstalled が false で起動せず、作れないときは ZenzaiHolder が Mozc に切り替えるので、
-            // ここで作っておいても入力は止まらない。
-            Runtime.StartConverter(Config.AppPaths.DataDirectory, new CallbackMozcHelper(mozcRequest), enableZenzai: true);
+            var bundledServer = FromUtf8(bundledServerPath);
+            Runtime.StartConverter(Config.AppPaths.DataDirectory, new CallbackMozcHelper(mozcRequest),
+                enableZenzai: !string.IsNullOrEmpty(bundledServer), bundledServer: bundledServer);
             return 1;
         }
         catch (Exception ex)

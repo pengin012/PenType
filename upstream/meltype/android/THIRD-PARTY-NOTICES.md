@@ -91,3 +91,10 @@ authorization of the copyright holder.
 - 入手元: https://huggingface.co/Miwa-Keita/zenz-v3.2-xsmall-gguf
 - ライセンス: Apache License 2.0（Miwa-Keita）
 - 全文: アプリに入れている `LICENSE-zenz.txt` にある。
+
+
+## OpenSSL
+
+- 用途: Android の NativeAOT Core がモデルの SHA-256 照合とローカル変換の認証に使用します。
+- ライセンス: Apache License 2.0。全文は同梱の `LICENSE-openssl.txt` にあります。
+- 対応ソースとビルド: [OpenSSL](https://github.com/openssl/openssl) と `tools/build-openssl-android.sh` を参照してください。

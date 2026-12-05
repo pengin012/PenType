@@ -42,7 +42,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get -o Acquire::Retries=3 update
-          sudo apt-get -o Acquire::Retries=3 install -y patchelf curl git python3 build-essential
+          sudo apt-get -o Acquire::Retries=3 install -y patchelf curl git python3 build-essential cmake perl
           sdkmanager 'ndk;28.2.13676358'
       - name: Restore Mozc build outputs
         id: mozc-cache
@@ -69,6 +69,33 @@ jobs:
         env:
           ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/28.2.13676358
         run: bash android/tools/build-meltype-native.sh
+      - name: Cache Android llama-server
+        id: llama
+        uses: actions/cache@v4
+        with:
+          path: |
+            upstream/meltype/android/app/src/main/jniLibs/*/libllama-server.so
+            upstream/meltype/android/app/prebuilt/licenses/LICENSE-llama.cpp.txt
+            upstream/meltype/android/app/prebuilt/licenses/LICENSE-zenz.txt
+          key: pentype-llama-android-${{ runner.os }}-${{ hashFiles('upstream/meltype/native/zenzai/zenzai.env', 'upstream/meltype/android/tools/build-llama-server-android.sh', 'upstream/meltype/android/app/build.gradle.kts') }}
+      - name: Build llama-server for Android
+        if: steps.llama.outputs.cache-hit != 'true'
+        env:
+          ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/28.2.13676358
+        run: bash android/tools/build-llama-server-android.sh
+      - name: Cache Android OpenSSL
+        id: openssl
+        uses: actions/cache@v4
+        with:
+          path: |
+            upstream/meltype/android/app/src/main/jniLibs/*/*.so.pentype.so
+            upstream/meltype/android/app/prebuilt/licenses/LICENSE-openssl.txt
+          key: pentype-openssl-android-${{ runner.os }}-${{ hashFiles('upstream/meltype/android/tools/build-openssl-android.sh') }}
+      - name: Build OpenSSL for NativeAOT
+        if: steps.openssl.outputs.cache-hit != 'true'
+        env:
+          ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/28.2.13676358
+        run: bash android/tools/build-openssl-android.sh
       - name: Save NativeAOT debug symbols
         uses: actions/upload-artifact@v4
         with:
@@ -86,12 +113,20 @@ jobs:
           APK=android/app/build/outputs/apk/debug/app-debug.apk
           AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
           "$AAPT" dump badging "$APK" | grep -F "package: name='io.github.pengin012.pentype.debug'"
-          if "$AAPT" dump permissions "$APK" | grep -Fq 'android.permission.INTERNET'; then
-            echo '予期しないネットワーク権限があります' >&2
+          expected="$(printf '%s\n' android.permission.INTERNET android.permission.VIBRATE)"
+          actual="$("$AAPT" dump permissions "$APK" | sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" | LC_ALL=C sort)"
+          if [[ "$actual" != "$expected" ]]; then
+            printf 'Unexpected APK permissions:\n%s\n' "$actual" >&2
             exit 1
           fi
+          for abi in arm64-v8a x86_64; do
+            for binary in libllama-server.so libcrypto.so.pentype.so libssl.so.pentype.so; do
+              unzip -p "$APK" "lib/$abi/$binary" > "$RUNNER_TEMP/android-native-test"
+              test -s "$RUNNER_TEMP/android-native-test"
+            done
+          done
           node android/tools/check-apk-16k.ts "$APK"
-          for notice in LICENSE NOTICES.md THIRD-PARTY-NOTICES.md CORE-THIRD-PARTY-NOTICES.md MOZC_NOTICES.txt APACHE-2.0.txt benizara-MIT.txt dotnet-license.txt dotnet-third-party-notices.txt; do
+          for notice in LICENSE NOTICES.md THIRD-PARTY-NOTICES.md CORE-THIRD-PARTY-NOTICES.md MOZC_NOTICES.txt APACHE-2.0.txt benizara-MIT.txt dotnet-license.txt dotnet-third-party-notices.txt LICENSE-llama.cpp.txt LICENSE-zenz.txt LICENSE-openssl.txt; do
             unzip -p "$APK" "assets/$notice" > /tmp/pentype-notice
             test -s /tmp/pentype-notice
           done
@@ -137,7 +172,7 @@ jobs:
           adb -e shell ime enable "$ime"
           adb -e shell ime set "$ime"
           if ! adb -e shell am instrument -w io.github.pengin012.pentype.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/pentype-android-test.txt" ||
-            ! grep -F 'OK (2 tests)' "$RUNNER_TEMP/pentype-android-test.txt"; then
+            ! grep -Eq '^OK \([1-9][0-9]* tests?\)$' "$RUNNER_TEMP/pentype-android-test.txt"; then
             adb -e logcat -d -s AndroidRuntime KeyboardService > "$RUNNER_TEMP/pentype-android-logcat.txt"
             exit 1
           fi
