@@ -442,6 +442,55 @@ internal static class ZenzaiConverterTests
     }
 
     [Test]
+    public static void TwoModels_PreferTheLateAnswerSupportedByMozc()
+    {
+        using var release = new ManualResetEventSlim();
+        using var primaryServer = new FakeServer { Answer = _ => "退社が来た" };
+        using var secondaryServer = new FakeServer { Answer = _ => release.Wait(5000) ? "汽車が来た" : "" };
+        using var primary = new ZenzaiConverter(primaryServer.Endpoint);
+        using var secondary = new ZenzaiConverter(secondaryServer.Endpoint, timeoutMs: 6000);
+        using var mozc = MozcConverterTests.Fake();
+        var hybrid = new HybridConverter(mozc, () => (primary, secondary));
+        var request = new ConversionRequest("きしゃがきた", "線路に") { Deadline = Environment.TickCount64 + 3000 };
+
+        var early = hybrid.Convert(request);
+        Assert.True(early is [{ Text: "退社が来た" }], "追加モデルを待たずに主モデルの答えを返す");
+        release.Set();
+        Assert.True(SpinWait.SpinUntil(() => secondary.HasAnswered, 5000), "裏で追加モデルが答える");
+        var result = hybrid.Convert(request with { Deadline = 0 });
+        Assert.True(result is [{ Text: "汽車が", Candidates: { } first }, { Text: "来た" }] && first.Contains("記者が"),
+            "全文を Mozc の候補から作れる答えを文節つきで優先し、候補の一覧を維持する");
+    }
+
+    [Test]
+    public static void TwoModels_KeepPrimaryOnATie_AndRespectTheUserDictionary()
+    {
+        const string reading = "しのがきた";
+        var primary = new[] { new ConversionClause(reading, "紫乃が来た") { Zenzai = true } };
+        var secondary = new[] { new ConversionClause(reading, "篠が北") { Zenzai = true } };
+        (ConversionClause Clause, IReadOnlyList<string> Candidates)[] mozc =
+            [(new("しのが", "紫乃が"), ["紫乃が", "篠が"]), (new("きた", "来た"), ["来た", "北"])];
+        Assert.True(HybridConverter.RankAnswers(reading, mozc, primary, secondary) is
+            [{ Text: "紫乃が", Candidates: { } options }, { Text: "来た" }] && options.Contains("篠が"),
+            "両方とも根拠が同じなら主モデルを維持し、もう片方へも切り替えられる");
+
+        mozc[0] = (mozc[0].Clause with { UserWord = true }, mozc[0].Candidates);
+        Assert.True(HybridConverter.RankAnswers(reading, mozc, null, secondary) is [{ Text: "紫乃が" }, { Text: "来た" }],
+            "主モデルの答えがなくても、追加モデルで登録語を置き換えない");
+    }
+
+    [Test]
+    public static void TwoModels_DoNotPromoteAnEchoOfTheReading()
+    {
+        const string reading = "きずく";
+        (ConversionClause Clause, IReadOnlyList<string> Candidates)[] mozc = [(new(reading, "築く"), ["築く", reading])];
+        var first = new[] { new ConversionClause(reading, "気付く") { Zenzai = true } };
+        var second = new[] { new ConversionClause(reading, reading) { Zenzai = true } };
+        Assert.True(HybridConverter.RankAnswers(reading, mozc, first, second) is [{ Text: "気付く" }],
+            "追加モデルが読みを返しただけなら、主モデルのかな漢字変換を維持する");
+    }
+
+    [Test]
     public static void Deadline_AnswersFromTheWorker_AndNotifies()
     {
         using var server = new FakeServer { Answer = p => p.Contains("キョウ") ? "今日</s>" : "" };
