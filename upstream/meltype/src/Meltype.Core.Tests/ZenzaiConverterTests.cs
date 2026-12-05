@@ -504,10 +504,10 @@ internal static class ZenzaiConverterTests
         using var server = new FakeServer { Answer = p => { Thread.Sleep(300); return "遅い"; } };
         using var zenzai = new ZenzaiConverter(server.Endpoint, timeoutMs: 100);
         Assert.True(zenzai.ConvertClauses("あ", "前の文") is null, "間に合わなければ null");
-        var before = server.Prompts.Count;
+        Assert.True(SpinWait.SpinUntil(() => zenzai.IsResting, 5000), "変換の待ち時間とは別に、ワーカーが通信を打ち切って休止する");
         Assert.True(zenzai.ConvertClauses("い", "前の文") is null, "しばらくは頼まない");
-        Thread.Sleep(50);
-        Assert.Equal(before, server.Prompts.Count, "遅いあいだはサーバーに頼まない");
+        lock (server.Prompts)
+            Assert.True(server.Prompts.All(p => ReadingIn(p) != "い"), "遅いあいだは次の読みをサーバーに送らない");
         Assert.True(zenzai.IsAvailable, "遅いだけでは諦めない (また使える)");
     }
 
