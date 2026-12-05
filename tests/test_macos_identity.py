@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 PenType Contributors
+# Copyright (C) 2026 Meltype Contributors
 """Cross-check macOS identifiers without installing an input method."""
 import os
 from pathlib import Path
