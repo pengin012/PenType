@@ -22,9 +22,11 @@ internal sealed record LearningResponse(IReadOnlyList<LearnedConversion>? Entrie
 public static class LearningRequests
 {
     /// <summary>JSON の頼み (<see cref="LearningRequest"/>) を受けて、JSON の答え (<see cref="LearningResponse"/>) を返す。</summary>
-    public static string Handle(string dataDirectory, string request)
+    public static string Handle(string dataDirectory, string request) => Handle(new LearningData(dataDirectory), request);
+
+    /// <summary>IME と設定画面が同じプロセスなら、まだ保存されていない履歴も同じデータから読む。</summary>
+    public static string Handle(LearningData data, string request)
     {
-        var data = new LearningData(dataDirectory);
         string? error;
         try
         {

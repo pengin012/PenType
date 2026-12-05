@@ -602,7 +602,7 @@ class MainActivity : Activity() {
         title(content, "Tuner")
         val coreConfig = CoreConfig(coreDataDirectory(this))
         card(content) {
-            entry("ユーザー学習を使う", "選び直した変換を覚えて、次から最初の候補にする",
+            entry("ユーザー学習を使う", "同じ変換を2回選び直すと、次から最初の候補にする",
                 checked = coreConfig.boolean(CoreConfig.LEARNING_ENABLED) ?: true,
                 onToggle = { coreConfig.set(CoreConfig.LEARNING_ENABLED, it); render() })
         }
@@ -658,8 +658,7 @@ class MainActivity : Activity() {
                     .setTitle("学習した変換をすべて消す")
                     .setMessage("選び直した変換の学習をすべて消しますか？英字・かなの学習や予測変換の語句は残ります。")
                     .setPositiveButton("すべて消す") { _, _ ->
-                        CoreLearning.clear(this)
-                        render()
+                        showLearningResult(CoreLearning.clear(this))
                     }
                     .setNegativeButton(android.R.string.cancel, null)
                     .show()
@@ -673,11 +672,17 @@ class MainActivity : Activity() {
             .setTitle("学習した変換を忘れる")
             .setMessage("「${learned.reading} → ${learned.text}」を忘れますか？次から最初の候補にはなりません。")
             .setPositiveButton("忘れる") { _, _ ->
-                CoreLearning.forget(this, learned.reading)
-                render()
+                showLearningResult(CoreLearning.forget(this, learned.reading))
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    private fun showLearningResult(result: app.meltype.keyboard.core.LearningResult) {
+        val error = result.error
+        if (error != null) AlertDialog.Builder(this).setMessage(error)
+            .setPositiveButton(android.R.string.ok, null).show()
+        else render()
     }
 
     private fun formatDateTime(millis: Long): String {

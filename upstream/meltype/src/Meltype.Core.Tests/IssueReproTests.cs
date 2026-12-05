@@ -1021,7 +1021,11 @@ internal static class IssueReproTests
         var chosen = k.Host.View!.Candidates[k.Host.View.SelectedIndex];
         k.Press(VirtualKeys.Return);
         k.Type("1 ");
-        Assert.Equal(chosen, k.Host.View!.Candidates[k.Host.View.SelectedIndex], "次に同じ数字を変換したら、選んだ候補が先に出る");
+        Assert.Equal("1", k.Host.View!.Candidates[k.Host.View.SelectedIndex], "1 回選んだ数字はまだ先頭にしない");
+        k.SelectCandidate(k.Host.View.Candidates.ToList().IndexOf(chosen));
+        k.Press(VirtualKeys.Return);
+        k.Type("1 ");
+        Assert.Equal(chosen, k.Host.View!.Candidates[k.Host.View.SelectedIndex], "2 回選んだ数字を先頭にする");
     }
     [Test]
     public static void Issue259_SpaceCanBeFullWidthByDefault()

@@ -530,7 +530,7 @@ internal static class KeigoTests
             Assert.True(plainIndex >= 0, "常体候補が含まれる");
             learnKb.SelectCandidate(plainIndex);
             learnKb.Press(VirtualKeys.Return);
-            Assert.Equal("了解", learnKb.Host.Document);
+            Assert.Equal(string.Concat(Enumerable.Repeat("了解", round + 1)), learnKb.Host.Document);
         }
 
         learnKb.KeigoMode = false;
