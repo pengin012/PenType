@@ -6,6 +6,8 @@
 ;   ISCC.exe /DAppVersion=1.2.2-pre.2 /DSourceDir=..\dist\Meltype /DOutputDir=..\dist packaging\Meltype.iss
 ; → dist\Meltype-1.2.2-pre.2-setup.exe
 
+#error "PenType: このスクリプトは Meltype の既存環境を変更するため停止しています。PenType 専用の Windows パッケージを使用してください。"
+
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif

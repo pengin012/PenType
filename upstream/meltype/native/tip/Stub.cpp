@@ -69,7 +69,7 @@ ITfTextInputProcessorEx* CreateInner(const std::wstring& hash, HWND window) {
     return inner;
 }
 
-constexpr wchar_t kWindowClass[] = L"Meltype.Tip.Stub";
+constexpr wchar_t kWindowClass[] = L"PenType.Tip.Stub";
 
 class StubService final : public ITfTextInputProcessorEx, public ITfDisplayAttributeProvider {
 public:

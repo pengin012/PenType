@@ -35,6 +35,7 @@ internal static class TipBuildTests
     public static void TipBuild_AcceptsOnlyTheImplShippedWithThisExe() => WithFolder(root =>
     {
         var build = new Tip.TipBuild(TipFolder(root, "shipped", X64, X86, Arm64), System.Runtime.InteropServices.Architecture.X64);
+        Assert.True(build.IsComplete, "x64 と x86 のハッシュが揃っている");
         Assert.True(build.Matches(Request($"\"impl\":\"{X64}\",")), "64 ビットのアプリの impl");
         Assert.True(build.Matches(Request($"\"impl\":\"{X86}\",")), "32 ビットのアプリの impl");
         Assert.True(build.Matches(Request($"\"impl\":\"{X64.ToLowerInvariant()}\",")), "ハッシュの大文字・小文字は区別しない");
@@ -50,6 +51,7 @@ internal static class TipBuildTests
     public static void TipBuild_WithoutShippedTipFolderAcceptsAnyImpl() => WithFolder(root =>
     {
         var build = new Tip.TipBuild(Path.Combine(root, "missing"), System.Runtime.InteropServices.Architecture.X64);
+        Assert.True(!build.IsComplete, "ハッシュを収録していないパッケージでは TSF を選べない");
         Assert.True(build.Matches(Request($"\"impl\":\"{Other}\",")), "tip フォルダーが無い Meltype.exe は照合しない");
         Assert.True(build.Matches(Request("")), "impl を送らない要求も受ける");
         Assert.True(build.IsInstalled(TipFolder(root, "installed", Other, Other)), "登録済みの impl も照合しない");

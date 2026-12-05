@@ -91,8 +91,9 @@ HRESULT RegisterProfile() {
     if (FAILED(hr)) return hr;
     std::wstring icon = ModulePath();
     // アイコンはこの DLL のリソースの 1 つ目 (MeltypeTip.rc)
+    // 利用者が Windows の設定から選んだときにだけ有効にする。
     hr = profiles->RegisterProfile(CLSID_TextService, kLangId, GUID_Profile, kDisplayName, static_cast<ULONG>(wcslen(kDisplayName)), icon.c_str(),
-                                   static_cast<ULONG>(icon.size()), 0, nullptr, 0, TRUE, 0);
+                                   static_cast<ULONG>(icon.size()), 0, nullptr, 0, FALSE, 0);
     profiles->Release();
     return hr;
 }

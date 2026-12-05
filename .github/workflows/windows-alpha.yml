@@ -1,21 +1,58 @@
 name: Windows alpha portable
 on:
   push:
-    branches: [codex/v4-windows-setup]
+    branches: [codex/v4-windows-setup, codex/v4-windows-tsf]
     paths:
       - 'upstream/meltype/packaging/**'
+      - 'upstream/meltype/native/tip/**'
+      - 'tests/test_windows*.py'
       - '.github/workflows/windows-alpha.yml'
   pull_request:
     paths:
       - 'upstream/meltype/src/**'
       - 'upstream/meltype/native/mozc/**'
+      - 'upstream/meltype/native/tip/**'
       - 'upstream/meltype/packaging/**'
+      - 'tests/test_windows*.py'
       - '.github/workflows/windows-alpha.yml'
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  PENTYPE_WINDOWS_VERSION: 4.0.0-alpha.2
 jobs:
+  tsf:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check PenType TSF identity
+        run: python -m unittest discover -s tests -p 'test_windows*.py' -v
+      - name: Compile PenType TSF libraries
+        shell: powershell
+        working-directory: upstream/meltype
+        run: .\native\tip\build.ps1 -Architectures x64,x86
+      - name: Build and verify registration of PenType IME
+        shell: pwsh
+        working-directory: upstream/meltype
+        run: |
+          .\packaging\Build-PenTypeIme.ps1 -OutputDirectory $env:RUNNER_TEMP -Version $env:PENTYPE_WINDOWS_VERSION
+          .\packaging\Test-PenTypeIme.ps1 -Installer (Join-Path $env:RUNNER_TEMP "PenType-$env:PENTYPE_WINDOWS_VERSION-win-x64-IME.exe")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pentype-windows-ime
+          path: ${{ runner.temp }}/PenType-${{ env.PENTYPE_WINDOWS_VERSION }}-win-x64-IME.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pentype-windows-tip-digests
+          path: upstream/meltype/native/tip/bin/*/MeltypeTipImpl.dll.sha256
+          if-no-files-found: error
   windows:
+    needs: tsf
     # Mozc の固定 Clang と互換性のある Visual Studio 2022 の STL を使用する。
     runs-on: windows-2022
     timeout-minutes: 90
@@ -33,6 +70,10 @@ jobs:
           python-version: '3.12'
       - name: Windows tests
         run: dotnet run --project src/Meltype.Windows.Tests
+      - uses: actions/download-artifact@v4
+        with:
+          name: pentype-windows-tip-digests
+          path: ${{ runner.temp }}/tip-build
       - name: Restore Windows Mozc helper
         id: mozc
         uses: actions/cache@v4
@@ -52,20 +93,22 @@ jobs:
           .\native\mozc\Build-MozcHelper.ps1 -MozcSource C:\mozc -Python python -Bazelisk $bazelisk -DiskCache C:\bazel-cache
       - name: Package and verify the portable build
         shell: pwsh
-        run: .\packaging\Build-PenTypePortable.ps1 -Output (Join-Path $env:RUNNER_TEMP 'PenType-4.0.0-alpha.1-win-x64.zip')
+        run: |
+          .\packaging\Build-PenTypePortable.ps1 -Output (Join-Path $env:RUNNER_TEMP "PenType-$env:PENTYPE_WINDOWS_VERSION-win-x64.zip") `
+            -TipBuild (Join-Path $env:RUNNER_TEMP 'tip-build') -Version $env:PENTYPE_WINDOWS_VERSION
       - uses: actions/upload-artifact@v4
         with:
           name: pentype-windows-portable
-          path: ${{ runner.temp }}/PenType-4.0.0-alpha.1-win-x64.zip
+          path: ${{ runner.temp }}/PenType-${{ env.PENTYPE_WINDOWS_VERSION }}-win-x64.zip
           if-no-files-found: error
       - name: Build and verify the PenType installer
         shell: pwsh
         run: |
-          $portable = Join-Path $env:RUNNER_TEMP 'PenType-4.0.0-alpha.1-win-x64.zip'
-          .\packaging\Build-PenTypeSetup.ps1 -PortableZip $portable -OutputDirectory $env:RUNNER_TEMP
-          .\packaging\Test-PenTypeSetup.ps1 -Installer (Join-Path $env:RUNNER_TEMP 'PenType-4.0.0-alpha.1-win-x64-Setup.exe')
+          $portable = Join-Path $env:RUNNER_TEMP "PenType-$env:PENTYPE_WINDOWS_VERSION-win-x64.zip"
+          .\packaging\Build-PenTypeSetup.ps1 -PortableZip $portable -OutputDirectory $env:RUNNER_TEMP -Version $env:PENTYPE_WINDOWS_VERSION
+          .\packaging\Test-PenTypeSetup.ps1 -Installer (Join-Path $env:RUNNER_TEMP "PenType-$env:PENTYPE_WINDOWS_VERSION-win-x64-Setup.exe")
       - uses: actions/upload-artifact@v4
         with:
           name: pentype-windows-setup
-          path: ${{ runner.temp }}/PenType-4.0.0-alpha.1-win-x64-Setup.exe
+          path: ${{ runner.temp }}/PenType-${{ env.PENTYPE_WINDOWS_VERSION }}-win-x64-Setup.exe
           if-no-files-found: error

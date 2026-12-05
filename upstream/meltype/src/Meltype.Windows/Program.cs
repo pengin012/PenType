@@ -64,6 +64,7 @@ internal static class Program
         {
             // 初回は他の入力方式と打鍵を取り合わないよう、トレイから有効にしてもらう。
             settings.Enabled = false;
+            settings.Mode = InputMode.Keyboard;
             settings.Save(AppPaths.ConfigFile);
         }
 

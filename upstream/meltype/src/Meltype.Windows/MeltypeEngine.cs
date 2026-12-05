@@ -29,9 +29,6 @@ internal sealed class MeltypeEngine : IDisposable
     /// <summary>動かしている設定 (<see cref="Running"/>) が変わった (前と後)。どのスレッドからも呼ばれる。受け取った側で UI スレッドに移して <see cref="OnSettingsChanged"/> を呼ぶ。</summary>
     public event Action<Settings, Settings>? SettingsChanged;
 
-    /// <summary>動作モードに Meltype IME を選んだが、使えないので Meltype キーボードで動かしている。どのスレッドからも呼ばれる。</summary>
-    public event Action? TsfUnavailable;
-
     /// <summary>Ctrl + 半角/全角 が押された (フックのスレッドから呼ばれる。受け取った側で UI スレッドに移して切り替える)。</summary>
     public event Action? ToggleRequested;
 
@@ -50,15 +47,10 @@ internal sealed class MeltypeEngine : IDisposable
         runtime.SettingsChanged += next =>
         {
             if (_running is not { } previous) return;
-            // 使えなければ Running は Meltype キーボードになるので、選んだかは config.json の設定で比べる
-            var choseTsf = SwitchesToTsf(_settings.Mode, next.Mode);
             Load(next);
             SettingsChanged?.Invoke(previous, _running);
-            if (choseTsf && _running.Mode != InputMode.Tsf) TsfUnavailable?.Invoke();
-            SaveKeyboardIfTsfUnusable();
         };
         Load(runtime.Settings.Current);
-        SaveKeyboardIfTsfUnusable();
         _monitor = new KeyboardMonitor(OnKey, OnMouseButton, OnForegroundChanged, OnFocusChanged);
         KeyCounter = runtime.StartKeyCount();
     }
@@ -85,29 +77,14 @@ internal sealed class MeltypeEngine : IDisposable
         _settings = next;
     }
 
-    // 動作モードが Meltype IME なのに使えなければ (ポータブル版・登録されていない・登録済みの Meltype IME がこの Meltype.exe と別ビルド・
-    // キーボードの一覧に無い)、Meltype キーボードで動かす。config.json を書き換えるのは SaveKeyboardIfTsfUnusable
+    // PenType IME を外した場合、設定を維持したまま変換ボックス方式で動かす。
     private static Settings RunningSettings(Settings? previous, Settings next)
     {
-        if (next.Mode != InputMode.Tsf || (!AppPaths.IsPortable && Tip.TipServer.IsUsable)) return next;
-        if (previous?.Mode != next.Mode) Log.Warn("Meltype IME を使えない (ポータブル版・登録されていない・登録済みの Meltype IME がこの Meltype.exe と別ビルド・キーボードの一覧に無い) ので、Meltype キーボードで動かします。");
+        if (next.Mode != InputMode.Tsf || Tip.TipServer.IsUsable) return next;
+        if (previous?.Mode != next.Mode) Log.Warn("PenType IME を利用できないので、変換ボックス方式で動かします。");
         var running = next.Clone();
         running.Mode = InputMode.Keyboard;
         return running;
-    }
-
-    /// <summary>
-    /// 動作モードが Meltype IME なのに使えないと確かに分かる (<see cref="Tip.TipServer.IsKnownUnusable"/>) なら、config.json も Meltype キーボードにする。
-    /// 設定アプリは config.json の動作モードを出すので、書き換えないと Meltype キーボードで動いているのに「Meltype IME」と出て、
-    /// 選び直しても値が変わらず登録を聞かれなかった (#2547)。登録すると EnableTsf が Meltype IME に戻す。
-    /// レジストリを読めないときは、次に読めたら Meltype IME で動くように書き換えない。別ビルドの Meltype IME が登録されているときは、
-    /// 更新を聞く (OfferTsfUpdate) ので書き換えない。ポータブル版は動作モードを選べないので書き換えない
-    /// </summary>
-    private void SaveKeyboardIfTsfUnusable()
-    {
-        if (_settings.Mode != InputMode.Tsf || AppPaths.IsPortable || !Tip.TipServer.IsKnownUnusable) return;
-        Log.Info("Meltype IME を使えないので、動作モードを Meltype キーボードにしました。");
-        EditSettings(settings => settings.Mode = InputMode.Keyboard);
     }
 
     /// <summary>前面のアプリの独自の種類 (自動判定・ライブ変換) を反映した設定。</summary>
@@ -219,13 +196,8 @@ internal sealed class MeltypeEngine : IDisposable
         // Meltype キーボードを使わなくなった: 変換中の内容を確定する。どちらでも、本体の状態を受け取り直す
         if (previous is { Enabled: true, Mode: InputMode.Keyboard } && next is not { Enabled: true, Mode: InputMode.Keyboard }) Keyboard?.Stop();
         else Keyboard?.Refresh();
-        // Meltype IME のモードにしたら (トレイでも設定画面でも)、いま使う入力方式も Meltype IME にする (Win + Space で選び直さなくてよいように)
-        if (SwitchesToTsf(previous.Mode, next.Mode)) Tip.TipServer.ActivateForSession();
         Log.Info($"設定を反映しました (モード: {next.Mode}, 有効: {(next.Enabled ? "ON" : "OFF")}, 自動判定: {(next.AutoDetection ? "ON" : "OFF")}, 入力方式: {next.InputStyle})。");
     }
-
-    /// <summary>動かす動作モードを Meltype IME に変えたか (選んでも使えなければ Meltype キーボードのまま)。</summary>
-    internal static bool SwitchesToTsf(InputMode previous, InputMode next) => previous != InputMode.Tsf && next == InputMode.Tsf;
 
     public DetectionResult Evaluate(string letters) => Runtime.Evaluate(letters, final: false, _settings);
 
