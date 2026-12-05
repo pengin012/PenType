@@ -9,3 +9,5 @@ mozc/src/main/jniLibs/
 mozc/src/main/assets/mozc.data
 mozc/src/main/assets/MOZC_NOTICES.txt
 app/prebuilt/
+# llama-server はビルド時に作る (android/tools/build-llama-server-android.sh)。APK のアセットに入れるが、バイナリはコミットしない。
+app/src/main/assets/llama-server/

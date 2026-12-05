@@ -21,10 +21,11 @@ class AndroidIdentityTests(unittest.TestCase):
         self.assertEqual('android.permission.BIND_INPUT_METHOD', service.get(NS + 'permission'))
         self.assertEqual('PenType', ET.parse(ANDROID / 'src/main/res/values/strings.xml').find("string[@name='app_name']").text)
 
-    def test_input_data_has_no_network_or_backup_permission(self):
+    def test_input_data_has_only_loopback_network_permission(self):
         manifest = ET.parse(ANDROID / 'src/main/AndroidManifest.xml').getroot()
         permissions = {item.get(NS + 'name') for item in manifest.findall('uses-permission')}
-        self.assertNotIn('android.permission.INTERNET', permissions)
+        # Zenzai の llama-server と端末内 (127.0.0.1) だけで話すための INTERNET だけを認める。ほかのネットワーク権限は付けない。
+        self.assertEqual({'android.permission.VIBRATE', 'android.permission.INTERNET'}, permissions)
         self.assertEqual('false', manifest.find('application').get(NS + 'allowBackup'))
 
 

@@ -75,3 +75,10 @@ internal sealed partial class KeyCountJsonContext : JsonSerializerContext;
 [JsonSerializable(typeof(Dictionary.UserDictionaryRequest))]
 [JsonSerializable(typeof(Dictionary.UserDictionaryResponse))]
 internal sealed partial class UserDictionaryJsonContext : JsonSerializerContext;
+
+/// <summary>取り込んだローカルモデル (GGUF) の一覧・取り込み・SHA-256 の再確認 (Android の設定画面。<see cref="ModelLibraryRequests"/>) の JSON の受け渡し。</summary>
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(ModelLibraryRequest))]
+[JsonSerializable(typeof(ModelLibraryResponse))]
+[JsonSerializable(typeof(ModelLibrary.Entry))]
+internal sealed partial class ModelLibraryJsonContext : JsonSerializerContext;

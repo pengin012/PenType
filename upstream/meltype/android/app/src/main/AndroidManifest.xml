@@ -7,6 +7,11 @@
         すべてのデータを外す規則も付ける（Android 12 以降は dataExtractionRules、それより前は fullBackupContent）。
     -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!--
+        Zenzai の llama-server と端末内 (127.0.0.1) だけで話すための権限。ループバック専用には絞れないので、
+        付けるかどうかは要レビュー。外部への通信はしない (入力内容は外部へ送らない)。
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"

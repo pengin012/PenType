@@ -38,6 +38,26 @@ class Settings(private val context: Context) {
         get() = core.boolean(CoreConfig.LIVE_CONVERSION) ?: LIVE_CONVERSION_DEFAULT
         set(value) { core.set(CoreConfig.LIVE_CONVERSION, value) }
 
+    /** Zenzai（ローカル AI 変換）を使うか（Core の設定 UseZenzai。config.json に書く）。Android は既定 OFF。次に打つキーから効く。 */
+    var zenzaiEnabled: Boolean
+        get() = core.boolean(CoreConfig.USE_ZENZAI) ?: false
+        set(value) { core.set(CoreConfig.USE_ZENZAI, value) }
+
+    /** 取り込んだローカルモデル（GGUF）を許可するか（Core の設定 AllowImportedModels。config.json に書く）。 */
+    var allowImportedModels: Boolean
+        get() = core.boolean(CoreConfig.ALLOW_IMPORTED_MODELS) ?: false
+        set(value) { core.set(CoreConfig.ALLOW_IMPORTED_MODELS, value) }
+
+    /** 主モデルにする取り込んだモデルの ID（Core の設定 ImportedModelId。config.json に書く）。 */
+    var importedModelId: String
+        get() = core.string(CoreConfig.IMPORTED_MODEL_ID).orEmpty()
+        set(value) { core.set(CoreConfig.IMPORTED_MODEL_ID, value) }
+
+    /** 追加モデルにする取り込んだモデルの ID（Core の設定 SecondaryModelId。config.json に書く）。 */
+    var secondaryModelId: String
+        get() = core.string(CoreConfig.SECONDARY_MODEL_ID).orEmpty()
+        set(value) { core.set(CoreConfig.SECONDARY_MODEL_ID, value) }
+
     /** 値が変わったときの通知を受ける。呼び出し側が listener を強い参照で持つこと（保存先は弱い参照しか持たない）。 */
     fun registerChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
         prefs.registerOnSharedPreferenceChangeListener(listener)

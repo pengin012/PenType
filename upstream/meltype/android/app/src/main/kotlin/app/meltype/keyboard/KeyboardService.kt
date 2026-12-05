@@ -34,6 +34,7 @@ import app.meltype.keyboard.core.ImeFieldFacts
 import app.meltype.keyboard.core.ImeJson
 import app.meltype.keyboard.core.KanaKeyAction
 import app.meltype.keyboard.core.ImeView
+import app.meltype.keyboard.core.LlamaServerInstaller
 import app.meltype.keyboard.core.MeltypeCoreHost
 import app.meltype.keyboard.core.coreDataDirectory
 import app.meltype.keyboard.emoji.EmojiCatalog
@@ -96,6 +97,8 @@ class KeyboardService : InputMethodService(), KeyListener {
         if (nativeCoreUnavailable) return null
         core?.let { return it }
         return try {
+            // Zenzai の llama-server は、Core が設定を読む前に展開しておく (初回だけ写す。2 回目以降はあるかどうかの確認だけ)。
+            LlamaServerInstaller.ensure(this)
             MeltypeCoreHost.open(coreDataDirectory(this), coreCallbacks(this)).also { core = it }
         } catch (error: RuntimeException) {
             enterEmergencyMode(error)

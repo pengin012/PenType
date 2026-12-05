@@ -76,3 +76,18 @@ not be used in advertising or otherwise to promote the sale, use or other
 dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 ```
+
+## llama.cpp
+
+- 名前: llama.cpp の `llama-server`（Zenzai に使う。Android NDK でビルド。版は `native/zenzai/zenzai.env` に書いてある）
+- 入手元: https://github.com/ggml-org/llama.cpp
+- 使っているもの: `llama-server`（`assets/llama-server/<ABI>/llama-server` からアプリ内ストレージへ展開して実行する）
+- ライセンス: MIT License（Copyright The ggml authors）
+- 全文: アプリに入れている `LICENSE-llama.cpp.txt` にある。
+
+## zenz
+
+- 名前: zenz-v3.2-xsmall（Zenzai のかな漢字変換モデル。`ggml-model-Q5_K_M.gguf`。利用者が取り込むもので、アプリには同梱しない）
+- 入手元: https://huggingface.co/Miwa-Keita/zenz-v3.2-xsmall-gguf
+- ライセンス: Apache License 2.0（Miwa-Keita）
+- 全文: アプリに入れている `LICENSE-zenz.txt` にある。
