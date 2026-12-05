@@ -20,6 +20,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.content.res.ColorStateList
 import android.util.Log
+import android.util.LruCache
 import java.io.IOException
 
 internal data class GlassStyle(val transparency: Int, val highlight: Int, val refraction: Int) {
@@ -36,14 +37,12 @@ internal data class GlassStyle(val transparency: Int, val highlight: Int, val re
 }
 
 /** PrismalAGSL の屈折を、PenType 内で生成した背景に適用する。*/
-internal class PrismalSurface(private val context: Context) {
+internal class PrismalSurface(private val context: Context, cacheSize: Int = 1) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var cachedSize = 0L
-    private var cachedAccent = 0
-    private var cachedBase = 0
-    private var cachedRefraction = -1
-    private var fallback: Shader? = null
-    private var refracted: Shader? = null
+    private data class SurfaceKey(val width: Int, val height: Int, val accent: Int, val base: Int, val refraction: Int)
+    private data class Shaders(val fallback: Shader, val refracted: Shader?)
+    // Keycaps share shaders of the same size and color, including while pressing or repeating a key.
+    private val shaders = LruCache<SurfaceKey, Shaders>(cacheSize)
 
     private val source: String? = if (Build.VERSION.SDK_INT >= 33) shaderSource(context) else null
 
@@ -65,24 +64,20 @@ internal class PrismalSurface(private val context: Context) {
 
     fun draw(canvas: Canvas, width: Int, height: Int, accent: Int, base: Int, radius: Float, alpha: Int, style: GlassStyle) {
         if (width <= 0 || height <= 0) return
-        val size = (width.toLong() shl 32) or height.toLong()
-        if (cachedSize != size || cachedAccent != accent || cachedBase != base || cachedRefraction != style.refraction) {
-            cachedSize = size
-            cachedAccent = accent
-            cachedBase = base
-            cachedRefraction = style.refraction
+        val key = SurfaceKey(width, height, accent, base, style.refraction)
+        val surface = shaders.get(key) ?: run {
             val gradient = LinearGradient(
                 0f, 0f, width.toFloat(), height.toFloat(),
                 intArrayOf(blend(base, accent, .19f), blend(base, Color.WHITE, .045f),
                     blend(base, accent, .10f), base),
                 floatArrayOf(0f, .36f, .72f, 1f), Shader.TileMode.CLAMP,
             )
-            fallback = gradient
-            refracted = if (Build.VERSION.SDK_INT >= 33) source?.let {
+            val refracted = if (Build.VERSION.SDK_INT >= 33 && style.refraction > 0) source?.let {
                 runCatching { refract(it, gradient, width, height, accent, style.refraction) }.getOrNull()
             } else null
+            Shaders(gradient, refracted).also { shaders.put(key, it) }
         }
-        paint.shader = if (canvas.isHardwareAccelerated) refracted ?: fallback else fallback
+        paint.shader = if (canvas.isHardwareAccelerated) surface.refracted ?: surface.fallback else surface.fallback
         paint.alpha = alpha
         canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), radius, radius, paint)
         paint.shader = null

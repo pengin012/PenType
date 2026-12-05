@@ -28,6 +28,9 @@ internal static class FlickKanaVariant
         };
         if (action != KanaKeyAction.Cycle)
             return index < row.Length && row[index] != ' ' ? row[index] : null;
+        // 小書きの「っ」を1タップで出す。明示的な濁点フリックは表の濁点列を使う。
+        if (row[0] == 'つ')
+            return kana switch { 'つ' => 'っ', 'っ' => 'づ', _ => 'つ' };
         index = row.IndexOf(kana);
         do { index = (index + 1) % row.Length; } while (row[index] == ' ');
         return row[index];

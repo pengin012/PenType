@@ -5,8 +5,9 @@ package app.meltype.keyboard.view
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Rect
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -43,10 +44,33 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
             requestLayout()
         }
 
-    private val row = LinearLayout(context).apply {
+    private val candidateGlass by lazy { PrismalSurface(context, cacheSize = 32) }
+    private val row = object : LinearLayout(context) {
+        private val visible = Rect()
+
+        override fun dispatchDraw(canvas: Canvas) {
+            val style = glassStyle
+            if (style != null && canvas.getClipBounds(visible)) {
+                val gap = (2 * density).toInt()
+                // 背景は見えている候補だけに描き、同じサイズと色のシェーダーを共有する。
+                for (index in 0 until childCount) {
+                    val child = getChildAt(index)
+                    if (child.right <= visible.left || child.left >= visible.right) continue
+                    val selected = index == shownSelected
+                    val base = if (selected) palette.accent else palette.key
+                    val save = canvas.save()
+                    canvas.translate(child.left.toFloat(), child.top + gap.toFloat())
+                    candidateGlass.draw(canvas, child.width, child.height - 2 * gap,
+                        if (selected) base else palette.accent, base, 12 * density,
+                        if (selected) 255 else style.keyAlpha, style)
+                    canvas.restoreToCount(save)
+                }
+            }
+            super.dispatchDraw(canvas)
+        }
+    }.apply {
         orientation = LinearLayout.HORIZONTAL
-        // Also restores the 12dp leading/trailing inset visible on iOS.
-        setPadding((7*density).toInt(), 0, (7*density).toInt(), 0)
+        setPadding((7 * density).toInt(), 0, (7 * density).toInt(), 0)
     }
     private var shown: List<DisplayCandidate> = emptyList()
     private var shownSelected: Int? = null
@@ -104,20 +128,14 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
         for (i in 0 until row.childCount) {
             val view = row.getChildAt(i) as TextView
             val selected = i == shownSelected
-            // 候補は打鍵ごとに変わるため、屈折は親の面で一度描き、候補には軽い塗りを使う。
-            val style = glassStyle
-            view.background = if (style != null) GradientDrawable().apply {
-                setColor(if (selected) palette.accent else palette.key)
-                if (!selected) alpha = style.keyAlpha
-                cornerRadius = 12 * density
-            } else null
             view.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             view.setTextColor(when {
-                selected && style != null -> palette.onAccent
+                selected && glassStyle != null -> palette.onAccent
                 selected -> palette.pill
                 else -> palette.text
             })
         }
+        row.invalidate()
     }
 
     private fun scrollIntoView(v: View) {

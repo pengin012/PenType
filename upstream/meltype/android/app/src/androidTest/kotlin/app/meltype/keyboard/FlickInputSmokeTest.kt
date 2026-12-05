@@ -46,8 +46,8 @@ class FlickInputSmokeTest {
             eventually("The kana flick layout opened") { layout() == LayoutId.FLICK }
 
             verifyFlickGuide()
-            press("た", dy = -1)
-            press("゛小", dy = -1)
+            press("゛小", dy = 1)
+            eventually("The shortcut inserted small tsu in one gesture") { editor.text.toString() == "っ" }
             press("か")
             press("゛小", dx = -1)
             press("は")
@@ -97,7 +97,7 @@ class FlickInputSmokeTest {
                 selectKanaWhenEnglish()
                 eventually("The kana layout opened in private mode") { layout() == LayoutId.FLICK }
                 press("た", dy = -1)
-                press("゛小", dy = -1)
+                press("゛小")
                 eventually("Kana still reached the private editor") { editor.text.toString() == "probeっ" }
                 instrumentation.runOnMainSync { assertEquals("The keyboard requested private context", 0, editor.reads) }
             }

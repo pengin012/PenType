@@ -15,6 +15,7 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import kotlin.math.roundToInt
 import app.meltype.keyboard.input.Direction
 import app.meltype.keyboard.input.EnterKind
 import app.meltype.keyboard.input.KeyRepeater
@@ -97,10 +98,13 @@ class KeyboardView(context: Context) : View(context) {
             rebuildFaces()
             requestLayout()
         }
-        val style = if (settings.liquidGlass) settings.glassStyle else null
-        if (textPercent != settings.keyTextPercent || glassStyle != style || dimensionsChanged) {
+        val background = if (settings.glassBackgroundEnabled) settings.glassStyle else null
+        val buttons = if (settings.glassButtonsEnabled) settings.glassStyle else null
+        if (textPercent != settings.keyTextPercent || backgroundGlass != background ||
+            buttonGlass != buttons || dimensionsChanged) {
             textPercent = settings.keyTextPercent
-            glassStyle = style
+            backgroundGlass = background
+            buttonGlass = buttons
             invalidate()
         }
     }
@@ -109,13 +113,11 @@ class KeyboardView(context: Context) : View(context) {
     private var widthPercent = 100
     private var keyGapDp = 6
     private var textPercent = 100
-    private var glassStyle: GlassStyle? = null
+    private var backgroundGlass: GlassStyle? = null
+    private var buttonGlass: GlassStyle? = null
     private val glass by lazy { PrismalSurface(context) }
+    private val keyGlass by lazy { PrismalSurface(context, cacheSize = 32) }
     internal var showGlassBackdrop = false
-    private val glassKeyEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = resources.displayMetrics.density
-    }
 
     var flickDistance = .25f
     var flickAlignment = FlickAlignment.Full
@@ -304,10 +306,10 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
-        val style = glassStyle
-        if (style != null && showGlassBackdrop) {
-            glass.draw(canvas, width, height, palette.accent, palette.background, 18f * density, style.surfaceAlpha, style)
+        if (showGlassBackdrop) backgroundGlass?.let {
+            glass.draw(canvas, width, height, palette.accent, palette.background, 18f * density, it.surfaceAlpha, it)
         }
+        val style = buttonGlass
         val keys = layout.keys
         for (i in keys.indices) {
             val k = keys[i]
@@ -321,12 +323,16 @@ class KeyboardView(context: Context) : View(context) {
                 isChar -> if (isPressed) palette.keyPressed else palette.key
                 else -> if (isPressed) palette.functionKeyPressed else palette.functionKey
             }
-            if (style != null && !isPressed && !isCommit) fill.alpha = style.keyAlpha
-            canvas.drawRoundRect(rect, radius, radius, fill)
-            if (style != null && style.highlight > 0) {
-                glassKeyEdge.color = blend(fill.color, android.graphics.Color.WHITE, .25f)
-                glassKeyEdge.alpha = style.edgeAlpha
-                canvas.drawRoundRect(rect, radius, radius, glassKeyEdge)
+            if (style == null) {
+                canvas.drawRoundRect(rect, radius, radius, fill)
+            } else {
+                val checkpoint = canvas.save()
+                canvas.translate(rect.left, rect.top)
+                val opacity = if (isPressed || isCommit) 255 else style.keyAlpha
+                val accent = if (isCommit) fill.color else palette.accent
+                keyGlass.draw(canvas, rect.width().roundToInt(), rect.height().roundToInt(), accent,
+                    fill.color, radius, opacity, style)
+                canvas.restoreToCount(checkpoint)
             }
 
             val foreground = if (isCommit) palette.onPill else palette.text
@@ -356,14 +362,18 @@ class KeyboardView(context: Context) : View(context) {
                 }
                 textPaint.getFontMetrics(fm)
                 canvas.drawText(label, rect.centerX(), rect.centerY() - (fm.ascent + fm.descent) / 2, textPaint)
-                if (layout.id == LayoutId.ENGLISH_FLICK && action is KeyAction.Flick) {
-                    action.character(Direction.DOWN)?.takeIf(Char::isDigit)?.let { digit ->
-                        textPaint.color = palette.subText
-                        textPaint.textAlign = Paint.Align.RIGHT
-                        textPaint.textSize = 10f * density
-                        canvas.drawText(digit.toString(), rect.right - 5f * density, rect.bottom - 4f * density, textPaint)
-                        textPaint.textAlign = Paint.Align.CENTER
-                    }
+                val shortcut = when {
+                    action == KeyAction.FlickModify -> "↓っ"
+                    layout.id == LayoutId.ENGLISH_FLICK && action is KeyAction.Flick ->
+                        action.character(Direction.DOWN)?.takeIf(Char::isDigit)?.toString()
+                    else -> null
+                }
+                if (shortcut != null) {
+                    textPaint.color = palette.subText
+                    textPaint.textAlign = Paint.Align.RIGHT
+                    textPaint.textSize = 10f * density
+                    canvas.drawText(shortcut, rect.right - 5f * density, rect.bottom - 4f * density, textPaint)
+                    textPaint.textAlign = Paint.Align.CENTER
                 }
             }
         }
@@ -452,7 +462,7 @@ class KeyboardView(context: Context) : View(context) {
         else -> null
     }
 
-    private val variantGuide = listOf("゛小", "゛", "小", "゜", "")
+    private val variantGuide = listOf("゛小", "゛", "小", "゜", "っ")
 
     private fun startPress(x: Float, y: Float, time: Long): Boolean {
         val k = keyAtPoint(x, y)

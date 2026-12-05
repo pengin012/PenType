@@ -27,7 +27,7 @@ class LicensesActivity : Activity() {
             this.text = getString(R.string.licenses_loading)
         }
         setContentView(ScrollView(this).apply {
-            if (Settings(this@LicensesActivity).liquidGlass) {
+            if (Settings(this@LicensesActivity).glassBackgroundEnabled) {
                 background = glassBackdrop(this@LicensesActivity, palette.background)
             } else setBackgroundColor(palette.background)
             addView(text)

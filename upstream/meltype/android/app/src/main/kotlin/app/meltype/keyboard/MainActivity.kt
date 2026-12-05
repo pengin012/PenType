@@ -11,8 +11,6 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
-import android.graphics.drawable.RippleDrawable
-import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -233,14 +231,16 @@ class MainActivity : Activity() {
     }
     private fun navigate(next: Page) { page = next; render() }
     private fun background(color: Int, radius: Float = 22f, button: Boolean = false) =
-        if (settings.liquidGlass) glassBackground(this, color, radius, settings.glassStyle, button) else GradientDrawable().apply {
+        if (if (button) settings.glassButtonsEnabled else settings.glassBackgroundEnabled) {
+            glassBackground(this, color, radius, settings.glassStyle, button)
+        } else GradientDrawable().apply {
             setColor(color)
             cornerRadius = radius * density
         }
 
     private fun AlertDialog.Builder.showStyled() {
         val dialog = show()
-        if (settings.liquidGlass) {
+        if (settings.glassBackgroundEnabled) {
             val style = settings.glassStyle
             dialog.window?.setBackgroundDrawable(InsetDrawable(
                 glassBackground(this@MainActivity, theme.card, 22f, style, alpha = style.keyAlpha), dp(12),
@@ -276,10 +276,10 @@ class MainActivity : Activity() {
                 else 0xFFE8EDF6.toInt()
             )
         }
-        if (settings.liquidGlass && (checked != null || action != null)) {
-            row.foreground = RippleDrawable(ColorStateList.valueOf(0x26178B78), null, GradientDrawable().apply {
-                setColor(Color.WHITE)
-            })
+        if (settings.glassButtonsEnabled && (checked != null || action != null)) {
+            row.background = this@MainActivity.background(
+                if (selected) theme.line else theme.card, radius = 14f, button = true,
+            )
         }
         if (symbol != null) row.addView(text(symbol, 21f, muted = true).apply {
             gravity = Gravity.CENTER
@@ -393,7 +393,7 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams(dp(1), -1))
             addView(activePane, LinearLayout.LayoutParams(0, -1, 1f))
         }
-        root.background = if (settings.liquidGlass) glassBackdrop(this, theme.background)
+        root.background = if (settings.glassBackgroundEnabled) glassBackdrop(this, theme.background)
             else background(theme.background, radius = 0f)
         setContentView(protectSystemBars(root))
     }
@@ -540,7 +540,7 @@ class MainActivity : Activity() {
         }
         typingSample(content)
         if (settings.flickEnabled) {
-            hint(content, "「゛小」は左で濁点、右で半濁点、上で小文字です。「ABC」で英字フリック、「123」でテンキーに切り替えます。英字キーは下にフリックすると、右下に小さく表示された数字を入力できます。")
+            hint(content, "「゛小」を下にフリックすると「っ」を直接入力できます。直前のかなには、左で濁点、右で半濁点、上で小文字を付けます。「つ」の直後はタップでも「っ」になります。「ABC」で英字フリック、「123」でテンキーに切り替えます。英字キーは下にフリックすると、右下に小さく表示された数字を入力できます。")
         }
     }
 
@@ -621,9 +621,12 @@ class MainActivity : Activity() {
         }
         refreshPreview()
         card(content, "テーマ") {
-            entry("リキッドガラス", "PenTypeの設定画面とキーボードに適用",
-                checked = settings.liquidGlass, onToggle = { settings.liquidGlass = it; render() })
-            if (settings.liquidGlass) {
+            entry("背景をリキッドガラスにする", "設定の背景、カード、キーボードの背景",
+                checked = settings.glassBackgroundEnabled, onToggle = { settings.glassBackgroundEnabled = it; render() })
+            divider()
+            entry("ボタンをリキッドガラスにする", "キーボードのキー、候補、設定のボタン",
+                checked = settings.glassButtonsEnabled, onToggle = { settings.glassButtonsEnabled = it; render() })
+            if (settings.glassBackgroundEnabled || settings.glassButtonsEnabled) {
                 divider()
                 slider(this, "透明度", GlassStyle.Transparency, settings.glassStyle.transparency, "%", ::render) {
                     settings.glassStyle = settings.glassStyle.copy(transparency = it)

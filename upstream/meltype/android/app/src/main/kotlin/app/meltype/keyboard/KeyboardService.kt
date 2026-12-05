@@ -329,7 +329,7 @@ class KeyboardService : InputMethodService(), KeyListener {
 
     private fun refreshBackground() {
         val target = backgroundImage ?: return
-        val glass = if (keyboardSettings.liquidGlass) keyboardSettings.glassStyle else null
+        val glass = if (keyboardSettings.glassBackgroundEnabled) keyboardSettings.glassStyle else null
         if (renderedGlass != glass || inputRoot?.background == null) {
             val palette = Palette.of(this)
             ImeGlassSurface.configureWindow(window?.window, this, glass)
@@ -749,7 +749,7 @@ class KeyboardService : InputMethodService(), KeyListener {
                 Direction.LEFT -> typeKana(KanaKeyAction.Voiced)
                 Direction.UP -> typeKana(KanaKeyAction.Small)
                 Direction.RIGHT -> typeKana(KanaKeyAction.SemiVoiced)
-                Direction.DOWN -> Unit
+                Direction.DOWN -> typeKana(KanaKeyAction.Insert, 'っ')
             }
             is KeyAction.Romaji -> {
                 val shifted = shift != ShiftState.Off
@@ -901,7 +901,7 @@ class KeyboardService : InputMethodService(), KeyListener {
         view.flickGuideEnabled = keyboardSettings.flickGuideEnabled
         candidateBar?.keyboardHeight = keyboardSettings.keyboardHeight
         candidateBar?.heightPercent = keyboardSettings.keyHeightPercent
-        candidateBar?.glassStyle = if (keyboardSettings.liquidGlass) keyboardSettings.glassStyle else null
+        candidateBar?.glassStyle = if (keyboardSettings.glassButtonsEnabled) keyboardSettings.glassStyle else null
         emojiPanel?.keys?.applyAppearance(keyboardSettings)
         view.hapticEnabled = keyboardSettings.hapticEnabled
         nav.flick = keyboardSettings.flickEnabled

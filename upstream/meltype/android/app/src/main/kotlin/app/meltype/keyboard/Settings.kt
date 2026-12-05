@@ -93,9 +93,16 @@ class Settings(private val context: Context) {
         get() = prefs.getInt("key_text_percent", 100).coerceIn(85, 120)
         set(value) { prefs.edit().putInt("key_text_percent", value.coerceIn(85, 120)).apply() }
 
-    var liquidGlass: Boolean
+    private val legacyGlass: Boolean
         get() = prefs.getBoolean("liquid_glass", prefs.getBoolean("glass_keyboard", false))
-        set(value) { prefs.edit().putBoolean("liquid_glass", value).apply() }
+
+    var glassBackgroundEnabled: Boolean
+        get() = prefs.getBoolean("glass_background_enabled", legacyGlass)
+        set(value) { prefs.edit().putBoolean("glass_background_enabled", value).apply() }
+
+    var glassButtonsEnabled: Boolean
+        get() = prefs.getBoolean("glass_buttons_enabled", legacyGlass)
+        set(value) { prefs.edit().putBoolean("glass_buttons_enabled", value).apply() }
 
     internal var glassStyle: GlassStyle
         get() = GlassStyle(

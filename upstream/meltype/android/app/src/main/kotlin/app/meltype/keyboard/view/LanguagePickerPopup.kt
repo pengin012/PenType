@@ -74,7 +74,7 @@ internal class LanguagePickerPopup(private val context: Context) {
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
-            background = if (settings.liquidGlass) {
+            background = if (settings.glassBackgroundEnabled) {
                 val style = settings.glassStyle
                 glassBackground(context, palette.key, 17f, style, alpha = style.keyAlpha)
             }
@@ -174,12 +174,17 @@ internal class LanguagePickerPopup(private val context: Context) {
         rows.forEachIndexed { i, row ->
             val isHovered = hovered == i
             val isCurrent = items[i].language == selected
-            row.background = GradientDrawable().apply {
-                setColor(when {
-                    isHovered -> palette.accent
-                    isCurrent -> palette.keyPressed
-                    else -> Color.TRANSPARENT
-                })
+            val base = when {
+                isHovered -> palette.accent
+                isCurrent -> palette.keyPressed
+                else -> palette.key
+            }
+            val settings = Settings(context)
+            row.background = if (settings.glassButtonsEnabled) {
+                val style = settings.glassStyle
+                glassBackground(context, base, 11f, style, alpha = style.keyAlpha)
+            } else GradientDrawable().apply {
+                setColor(if (isHovered || isCurrent) base else Color.TRANSPARENT)
                 cornerRadius = 11f * density
             }
             row.setTextColor(if (isHovered) palette.onAccent else palette.text)
