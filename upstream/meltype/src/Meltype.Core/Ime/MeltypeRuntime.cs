@@ -27,6 +27,8 @@ public sealed class MeltypeRuntime : IDisposable
     private readonly Lazy<ScoreEngine> _directEngine;
     private readonly INowPlayingSource? _nowPlaying;
     private readonly List<IDisposable> _converters = [];
+    // config.schema.json の生成・書き出しは入力に不要なため起動時は裏で実行し、Dispose で完了を待つ
+    private readonly Task _schemaWrite;
     // 入力していない間も、ほかのプロセス (設定アプリ・エディター) による config.json・学習データ・定型文の書き換えを読む
     // (config.json を読み直したら SettingsChanged を出す)
     private readonly Timer _settingsCheck;
@@ -38,7 +40,7 @@ public sealed class MeltypeRuntime : IDisposable
         DataDirectory = dataDirectory;
         Directory.CreateDirectory(dataDirectory);
         _userDirectory = Path.Combine(dataDirectory, "dictionaries");
-        SettingsSchema.Write(dataDirectory);
+        _schemaWrite = Task.Run(() => SettingsSchema.Write(dataDirectory));
         Settings = new SettingsFile(Path.Combine(dataDirectory, "config.json"), loaded =>
         {
             Diagnostics.Log.SetFileOutput(loaded.FileLog ? Path.Combine(dataDirectory, "meltype.log") : null);
@@ -303,6 +305,7 @@ public sealed class MeltypeRuntime : IDisposable
 
     public void Dispose()
     {
+        _schemaWrite.GetAwaiter().GetResult();
         _settingsCheck.Dispose();
         _nowPlaying?.Dispose();
         _keyCountSave?.Dispose();
