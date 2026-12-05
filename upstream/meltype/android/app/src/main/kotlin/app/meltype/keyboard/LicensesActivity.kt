@@ -8,7 +8,7 @@ import android.os.Bundle
 import android.widget.ScrollView
 import android.widget.TextView
 import app.meltype.keyboard.view.Palette
-import app.meltype.keyboard.view.glassBackground
+import app.meltype.keyboard.view.glassBackdrop
 
 /** ライセンスの表示。長いので、読み込みは別のスレッドで行う。 */
 class LicensesActivity : Activity() {
@@ -28,7 +28,7 @@ class LicensesActivity : Activity() {
         }
         setContentView(ScrollView(this).apply {
             if (Settings(this@LicensesActivity).liquidGlass) {
-                background = glassBackground(this@LicensesActivity, palette.background, 0f)
+                background = glassBackdrop(this@LicensesActivity, palette.background)
             } else setBackgroundColor(palette.background)
             addView(text)
             padForSystemBars()

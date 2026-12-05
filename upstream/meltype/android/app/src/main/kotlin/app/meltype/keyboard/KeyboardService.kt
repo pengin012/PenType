@@ -61,6 +61,7 @@ import app.meltype.keyboard.view.KeyboardView
 import app.meltype.keyboard.view.LanguagePickerPopup
 import app.meltype.keyboard.view.ImeGlassSurface
 import app.meltype.keyboard.view.glassBackground
+import app.meltype.keyboard.view.GlassStyle
 import app.meltype.keyboard.view.KeyboardTopEdgeHighlight
 import app.meltype.keyboard.view.Palette
 import app.meltype.keyboard.view.bottomPaddingPx
@@ -321,18 +322,18 @@ class KeyboardService : InputMethodService(), KeyListener {
     /** キーボードの画面の根と、その中の候補バーとキーの列。下の余白は列に付ける。 */
     private var inputRoot: View? = null
     private var keyColumn: View? = null
-    private var renderedGlass: Boolean? = null
+    private var renderedGlass: GlassStyle? = null
     private var backgroundImage: android.widget.ImageView? = null
     private var backgroundUri: String? = null
     private var backgroundGeneration = 0
 
     private fun refreshBackground() {
         val target = backgroundImage ?: return
-        val glass = keyboardSettings.liquidGlass
-        if (renderedGlass != glass) {
+        val glass = if (keyboardSettings.liquidGlass) keyboardSettings.glassStyle else null
+        if (renderedGlass != glass || inputRoot?.background == null) {
             val palette = Palette.of(this)
             ImeGlassSurface.configureWindow(window?.window, this, glass)
-            inputRoot?.background = if (glass) glassBackground(this, palette.background, 28f, alpha = 235)
+            inputRoot?.background = if (glass != null) glassBackground(this, palette.background, 28f, glass)
                 else ImeGlassSurface.keyboardBackground(this)
             renderedGlass = glass
         }
@@ -900,7 +901,7 @@ class KeyboardService : InputMethodService(), KeyListener {
         view.flickGuideEnabled = keyboardSettings.flickGuideEnabled
         candidateBar?.keyboardHeight = keyboardSettings.keyboardHeight
         candidateBar?.heightPercent = keyboardSettings.keyHeightPercent
-        candidateBar?.liquidGlass = keyboardSettings.liquidGlass
+        candidateBar?.glassStyle = if (keyboardSettings.liquidGlass) keyboardSettings.glassStyle else null
         emojiPanel?.keys?.applyAppearance(keyboardSettings)
         view.hapticEnabled = keyboardSettings.hapticEnabled
         nav.flick = keyboardSettings.flickEnabled

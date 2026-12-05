@@ -22,7 +22,7 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
     private var palette = Palette.of(context)
     private val density = resources.displayMetrics.density
 
-    var liquidGlass = false
+    internal var glassStyle: GlassStyle? = null
         set(value) {
             if (field == value) return
             field = value
@@ -105,13 +105,15 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
             val view = row.getChildAt(i) as TextView
             val selected = i == shownSelected
             // 候補は打鍵ごとに変わるため、屈折は親の面で一度描き、候補には軽い塗りを使う。
-            view.background = if (liquidGlass) GradientDrawable().apply {
+            val style = glassStyle
+            view.background = if (style != null) GradientDrawable().apply {
                 setColor(if (selected) palette.accent else palette.key)
+                if (!selected) alpha = style.keyAlpha
                 cornerRadius = 12 * density
             } else null
             view.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             view.setTextColor(when {
-                selected && liquidGlass -> palette.onAccent
+                selected && style != null -> palette.onAccent
                 selected -> palette.pill
                 else -> palette.text
             })

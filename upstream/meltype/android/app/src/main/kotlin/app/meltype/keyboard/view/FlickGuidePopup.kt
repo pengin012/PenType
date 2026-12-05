@@ -17,7 +17,7 @@ internal class FlickGuidePopup(private val context: Context) {
     private val glass by lazy { PrismalSurface(context) }
 
     fun draw(canvas: Canvas, choices: List<String>, direction: Direction, palette: Palette,
-             anchor: RectF, width: Int, height: Int, liquidGlass: Boolean) {
+             anchor: RectF, width: Int, height: Int, style: GlassStyle?) {
         val geometry = FlickGuideGeometry.atKey(anchor.centerX(), anchor.centerY(), 29f * density, width, height) ?: return
         val half = geometry.cell / 2f - .7f * density
         if (half <= 0f) return
@@ -28,11 +28,11 @@ internal class FlickGuidePopup(private val context: Context) {
             box.set(x - half, y - half, x + half, y + half)
             val selected = direction == side
             paint.color = if (selected) palette.accent else palette.key
-            if (liquidGlass && !selected) {
+            if (style != null && !selected) {
                 val checkpoint = canvas.save()
                 canvas.translate(box.left, box.top)
                 glass.draw(canvas, box.width().toInt(), box.height().toInt(), palette.accent,
-                    palette.key, 5f * density, 255)
+                    palette.key, 5f * density, style.keyAlpha, style)
                 canvas.restoreToCount(checkpoint)
             } else {
                 canvas.drawRoundRect(box, 5f * density, 5f * density, paint)

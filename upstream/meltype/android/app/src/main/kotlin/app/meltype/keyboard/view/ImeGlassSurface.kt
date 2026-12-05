@@ -14,16 +14,18 @@ import android.view.WindowManager
  * Real wallpaper-through transparency depends on OEM compositor behavior.
  */
 internal object ImeGlassSurface {
-    fun configureWindow(window: Window?, context: Context, liquidGlass: Boolean) {
+    fun configureWindow(window: Window?, context: Context, style: GlassStyle?) {
         val ime = window ?: return
         val d = context.resources.displayMetrics.density
         val corner = 28f * d
         ime.setBackgroundDrawable(GradientDrawable().apply {
-            setColor(if (liquidGlass) Palette.of(context).background else android.graphics.Color.TRANSPARENT)
+            setColor(style?.let {
+                (Palette.of(context).background and 0x00FFFFFF) or ((it.surfaceAlpha / 2) shl 24)
+            } ?: android.graphics.Color.TRANSPARENT)
             cornerRadii = floatArrayOf(corner, corner, corner, corner, 0f, 0f, 0f, 0f)
         })
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            ime.setBackgroundBlurRadius(if (liquidGlass) (24f * d).toInt() else 0)
+            ime.setBackgroundBlurRadius(if (style != null) (18f * d).toInt() else 0)
         }
         ime.clearFlags(
             WindowManager.LayoutParams.FLAG_BLUR_BEHIND or

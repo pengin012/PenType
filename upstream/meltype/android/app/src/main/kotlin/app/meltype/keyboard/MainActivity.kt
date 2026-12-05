@@ -50,6 +50,8 @@ import app.meltype.keyboard.dictionary.UserWord
 import app.meltype.keyboard.view.KeyboardHeight
 import app.meltype.keyboard.view.FlickAlignment
 import app.meltype.keyboard.view.glassBackground
+import app.meltype.keyboard.view.glassBackdrop
+import app.meltype.keyboard.view.GlassStyle
 import app.meltype.keyboard.view.KeyboardView
 import app.meltype.keyboard.layout.LayoutId
 import app.meltype.keyboard.layout.Layouts
@@ -231,7 +233,7 @@ class MainActivity : Activity() {
     }
     private fun navigate(next: Page) { page = next; render() }
     private fun background(color: Int, radius: Float = 22f, button: Boolean = false) =
-        if (settings.liquidGlass) glassBackground(this, color, radius, button) else GradientDrawable().apply {
+        if (settings.liquidGlass) glassBackground(this, color, radius, settings.glassStyle, button) else GradientDrawable().apply {
             setColor(color)
             cornerRadius = radius * density
         }
@@ -239,7 +241,10 @@ class MainActivity : Activity() {
     private fun AlertDialog.Builder.showStyled() {
         val dialog = show()
         if (settings.liquidGlass) {
-            dialog.window?.setBackgroundDrawable(InsetDrawable(background(theme.card), dp(12)))
+            val style = settings.glassStyle
+            dialog.window?.setBackgroundDrawable(InsetDrawable(
+                glassBackground(this@MainActivity, theme.card, 22f, style, alpha = style.keyAlpha), dp(12),
+            ))
         }
     }
     private fun text(value: String, size: Float, muted: Boolean = false, strong: Boolean = false) =
@@ -388,7 +393,8 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams(dp(1), -1))
             addView(activePane, LinearLayout.LayoutParams(0, -1, 1f))
         }
-        root.background = background(theme.background, radius = 0f)
+        root.background = if (settings.liquidGlass) glassBackdrop(this, theme.background)
+            else background(theme.background, radius = 0f)
         setContentView(protectSystemBars(root))
     }
 
@@ -564,7 +570,7 @@ class MainActivity : Activity() {
 
     private fun slider(
         container: LinearLayout, label: String, range: IntRange, value: Int, unit: String,
-        onChanged: (Int) -> Unit,
+        onFinished: (() -> Unit)? = null, onChanged: (Int) -> Unit,
     ) {
         val caption = text("$label  $value$unit", 14f, strong = true).apply {
             setPadding(dp(18), dp(12), dp(18), 0)
@@ -576,14 +582,26 @@ class MainActivity : Activity() {
             contentDescription = label
             setPadding(dp(18), dp(4), dp(18), dp(10))
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
-                override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+                private var dragging = false
+                private val finish = Runnable { onFinished?.invoke() }
+                override fun onStartTrackingTouch(seekBar: SeekBar) {
+                    dragging = true
+                    seekBar.removeCallbacks(finish)
+                }
+                override fun onStopTrackingTouch(seekBar: SeekBar) {
+                    dragging = false
+                    onFinished?.invoke()
+                }
                 override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
                     if (!fromUser) return
                     val current = range.first + progress
                     caption.text = "$label  $current$unit"
                     if (Build.VERSION.SDK_INT >= 30) seekBar.stateDescription = "$current$unit"
                     onChanged(current)
+                    if (!dragging && onFinished != null) {
+                        seekBar.removeCallbacks(finish)
+                        seekBar.postDelayed(finish, 240)
+                    }
                 }
             })
         }, LinearLayout.LayoutParams(-1, -2))
@@ -591,9 +609,39 @@ class MainActivity : Activity() {
 
     private fun general(content: LinearLayout) {
         title(content, "設定")
+        val preview = KeyboardView(this).apply {
+            layout = Layouts.of(if (settings.flickEnabled) LayoutId.FLICK else LayoutId.ROMAJI)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            isEnabled = false
+            showGlassBackdrop = true
+        }
+        fun refreshPreview() {
+            preview.applyAppearance(settings)
+            preview.flickAlignment = settings.flickAlignment
+        }
+        refreshPreview()
         card(content, "テーマ") {
             entry("リキッドガラス", "PenTypeの設定画面とキーボードに適用",
                 checked = settings.liquidGlass, onToggle = { settings.liquidGlass = it; render() })
+            if (settings.liquidGlass) {
+                divider()
+                slider(this, "透明度", GlassStyle.Transparency, settings.glassStyle.transparency, "%", ::render) {
+                    settings.glassStyle = settings.glassStyle.copy(transparency = it)
+                    refreshPreview()
+                }
+                slider(this, "縁の光", GlassStyle.Effect, settings.glassStyle.highlight, "%", ::render) {
+                    settings.glassStyle = settings.glassStyle.copy(highlight = it)
+                    refreshPreview()
+                }
+                slider(this, "屈折の強さ", GlassStyle.Effect, settings.glassStyle.refraction, "%", ::render) {
+                    settings.glassStyle = settings.glassStyle.copy(refraction = it)
+                    refreshPreview()
+                }
+                entry("ガラスの調整を戻す", "透明度・縁の光・屈折をリセット") {
+                    settings.glassStyle = GlassStyle.Default
+                    render()
+                }
+            }
         }
         card(content, "背景") {
             entry("背景画像を選ぶ", if (settings.backgroundUri == null) "画像なし" else "画像を設定済み") {
@@ -612,18 +660,6 @@ class MainActivity : Activity() {
                 entry("背景画像を解除", "標準の背景に戻す") { settings.backgroundUri = null; render() }
             }
         }
-        val preview = KeyboardView(this).apply {
-            layout = Layouts.of(if (settings.flickEnabled) LayoutId.FLICK else LayoutId.ROMAJI)
-            setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO)
-            setBackgroundColor(theme.background)
-            isEnabled = false
-            showGlassBackdrop = true
-        }
-        fun refreshPreview() {
-            preview.applyAppearance(settings)
-            preview.flickAlignment = settings.flickAlignment
-        }
-        refreshPreview()
         card(content, "キーボードの外観") {
             addView(preview, LinearLayout.LayoutParams(-1, -2))
             slider(this, "高さ", 90..125, settings.keyHeightPercent, "%") {

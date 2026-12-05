@@ -42,11 +42,7 @@ class FlickInputSmokeTest {
                 val service = KeyboardService.activeForSmokeTest?.get()
                 service?.activeKeysForSmokeTest() != null && service.nativeCoreActiveForSmokeTest()
             }
-            var initial: LayoutId? = null
-            instrumentation.runOnMainSync { initial = layout() }
-            if (initial == LayoutId.ENGLISH_FLICK) {
-                press("かな")
-            }
+            selectKanaWhenEnglish()
             eventually("The kana flick layout opened") { layout() == LayoutId.FLICK }
 
             verifyFlickGuide()
@@ -98,9 +94,7 @@ class FlickInputSmokeTest {
         try {
             withEditor({ context -> ObservedEditor(context, InputType.TYPE_CLASS_TEXT) }) { editor ->
                 eventually("A flick layout opened in private mode") { layout()?.isFlick == true }
-                var english = false
-                instrumentation.runOnMainSync { english = layout() == LayoutId.ENGLISH_FLICK }
-                if (english) press("かな")
+                selectKanaWhenEnglish()
                 eventually("The kana layout opened in private mode") { layout() == LayoutId.FLICK }
                 press("た", dy = -1)
                 press("゛小", dy = -1)
@@ -208,6 +202,14 @@ class FlickInputSmokeTest {
         } finally {
             instrumentation.runOnMainSync { gesture.send(MotionEvent.ACTION_CANCEL) }
         }
+    }
+
+    private fun selectKanaWhenEnglish() {
+        instrumentation.runOnMainSync {
+            // 入力欄の切り替えが間に入ると配列が変わるので、判定とタップを同じ処理で行う。
+            if (layout() == LayoutId.ENGLISH_FLICK) startTouch("かな").send(MotionEvent.ACTION_UP)
+        }
+        instrumentation.waitForIdleSync()
     }
 
     private fun press(label: String, dx: Int = 0, dy: Int = 0) {

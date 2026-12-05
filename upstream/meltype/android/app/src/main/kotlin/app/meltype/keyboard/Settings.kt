@@ -8,6 +8,7 @@ import app.meltype.keyboard.core.CoreConfig
 import app.meltype.keyboard.core.coreDataDirectory
 import app.meltype.keyboard.input.FlickSensitivity
 import app.meltype.keyboard.view.KeyboardHeight
+import app.meltype.keyboard.view.GlassStyle
 import app.meltype.keyboard.view.FlickAlignment
 
 /**
@@ -95,6 +96,20 @@ class Settings(private val context: Context) {
     var liquidGlass: Boolean
         get() = prefs.getBoolean("liquid_glass", prefs.getBoolean("glass_keyboard", false))
         set(value) { prefs.edit().putBoolean("liquid_glass", value).apply() }
+
+    internal var glassStyle: GlassStyle
+        get() = GlassStyle(
+            prefs.getInt("glass_transparency", GlassStyle.Default.transparency).coerceIn(GlassStyle.Transparency),
+            prefs.getInt("glass_highlight", GlassStyle.Default.highlight).coerceIn(GlassStyle.Effect),
+            prefs.getInt("glass_refraction", GlassStyle.Default.refraction).coerceIn(GlassStyle.Effect),
+        )
+        set(value) {
+            prefs.edit()
+                .putInt("glass_transparency", value.transparency)
+                .putInt("glass_highlight", value.highlight)
+                .putInt("glass_refraction", value.refraction)
+                .apply()
+        }
 
     var flickAlignment: FlickAlignment
         get() {
