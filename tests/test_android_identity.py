@@ -27,6 +27,8 @@ class AndroidIdentityTests(unittest.TestCase):
         # Zenzai の llama-server と端末内 (127.0.0.1) だけで話すための INTERNET だけを認める。ほかのネットワーク権限は付けない。
         self.assertEqual({'android.permission.VIBRATE', 'android.permission.INTERNET'}, permissions)
         self.assertEqual('false', manifest.find('application').get(NS + 'allowBackup'))
+        # llama-server は APK の lib/ から nativeLibraryDir へ展開して実行する。展開されないとサーバーが置かれない。
+        self.assertEqual('true', manifest.find('application').get(NS + 'extractNativeLibs'))
 
 
 if __name__ == '__main__':

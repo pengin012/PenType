@@ -81,7 +81,7 @@ authorization of the copyright holder.
 
 - 名前: llama.cpp の `llama-server`（Zenzai に使う。Android NDK でビルド。版は `native/zenzai/zenzai.env` に書いてある）
 - 入手元: https://github.com/ggml-org/llama.cpp
-- 使っているもの: `llama-server`（`assets/llama-server/<ABI>/llama-server` からアプリ内ストレージへ展開して実行する）
+- 使っているもの: `llama-server`（`jniLibs/<ABI>/libllama-server.so` として APK の lib/ に入れ、システムが nativeLibraryDir へ展開したものを実行する）
 - ライセンス: MIT License（Copyright The ggml authors）
 - 全文: アプリに入れている `LICENSE-llama.cpp.txt` にある。
 

@@ -8,10 +8,17 @@
     -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <!--
-        Zenzai の llama-server と端末内 (127.0.0.1) だけで話すための権限。ループバック専用には絞れないので、
-        付けるかどうかは要レビュー。外部への通信はしない (入力内容は外部へ送らない)。
+        Zenzai の llama-server と端末内 (127.0.0.1) だけで話すための権限。外部への通信には使わない (入力内容は外部へ送らない)。
+        127.0.0.1 への TCP 接続にもこの権限が要るが、ループバック専用には絞れない。付けられる権限の集合は
+        tests/test_android_identity.py と Android CI の APK 検査で確かめる (VIBRATE と INTERNET だけ)。
     -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!--
+        extractNativeLibs は、Zenzai の llama-server を実行するために要る。APK の lib/ に入れた libllama-server.so を
+        システムが nativeLibraryDir へ展開しないと、アプリはサーバーを実行できない (Android 10 以降は書き込み可能な
+        アプリ領域の実行ファイルを実行できない)。false のままだと lib/ の中身は APK から直接読むだけになり、実行ファイルが置かれない。
+        build.gradle.kts の useLegacyPackaging も同じ理由で true にしてある。
+    -->
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -19,7 +26,8 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher"
-        android:theme="@style/AppTheme">
+        android:theme="@style/AppTheme"
+        android:extractNativeLibs="true">
         <activity
             android:name="app.meltype.keyboard.MainActivity"
             android:exported="true"

@@ -113,10 +113,10 @@ internal class CoreConfig(private val directory: File) {
         const val SPACE_WIDTH_STANDARD = "Standard"
         const val SPACE_WIDTH_FULL = "FullWidth"
 
-        /** Settings.UseZenzai: use Zenzai (local AI conversion). Android defaults to OFF (LlamaServerInstaller writes false on first run). */
+        /** Settings.UseZenzai: use Zenzai (local AI conversion). Android defaults to OFF (LlamaServerLocation writes false on first run). */
         const val USE_ZENZAI = "UseZenzai"
 
-        /** Settings.ZenzaiServerPath: where the extracted llama-server is (written by LlamaServerInstaller). */
+        /** Settings.ZenzaiServerPath: where the bundled llama-server is (nativeLibraryDir, written by LlamaServerLocation). */
         const val ZENZAI_SERVER_PATH = "ZenzaiServerPath"
 
         /** Settings.AllowImportedModels: allow locally imported GGUF models. */

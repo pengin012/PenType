@@ -34,7 +34,7 @@ import android.widget.Switch
 import android.widget.TextView
 import app.meltype.keyboard.core.CoreModelLibrary
 import app.meltype.keyboard.core.ImportedModel
-import app.meltype.keyboard.core.LlamaServerInstaller
+import app.meltype.keyboard.core.LlamaServerLocation
 import app.meltype.keyboard.core.coreDataDirectory
 import app.meltype.keyboard.dictionary.TypedReading
 import app.meltype.keyboard.dictionary.CoreUserDictionary
@@ -171,8 +171,8 @@ class MainActivity : Activity() {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
         }
-        // Zenzai の llama-server の展開と既定 (OFF) を、キーボードが起動する前に済ませておく (別スレッド)。
-        Thread { LlamaServerInstaller.ensure(this) }.start()
+        // Zenzai の llama-server の場所と既定 (OFF) を、キーボードが起動する前に済ませておく (別スレッド)。
+        Thread { LlamaServerLocation.ensure(this) }.start()
         render()
     }
 
@@ -656,7 +656,7 @@ class MainActivity : Activity() {
         // 読めなければ models が空で、一覧の代わりに理由を出す
         val listed = CoreModelLibrary.list(this)
         val models = listed.models.orEmpty()
-        val serverInstalled = LlamaServerInstaller.isInstalled(coreDataDirectory(this))
+        val serverInstalled = LlamaServerLocation.isInstalled(this)
         val primary = models.firstOrNull { it.id == settings.importedModelId }
         val selectedName = when {
             !settings.zenzaiEnabled -> "Mozc のみ"

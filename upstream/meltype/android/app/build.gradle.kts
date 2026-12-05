@@ -34,6 +34,15 @@ android {
             // 配布用の署名は、ビルド後に android-release.yml の apksigner で行う。
         }
     }
+    packagingOptions {
+        // Zenzai の llama-server を実行するために、ネイティブライブラリを APK に圧縮せずに入れ、インストール時に展開させる。
+        // useLegacyPackaging が false だと、ビルド時に extractNativeLibs が false になって lib/ の中身が APK から直接読むだけになり、
+        // nativeLibraryDir に実行ファイルが置かれない。Android 10 以降は書き込み可能なアプリ領域の実行ファイルを実行できないので、
+        // サーバーは nativeLibraryDir のものしか実行できない。
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
