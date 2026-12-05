@@ -20,4 +20,4 @@ target_compile_features(meltype_jni PRIVATE cxx_std_17)
 target_link_options(meltype_jni PRIVATE
     "LINKER:-z,max-page-size=16384"
     "LINKER:-z,common-page-size=16384")
-target_link_libraries(meltype_jni PRIVATE MeltypeNative)
+target_link_libraries(meltype_jni PRIVATE MeltypeNative dl)

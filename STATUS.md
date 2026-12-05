@@ -48,13 +48,14 @@ bash mac/install-pentype-test.sh
 
 ## Android の開発
 
-Android 版は元の QWERTY 試作を基にしています。アプリ ID は `io.github.pengin012.pentype`（デバッグ版は `.debug` 付き）です。表示名とアイコンを PenType に変更し、入力ソースとバックアップ設定をテストしています。ネットワーク権限の有無は APK のビルド後にも検証します。
+Android 版は元の QWERTY 試作を基にしています。アプリ ID は `io.github.pengin012.pentype`（デバッグ版は `.debug` 付き）です。表示名とアイコンを PenType に変更し、入力ソースとバックアップ設定をテストしています。ネットワーク権限（Zenzai の 127.0.0.1 通信のための INTERNET）は APK のビルド後にも検証します。
 
 Linux x86_64 上で Android SDK、NDK 28.2.13676358、JDK 17、.NET 11 と Python を用意し、`upstream/meltype` で次を実行します。Mozc のビルドは依存物をネットワークから取得します。
 
 ```sh
 bash android/tools/build-mozc.sh
 ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash android/tools/build-meltype-native.sh
+ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash android/tools/build-llama-server-android.sh
 (cd android && bash ./gradlew :app:testDebugUnitTest :app:assembleDebug)
 ```
 
@@ -77,7 +78,7 @@ CI ではインストール・アンインストール、既存設定と辞書�
 配布元が SHA-256 を公開している場合は、「モデル」に入力するとファイル全体の一致を確認してから取り込めます。「セキュリティ」で、新規の取り込みすべてに SHA-256 を必須にできます。
 「選んだモデルの SHA-256 を再確認する」では、主モデルと追加モデルのファイルを、取り込み時に保存した値と照合できます。
 
-同梱されていないランナーを使う場合は、信頼できる `llama-server` を用意して「変換」でパスを選びます。旧版のモデルパスを使っていた場合は、「モデル」から改めて取り込んでください。Android はこの段階では端末内の Mozc を使います。
+同梱されていないランナーを使う場合は、信頼できる `llama-server` を用意して「変換」でパスを選びます。旧版のモデルパスを使っていた場合は、「モデル」から改めて取り込んでください。Android でも設定の「モデル」で GGUF を取り込むと Zenzai（端末内の llama-server によるローカル AI 変換）を使えます。既定は Mozc のみで、モデルは同梱しません。llama-server はビルド時に NDK で作り、ネイティブライブラリとして APK の lib/ に入れて nativeLibraryDir から実行します。
 
 「セキュリティ」のプライバシーモードを有効にすると、学習と入力欄ごとのモード記憶を止め、周辺テキストを使わず Mozc で変換します。有効中に始めた未確定入力は、確定前に設定を戻しても同じ扱いです。
 

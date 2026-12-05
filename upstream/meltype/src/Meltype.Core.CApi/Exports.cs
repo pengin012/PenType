@@ -54,13 +54,14 @@ public static unsafe class Exports
     /// mozcRequest に渡し、答えの 1 行を受け取る。mozcRequest は変換のスレッドから呼ばれ、malloc した UTF-8 (失敗なら NULL) を返す。
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "meltype_android_init")]
-    public static int AndroidInit(delegate* unmanaged<byte*, byte*> mozcRequest)
+    public static int AndroidInit(delegate* unmanaged<byte*, byte*> mozcRequest, byte* bundledServerPath)
     {
         try
         {
             if (mozcRequest == null) return 0;
-            // llama-server は同梱していないので、Zenzai は使えない (変換は Mozc だけ)
-            Runtime.StartConverter(AppContext.BaseDirectory, new CallbackMozcHelper(mozcRequest), enableZenzai: false);
+            var bundledServer = FromUtf8(bundledServerPath);
+            Runtime.StartConverter(Config.AppPaths.DataDirectory, new CallbackMozcHelper(mozcRequest),
+                enableZenzai: !string.IsNullOrEmpty(bundledServer), bundledServer: bundledServer);
             return 1;
         }
         catch (Exception ex)
@@ -268,6 +269,26 @@ public static unsafe class Exports
         catch (Exception ex)
         {
             Diagnostics.Log.Error($"学習データを読み書きできませんでした: {ex}");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Android の設定画面のローカルモデル (dataDirectory の models/) の一覧・取り込み・SHA-256 の再確認。
+    /// 頼みと答えは JSON (<see cref="Config.ModelLibraryRequests"/>)。meltype_free で解放する。失敗なら NULL。
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_model_library")]
+    public static byte* HandleModelLibrary(byte* dataDirectory, byte* request)
+    {
+        try
+        {
+            var directory = FromUtf8(dataDirectory);
+            if (string.IsNullOrEmpty(directory)) throw new ArgumentException("dataDirectory が空です");
+            return ToUtf8(Config.ModelLibraryRequests.Handle(directory, FromUtf8(request) ?? ""));
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log.Error($"モデルを読み書きできませんでした: {ex}");
             return null;
         }
     }

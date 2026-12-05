@@ -10,8 +10,10 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.provider.Settings as SystemSettings
 import android.text.Editable
 import android.text.InputType
@@ -34,6 +36,9 @@ import android.widget.TextView
 import app.meltype.keyboard.core.CoreConfig
 import app.meltype.keyboard.core.CoreLearning
 import app.meltype.keyboard.core.LearnedConversion
+import app.meltype.keyboard.core.CoreModelLibrary
+import app.meltype.keyboard.core.ImportedModel
+import app.meltype.keyboard.core.LlamaServerLocation
 import app.meltype.keyboard.core.coreDataDirectory
 import app.meltype.keyboard.dictionary.TypedReading
 import app.meltype.keyboard.dictionary.CoreUserDictionary
@@ -42,19 +47,26 @@ import app.meltype.keyboard.input.FlickSensitivity
 import app.meltype.keyboard.view.KeyboardHeight
 import app.meltype.keyboard.view.FlickAlignment
 import java.util.Date
+import java.io.File
+import java.io.IOException
 
 /** 設定、初期セットアップ、入力レイアウトの試し打ちを提供する。 */
 class MainActivity : Activity() {
     private val settings by lazy { Settings(this) }
     private val density by lazy { resources.displayMetrics.density }
     private fun dp(n: Int) = (n * density + .5f).toInt()
-    private enum class Page { HOME, LANGUAGES, GENERAL, CORRECTION, PRIVACY, EMOJI, DICTIONARY, WORD_EDIT, TUNER }
+    private enum class Page { HOME, LANGUAGES, GENERAL, CORRECTION, PRIVACY, EMOJI, DICTIONARY, WORD_EDIT, TUNER, MODELS }
     private var page = Page.HOME
     private var renderedPage: Page? = null
     private var renderedPane: ScrollView? = null
     private var sampleText = ""
     /** 単語の画面で直している語。null なら新しく登録する。 */
     private var editingWord: UserWord? = null
+    /** モデル画面で入力した、配布元の SHA-256（任意）。画面を作り直しても残す。 */
+    private var modelChecksum = ""
+    /** モデル画面に出す、取り込み・再確認の結果。null なら出さない。 */
+    private var modelMessage: String? = null
+    private var modelMessageIsError = false
 
     // Android 13+ gesture Back dispatches through this callback. Earlier
     // Android versions still call the onBackPressed() compatibility override.
@@ -164,6 +176,8 @@ class MainActivity : Activity() {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
         }
+        // Zenzai の llama-server の場所と既定 (OFF) を、キーボードが起動する前に済ませておく (別スレッド)。
+        Thread { LlamaServerLocation.ensure(this) }.start()
         render()
     }
 
@@ -394,6 +408,7 @@ class MainActivity : Activity() {
             Page.DICTIONARY -> dictionary(content)
             Page.WORD_EDIT -> wordEditor(content)
             Page.TUNER -> tuner(content)
+            Page.MODELS -> models(content)
         }
         return ScrollView(this).apply {
             isFillViewport = true
@@ -450,11 +465,24 @@ class MainActivity : Activity() {
         card(content) {
             entry("Tuner", "学習した変換の一覧と削除", "◐",
                 selected = selected == Page.TUNER) { navigate(Page.TUNER) }
+            entry("モデル", modelSummary(), "✦",
+                selected = selected == Page.MODELS) { navigate(Page.MODELS) }
         }
         card(content) {
             entry("PenType について", "ソースコード・著作権・同梱ライセンス", "ⓘ") {
                 startActivity(Intent(this@MainActivity, LicensesActivity::class.java))
             }
+        }
+    }
+
+    /** ホームの「モデル」に出す、いま選んでいる変換エンジン。 */
+    private fun modelSummary(): String {
+        val models = CoreModelLibrary.list(this).models.orEmpty()
+        val primary = models.firstOrNull { it.id == settings.importedModelId }
+        return when {
+            !settings.zenzaiEnabled -> "Mozc のみ"
+            primary != null -> primary.name
+            else -> "Zenzai（モデル未選択）"
         }
     }
 
@@ -470,6 +498,9 @@ class MainActivity : Activity() {
             } catch (error: SecurityException) {
                 android.widget.Toast.makeText(this, "画像を開けませんでした", android.widget.Toast.LENGTH_SHORT).show()
             }
+        }
+        if (requestCode == 105 && resultCode == RESULT_OK && uri != null) {
+            importModel(uri)
         }
     }
 
@@ -718,6 +749,193 @@ class MainActivity : Activity() {
             }
         }
         hint(content, "登録した単語は、読みを入力すると変換候補に出る。ほかの端末やクラウドには送らない。")
+    }
+
+    private fun models(content: LinearLayout) {
+        title(content, "モデル")
+        // 読めなければ models が空で、一覧の代わりに理由を出す
+        val listed = CoreModelLibrary.list(this)
+        val models = listed.models.orEmpty()
+        val serverInstalled = LlamaServerLocation.isInstalled(this)
+        val primary = models.firstOrNull { it.id == settings.importedModelId }
+        val selectedName = when {
+            !settings.zenzaiEnabled -> "Mozc のみ"
+            primary != null -> primary.name
+            else -> "Zenzai（モデル未選択）"
+        }
+        card(content, "使用するモデル") {
+            entry("変換に使うモデル", selectedName, "✦") {
+                val options = mutableListOf("Mozc のみ" to {
+                    settings.zenzaiEnabled = false
+                    settings.importedModelId = ""
+                })
+                models.forEach { model ->
+                    options += "${model.name} · ${model.sha256.take(8)}" to {
+                        settings.zenzaiEnabled = true
+                        settings.importedModelId = model.id
+                    }
+                }
+                val selected = when {
+                    !settings.zenzaiEnabled -> 0
+                    primary != null -> models.indexOf(primary) + 1
+                    else -> 0
+                }
+                choose("変換に使うモデル", selected, options)
+            }
+        }
+        hint(content, "Zenzai は互換性のある llama-server が必要です。利用できない場合は Mozc で変換します。")
+        val alternatives = models.filter { it.id != settings.importedModelId }
+        val secondary = alternatives.firstOrNull { it.id == settings.secondaryModelId }
+        card(content, "追加モデル（試験機能）") {
+            entry("追加モデル", secondary?.name ?: "使わない", "✦") {
+                val options = mutableListOf("使わない" to { settings.secondaryModelId = "" })
+                alternatives.forEach { model ->
+                    options += "${model.name} · ${model.sha256.take(8)}" to {
+                        settings.secondaryModelId = model.id
+                    }
+                }
+                val selected = if (secondary == null) 0 else alternatives.indexOf(secondary) + 1
+                choose("追加モデル", selected, options)
+            }
+        }
+        hint(content, "２つのモデルを同時に動かし、追加モデルの結果を候補に加えます。メモリ使用量が増えます。")
+        card(content, "ローカルモデル") {
+            entry("取り込んだローカルモデルを許可する", "GGUF の取り込みと選択を有効にする",
+                checked = settings.allowImportedModels,
+                onToggle = { settings.allowImportedModels = it })
+            divider()
+            addView(text("配布元の SHA-256（任意）", 13f, muted = true),
+                LinearLayout.LayoutParams(-1, -2).apply {
+                    marginStart = dp(18); topMargin = dp(14)
+                })
+            addView(EditText(this@MainActivity).apply {
+                setText(modelChecksum)
+                hint = "64 桁の 16 進数（空なら確認しない）"
+                setSingleLine(true)
+                setTextColor(theme.text)
+                setHintTextColor(theme.secondary)
+                addTextChangedListener(object : TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                    override fun afterTextChanged(s: Editable?) {
+                        modelChecksum = s?.toString().orEmpty()
+                    }
+                })
+            }, LinearLayout.LayoutParams(-1, -2).apply {
+                marginStart = dp(14); marginEnd = dp(14); bottomMargin = dp(8)
+            })
+            divider()
+            entry("GGUF を取り込む…", "手元の GGUF ファイルを選ぶ", "+") {
+                if (!settings.allowImportedModels) {
+                    modelMessage = "先に「取り込んだローカルモデルを許可する」を有効にしてください。"
+                    modelMessageIsError = true
+                    render()
+                    return@entry
+                }
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                }
+                startActivityForResult(intent, 105)
+            }
+            divider()
+            entry("選んだモデルの SHA-256 を再確認する", "取り込んだモデルの内容が保存時と同じか確認する") {
+                verifyModels(models)
+            }
+        }
+        if (listed.models == null) {
+            hint(content, listed.error ?: "取り込んだモデルを一覧表示できませんでした。")
+        }
+        modelMessage?.let { message ->
+            content.addView(text(message, 13f, muted = !modelMessageIsError),
+                LinearLayout.LayoutParams(-1, -2).apply { marginStart = dp(8); marginEnd = dp(8) })
+        }
+        if (!serverInstalled) {
+            hint(content, "llama-server が同梱されていません。ビルド時に android/tools/build-llama-server-android.sh を実行した APK を使ってください。")
+        }
+        hint(content, "モデルは端末内にだけ保存し、外部へは送りません。取り込みには zenz-v3.2-xsmall（21 MB）がおすすめです。プライバシーモードとパスワード欄では Zenzai を使わず、Mozc で変換します。")
+    }
+
+    /** ストレージアクセスフレームワークで選んだ GGUF を取り込む。写しと SHA-256 の計算は別スレッドで行う。 */
+    private fun importModel(uri: Uri) {
+        modelMessage = "モデルをコピーしています…"
+        modelMessageIsError = false
+        render()
+        Thread {
+            val name = displayName(uri)
+            val temp = File(cacheDir, "pentype-model-import.gguf")
+            try {
+                contentResolver.openInputStream(uri)?.use { input ->
+                    temp.outputStream().use { output -> input.copyTo(output) }
+                } ?: throw IOException("ファイルを開けませんでした。")
+                val result = CoreModelLibrary.import(this, temp, name, modelChecksum.ifBlank { null })
+                runOnUiThread {
+                    if (result.error != null) {
+                        modelMessage = "モデルを取り込めませんでした。${result.error}"
+                        modelMessageIsError = true
+                    } else {
+                        val entry = result.imported
+                        if (entry != null) {
+                            settings.importedModelId = entry.id
+                            settings.zenzaiEnabled = true
+                            modelMessage = "${entry.name} を取り込みました。SHA-256 ${entry.sha256}"
+                        } else {
+                            modelMessage = "モデルを取り込みました。"
+                        }
+                        modelMessageIsError = false
+                    }
+                    render()
+                }
+            } catch (error: IOException) {
+                runOnUiThread {
+                    modelMessage = "モデルを取り込めませんでした。${error.message}"
+                    modelMessageIsError = true
+                    render()
+                }
+            } finally {
+                temp.delete()
+            }
+        }.start()
+    }
+
+    /** 選んでいるモデル (主・追加) の SHA-256 が保存時と同じか、別スレッドで確かめる。 */
+    private fun verifyModels(models: List<ImportedModel>) {
+        val targets = models.filter { it.id == settings.importedModelId || it.id == settings.secondaryModelId }
+        if (targets.isEmpty()) {
+            modelMessage = "確認するモデルが選ばれていません。"
+            modelMessageIsError = true
+            render()
+            return
+        }
+        modelMessage = "取り込んだモデルの内容を確認しています…"
+        modelMessageIsError = false
+        render()
+        Thread {
+            val results = targets.map { model ->
+                val result = CoreModelLibrary.verify(this, model.id)
+                when {
+                    result.error != null -> "${model.name} · ${model.sha256.take(8)}　確認できませんでした。${result.error}"
+                    result.verified == true -> "${model.name} · ${model.sha256.take(8)}　保存時と一致"
+                    else -> "${model.name} · ${model.sha256.take(8)}　保存時と不一致"
+                }
+            }
+            runOnUiThread {
+                modelMessage = results.joinToString("\n")
+                modelMessageIsError = results.any { it.contains("不一致") || it.contains("できませんでした") }
+                render()
+            }
+        }.start()
+    }
+
+    /** 選んだファイルの表示名。取れなければ GGUF。 */
+    private fun displayName(uri: Uri): String {
+        return try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0).takeIf { it.isNotBlank() } else null
+            } ?: "GGUF"
+        } catch (_: SecurityException) {
+            "GGUF"
+        }
     }
 
     private fun inputField(container: LinearLayout, label: String, value: String, example: String): EditText {
