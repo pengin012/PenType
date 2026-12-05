@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <dlfcn.h>
 #include <limits>
 #include <new>
 #include <mutex>
@@ -12,7 +13,7 @@
 #include <vector>
 
 extern "C" {
-int meltype_android_init(unsigned char* (*mozc_request)(unsigned char*));
+int meltype_android_init(unsigned char* (*mozc_request)(unsigned char*), unsigned char* bundled_server);
 void meltype_set_conversion_ready(void (*notify)());
 void* meltype_ime_create();
 unsigned char* meltype_ime_handle(void* host, unsigned char* json);
@@ -21,6 +22,7 @@ void meltype_free(unsigned char* ptr);
 unsigned char* meltype_typed_reading(unsigned char* data_directory, unsigned char* input);
 unsigned char* meltype_user_dictionary(unsigned char* data_directory, unsigned char* request);
 unsigned char* meltype_learning(unsigned char* data_directory, unsigned char* request);
+unsigned char* meltype_model_library(unsigned char* data_directory, unsigned char* request);
 }
 
 namespace {
@@ -29,6 +31,7 @@ std::string data_dir;
 // MELTYPE_DATA_DIR/AppPaths are process-global. A failed Core init cannot safely be retried
 // with a different directory after the native runtime may have read the old one.
 bool init_attempted = false;
+void* model_crypto = nullptr;
 // The Core calls these from its converter thread, which the JVM does not know.
 JavaVM* vm = nullptr;
 jobject callback_instance = nullptr;
@@ -132,9 +135,16 @@ void* as_handle(jlong handle) { return reinterpret_cast<void*>(static_cast<uintp
 
 // One process-wide data directory, set before first access to Meltype.Config.AppPaths.
 // Never switch the directory after the Core has initialized its static config.
+extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM*, void*) {
+    // The Android build ships OpenSSL under its own SONAME for the NativeAOT crypto shim.
+    if (setenv("DOTNET_OPENSSL_VERSION_OVERRIDE", "pentype.so", 1) == 0)
+        model_crypto = dlopen("libssl.so.pentype.so", RTLD_NOW | RTLD_LOCAL);
+    return JNI_VERSION_1_6;
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_app_meltype_keyboard_core_NativeApi_init(
-        JNIEnv* env, jobject, jbyteArray directory, jobject callbacks) {
+        JNIEnv* env, jobject, jbyteArray directory, jobject callbacks, jbyteArray bundled_server) {
     if (!directory || !callbacks) return JNI_FALSE;
     const auto path = read_utf8(env, directory);
     if (env->ExceptionCheck() || path.size() <= 1) return JNI_FALSE;
@@ -169,7 +179,8 @@ Java_app_meltype_keyboard_core_NativeApi_init(
         callback_instance = nullptr;
         return JNI_FALSE;
     }
-    if (meltype_android_init(mozc_request) != 1) {
+    auto server_path = read_utf8(env, model_crypto ? bundled_server : nullptr);
+    if (env->ExceptionCheck() || meltype_android_init(mozc_request, server_path.empty() ? nullptr : server_path.data()) != 1) {
         env->DeleteGlobalRef(callback_instance);
         callback_instance = nullptr;
         return JNI_FALSE;
@@ -257,4 +268,18 @@ Java_app_meltype_keyboard_core_NativeApi_learning(
     auto json = read_utf8(env, request);
     if (env->ExceptionCheck()) return nullptr;
     return return_utf8(env, meltype_learning(path.data(), json.data()));
+}
+
+// The settings screen's local models: one request (JSON) in, the models and an error (JSON) out, both UTF-8.
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_app_meltype_keyboard_core_NativeApi_modelLibrary(
+        JNIEnv* env, jobject, jbyteArray directory, jbyteArray request) {
+    if (!request || !model_crypto) return nullptr;
+    // This API uses the explicit directory and does not initialize process-wide Core paths.
+    auto path = read_utf8(env, directory);
+    if (path.size() <= 1 || path.front() != '/' || std::memchr(path.data(), 0, path.size() - 1))
+        return nullptr;
+    auto json = read_utf8(env, request);
+    if (env->ExceptionCheck()) return nullptr;
+    return return_utf8(env, meltype_model_library(path.data(), json.data()));
 }
