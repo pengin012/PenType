@@ -5,6 +5,13 @@ plugins {
     alias(libs.plugins.kotlin.android)
 }
 
+val versionProperties = providers.fileContents(rootProject.layout.projectDirectory.file("../src/Directory.Build.props")).asText
+
+fun versionProperty(name: String): String =
+    requireNotNull(Regex("<$name>([^<]+)</$name>").find(versionProperties.get())?.groupValues?.get(1)?.trim()) {
+        "$name is missing from src/Directory.Build.props"
+    }
+
 android {
     namespace = "app.meltype.keyboard"
     compileSdk = 36
@@ -14,8 +21,9 @@ android {
         minSdk = 26
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = System.getenv("MELTYPE_VERSION_CODE")?.toIntOrNull() ?: 502
-        versionName = System.getenv("MELTYPE_VERSION_NAME") ?: "5.0.0-alpha.3"
+        versionCode = System.getenv("MELTYPE_VERSION_CODE")?.toIntOrNull()
+            ?: versionProperty("PenTypeAndroidVersionCode").toInt()
+        versionName = System.getenv("MELTYPE_VERSION_NAME") ?: versionProperty("Version")
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     // Bridge to the existing C# Meltype.Core compiled as Android NativeAOT.

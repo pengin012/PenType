@@ -5,7 +5,8 @@
   リリース (GitHub Actions でタグから作るビルド) では、版にコミット ID (1.5.1+abc...) を付けない。
   タグの無い自己ビルドでは付けたままにし、「ばーじょん」の候補でどのコミットか分かるようにする (issue #1868)。
 
-  Meltype の版は、ここの Version の 1 か所に書く (Meltype.exe・Meltype.Core・設定アプリが同じ版になる)。/release (meltype-bot.mjs) はここを確かめる。
+  PenType の既定の版番号は Version に書く。Core・デスクトップアプリ・macOS のバンドル・Android APK がここを読む。
+  Android へ配布するときは、表示用の Version とは別に、前の配布版より大きい PenTypeAndroidVersionCode を指定する。
 
   環境変数 MELTYPE_SYSROOT があれば、NativeAOT はその sysroot の glibc に対してリンクする。
   CI (.github/actions/linux-native) は、サポートする中で一番古い glibc (2.34、RHEL 9 系) の manylinux の中身を渡す。
@@ -14,6 +15,7 @@
 <Project>
   <PropertyGroup>
     <Version>5.0.0-alpha.3</Version>
+    <PenTypeAndroidVersionCode>502</PenTypeAndroidVersionCode>
   </PropertyGroup>
   <PropertyGroup Condition="'$(GITHUB_REF_TYPE)' == 'tag'">
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

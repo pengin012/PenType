@@ -21,8 +21,11 @@ case "$(uname -m)" in
 esac
 
 BUILD=build
-VERSION="${MELTYPE_VERSION:-5.0.0-alpha.3}"
-if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then VERSION="${GITHUB_REF_NAME#v}"; fi
+if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
+    VERSION="${GITHUB_REF_NAME#v}"
+else
+    VERSION="${MELTYPE_VERSION:-$(dotnet msbuild ../src/Meltype.Core.CApi/Meltype.Core.CApi.csproj -nologo -getProperty:Version)}"
+fi
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || { echo "版番号が不正です: $VERSION" >&2; exit 1; }
 APP="$BUILD/PenType.app"
 # 設定アプリ (src/Meltype.Settings)。入力メソッドの Meltype.app は Launchpad に出ない場所 (~/Library/Input Methods) に入るので、別の .app にする

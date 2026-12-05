@@ -6,6 +6,7 @@ on:
     paths:
       - 'upstream/meltype/android/**'
       - 'upstream/meltype/dictionaries/**'
+      - 'upstream/meltype/src/Directory.Build.props'
       - 'upstream/meltype/src/Meltype.Core/**'
       - 'upstream/meltype/src/Meltype.Core.CApi/**'
       - '.github/workflows/android-alpha.yml'
