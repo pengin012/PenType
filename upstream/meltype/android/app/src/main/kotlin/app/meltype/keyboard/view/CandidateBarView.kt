@@ -47,51 +47,74 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
 
     fun show(candidates: List<DisplayCandidate>, selected: Int?) {
         if (candidates == shown && selected == shownSelected) return
-        if (candidates != shown) {
-            row.removeAllViews()
-            val pad = (17 * density).toInt()
-            candidates.forEachIndexed { i, c ->
-                val tv = TextView(context).apply {
-                    text = c.text
-                    contentDescription = "変換候補: " + c.text
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-                    gravity = Gravity.CENTER
-                    setPadding(pad, 0, pad, 0)
-                    minWidth = (64*density).toInt()
-                    // TextView.minWidth constrains text, but View.minimumWidth
-                    // establishes a touch target. Both are required.
-                    minimumWidth = (64*density).toInt()
-                    isSingleLine = true
-                    includeFontPadding = true
-                    typeface = Typeface.DEFAULT
-                    // 背景の変換で一覧が入れ替わったら、前の一覧のタップを新しい一覧に使わない。
-                    setOnClickListener { if (parent == row) onPick?.invoke(i) }
+        val candidatesChanged = candidates != shown
+        val previousSelected = shownSelected
+        if (candidatesChanged) {
+            // 候補は打つたびに変わるので、TextView を作り直さずに使い回す
+            // (並びの位置は変わらない。増えた分だけ足し、余った分だけ末尾から外す)。
+            for (i in candidates.indices) {
+                val tv = row.getChildAt(i) as? TextView ?: candidateView(i).also { row.addView(it, candidateLayoutParams()) }
+                if (tv.text.toString() != candidates[i].text) {
+                    tv.text = candidates[i].text
+                    tv.contentDescription = "変換候補: " + candidates[i].text
                 }
-                val lp = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT)
-                lp.marginStart = (3*density).toInt()
-                lp.marginEnd = (3*density).toInt()
-                row.addView(tv, lp)
             }
+            while (row.childCount > candidates.size) row.removeViewAt(row.childCount - 1)
             // 並びが変わったら先頭から見せる（前の並びを横に送った位置のままだと、第一候補が隠れる）。
             scrollTo(0, 0)
         }
         shown = candidates
         shownSelected = selected
-        for (i in 0 until row.childCount) {
-            val tv = row.getChildAt(i) as TextView
-            val on = i == selected
-            // Suggestions are text directly on the translucent IME surface.
-            // No white pills or selected-item background: touch targets remain
-            // full-size TextViews, independent of their visual background.
-            tv.background = null
-            tv.typeface = if (on) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-            tv.setTextColor(if (on) palette.pill else palette.text)
+        if (candidatesChanged) {
+            for (i in 0 until row.childCount) styleChild(i, selected)
+        } else {
+            // 選択だけ変わったときは、関係する 2 件だけ塗り直す。
+            previousSelected?.let { styleChild(it, selected) }
+            selected?.let { styleChild(it, selected) }
         }
-        if (selected != null && selected in 0 until row.childCount) {
+        if (selected != null && selected != previousSelected && selected in 0 until row.childCount) {
             val target = row.getChildAt(selected)
             post { scrollIntoView(target) }
         }
+    }
+
+    private fun candidateView(index: Int): TextView {
+        val pad = (17 * density).toInt()
+        return TextView(context).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+            gravity = Gravity.CENTER
+            setPadding(pad, 0, pad, 0)
+            minWidth = (64 * density).toInt()
+            // TextView.minWidth constrains text, but View.minimumWidth
+            // establishes a touch target. Both are required.
+            minimumWidth = (64 * density).toInt()
+            isSingleLine = true
+            includeFontPadding = true
+            typeface = Typeface.DEFAULT
+            // 背景の変換で一覧が入れ替わったら、前の一覧のタップを新しい一覧に使わない。
+            setOnClickListener { if (parent == row) onPick?.invoke(index) }
+        }
+    }
+
+    private fun candidateLayoutParams(): LinearLayout.LayoutParams {
+        val lp = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT)
+        lp.marginStart = (3 * density).toInt()
+        lp.marginEnd = (3 * density).toInt()
+        return lp
+    }
+
+    private fun styleChild(i: Int, selected: Int?) {
+        val tv = row.getChildAt(i) as? TextView ?: return
+        val on = i == selected
+        // Suggestions are text directly on the translucent IME surface.
+        // No white pills or selected-item background: touch targets remain
+        // full-size TextViews, independent of their visual background.
+        tv.background = null
+        val typeface = if (on) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        if (tv.typeface != typeface) tv.typeface = typeface
+        val color = if (on) palette.pill else palette.text
+        if (tv.currentTextColor != color) tv.setTextColor(color)
     }
 
     private fun scrollIntoView(v: View) {
@@ -107,9 +130,8 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         palette = Palette.of(context)
-        val currentSelection = shownSelected
-        shownSelected = null
-        show(shown, currentSelection)
+        // 色が替わっているので、表示中の候補をすべて塗り直す。
+        for (i in 0 until row.childCount) styleChild(i, shownSelected)
         requestLayout()
     }
 
