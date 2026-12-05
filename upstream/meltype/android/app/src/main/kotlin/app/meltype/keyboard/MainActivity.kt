@@ -45,6 +45,7 @@ class MainActivity : Activity() {
     private enum class Page { HOME, LANGUAGES, GENERAL, CORRECTION, PRIVACY, EMOJI, DICTIONARY, WORD_EDIT }
     private var page = Page.HOME
     private var renderedPage: Page? = null
+    private var renderedSetupStep: SetupStep? = null
     private var renderedPane: ScrollView? = null
     private var sampleText = ""
     /** 単語の画面で直している語。null なら新しく登録する。 */
@@ -174,6 +175,14 @@ class MainActivity : Activity() {
         super.onSaveInstanceState(state)
     }
     override fun onResume() { super.onResume(); render() }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Android の入力方法ピッカーは、設定画面を停止せずに開くことがある。
+        val previousStep = renderedSetupStep
+        if (hasFocus && previousStep != null && previousStep != currentSetupStep()) render()
+    }
+
     @Deprecated("Android 13+ uses the registered platform callback")
     override fun onBackPressed() = navigateBack()
 
@@ -309,13 +318,12 @@ class MainActivity : Activity() {
         startActivity(Intent(SystemSettings.ACTION_INPUT_METHOD_SETTINGS))
     }
 
-    private fun setupStatus(): Int {
+    private fun currentSetupStep(): SetupStep {
         val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
         val id = ComponentName(this, KeyboardService::class.java).flattenToShortString()
-        if (imm.enabledInputMethodList.none { it.id == id }) return 1
         val selected = SystemSettings.Secure.getString(
             contentResolver, SystemSettings.Secure.DEFAULT_INPUT_METHOD)
-        return if (selected == id) 0 else 2
+        return setupStep(imm.enabledInputMethodList.map { it.id }, selected, id)
     }
 
     /**
@@ -326,6 +334,7 @@ class MainActivity : Activity() {
         val expanded = resources.configuration.screenWidthDp >= 700
         val active = if (expanded && page == Page.HOME) Page.GENERAL else page
         val previousScroll = renderedPane?.scrollY?.takeIf { renderedPage == active } ?: 0
+        renderedSetupStep = null
         val activePane = pane(active)
         if (previousScroll > 0) {
             activePane.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
@@ -401,17 +410,16 @@ class MainActivity : Activity() {
 
     private fun home(content: LinearLayout, selected: Page? = null) {
         content.addView(View(this), LinearLayout.LayoutParams(1, dp(14)))
-        when (setupStatus()) {
-            1 -> card(content) {
-                entry("PenTypeを有効にする", "Androidのキーボード設定を開く", "⌨") {
-                    startActivity(Intent(SystemSettings.ACTION_INPUT_METHOD_SETTINGS))
-                }
+        val step = currentSetupStep()
+        renderedSetupStep = step
+        when (step) {
+            SetupStep.ENABLE -> card(content) {
+                entry("PenTypeを有効にする", "Androidのキーボード設定を開く", "⌨", action = ::showSystemKeyboardSettings)
             }
-            2 -> card(content) {
-                entry("PenTypeを選択する", "入力方法として有効にする", "⌨") {
-                    (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
-                }
+            SetupStep.SELECT -> card(content) {
+                entry("PenTypeを選択する", "Androidの入力方法の一覧を開く", "⌨", action = ::showSystemKeyboardPicker)
             }
+            SetupStep.DONE -> hint(content, "現在のキーボードは PenType です")
         }
         // Never hide the emergency exits behind IME enable/selection state.
         card(content, "緊急時の切り替え") {

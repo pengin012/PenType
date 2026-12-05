@@ -3,9 +3,9 @@ Meltype https://github.com/yksr-melt/Meltype
 
 Mozkey https://github.com/koyasi777/mozkey
 
-# PenType — Alpha v4.0 開発版
+# PenType — Alpha v5.0 開発版
 
-PenType は、プライバシーを重視する日本語入力を目指す開発プロジェクトです。Alpha v4.0 では、macOS 14 以降と Android の試用ビルド、Windows x64 のポータブル版を開発しています。
+PenType は、プライバシーを重視する日本語入力を目指す開発プロジェクトです。Alpha v5.0 では、macOS 14 以降と Android の試用ビルド、Windows x64 のポータブル版を開発しています。
 
 交流・フィードバック: [PenType Discord サーバー](https://discord.gg/GZjswwV8kG)
 
@@ -17,7 +17,7 @@ PenType は、プライバシーを重視する日本語入力を目指す開発
 | --- | --- |
 | Android | [Android の Actions](https://github.com/pengin012/PenType/actions/workflows/android-alpha.yml) の `pentype-android-debug` |
 | macOS | [macOS の Actions](https://github.com/pengin012/PenType/actions/workflows/macos-alpha.yml) の `pentype-macos-arm64` または `pentype-macos-x86_64` |
-| Windows x64 | [検証済みの Alpha.2 試用ビルド](https://github.com/pengin012/PenType/actions/runs/47338315603) · [Alpha.3 の統合ドラフト](https://github.com/pengin012/PenType/pull/8) |
+| Windows x64 | [Alpha.3 試用ビルド](https://github.com/pengin012/PenType/actions/runs/47423661038) · [統合ドラフト](https://github.com/pengin012/PenType/pull/8) |
 
 Actions の実行ページ下部にある「Artifacts」から取得できます。インストールと更新は [開発状況と手順](STATUS.md) を参照してください。
 
@@ -33,9 +33,9 @@ macOS では入力ソース ID、アプリ名、データ保存先を Meltype �
 
 ## Android
 
-Alpha v4.0 の開発ビルドでは、フリックのかなを変換エンジンに直接渡します。「゛小」キーは左で濁点、右で半濁点、上で小文字を選べます。「つ」を入力して「゛小」を上にフリックすると「っ」になります。設定の「プライバシー」から学習と周辺テキストの利用を制限できます。
+Alpha v5.0 の開発ビルドでは、フリックのかなを変換エンジンに直接渡します。「゛小」キーは左で濁点、右で半濁点、上で小文字を選べます。「つ」を入力して「゛小」を上にフリックすると「っ」になります。設定の「プライバシー」から学習と周辺テキストの利用を制限できます。
 
-Android の「言語」でフリックを選ぶと、「ABC」と「かな」で切り替えられます。英字は電話のテンキーの位置に並びます。英字キーを下にフリックすると数字が入り、「123」を押すとテンキーが開きます。方向ガイドはキーを長押しすると表示されます。「設定」では方向ガイドのオン・オフ、キーボードの高さ、フリック感度、背景画像とその濃さを調整できます。「言語」と「設定」に試し打ち欄があります。ビルド手順は [開発状況](STATUS.md) を参照してください。
+Android の「言語」でフリックを選ぶと、「ABC」と「かな」で切り替えられます。英字は電話のテンキーの位置に並びます。英字キーを下にフリックすると数字が入り、「123」を押すとテンキーが開きます。テンキーの「記号」から記号もフリックで入力できます。方向ガイドはキーを長押しすると表示されます。選択中の変換候補には青い背景が付きます。「設定」では方向ガイドのオン・オフ、キーボードの高さ、フリック感度、背景画像とその濃さを調整できます。「言語」と「設定」に試し打ち欄があります。ビルド手順は [開発状況](STATUS.md) を参照してください。
 
 ## 出典とライセンス
 

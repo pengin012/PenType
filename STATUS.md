@@ -1,6 +1,12 @@
-# 開発状況 — Alpha v4.0
+# 開発状況 — Alpha v5.0
 
 macOS・Android・Windows x64 の試用ビルドを開発しています。ビルドの入口は [README の試用ビルド](README.md#試用ビルド) にあります。
+
+## Alpha v5.0 の変更
+
+- Android のかな・英字・記号をフリックで入力できます。選択中の変換候補を強調し、一覧の更新中に押していた位置で別の候補が確定しないようにしました。
+- 共通の入力判定で「げつ」「あつ」の途中を英単語として切り出さないようにし、英字の `onvif` を維持します。Mozc には「三千円」「圧」を追加しました。Mozc での比較では、期待がある1,826例のうち正解が1,803件から1,808件に増え、従来の正解例に悪化はありませんでした。
+- 日常利用の判定には、Android の実機、macOS の入力ソースの登録と選択、Windows の実アプリでの対話入力を確認する必要があります。下記の Alpha v4.0 のビルドは従来の試用版です。
 
 ## 必要なもの
 
@@ -28,7 +34,7 @@ mac/build/PenType.app/Contents/MacOS/Meltype --check-inputs mac/Resources/InputC
 
 ## インストールと更新
 
-Alpha v4.0 の開発版では、macOS 向けの専用 DMG も作れます。ビルド済みのアプリがある状態で `upstream/meltype` から `bash mac/package-pentype-test.sh` を実行すると、`mac/build/` に保存されます。DMG を開いて「Install PenType」を起動し、「インストール」を選びます。その後、画面の案内に従ってキーボード設定で PenType を追加してください。現在の入力ソースは維持されます。この開発パッケージはアドホック署名で、Apple の公証はありません。
+Alpha v5.0 の開発版では、macOS 向けの専用 DMG も作れます。ビルド済みのアプリがある状態で `upstream/meltype` から `bash mac/package-pentype-test.sh` を実行すると、`mac/build/` に保存されます。DMG を開いて「Install PenType」を起動し、「インストール」を選びます。その後、画面の案内に従ってキーボード設定で PenType を追加してください。現在の入力ソースは維持されます。この開発パッケージはアドホック署名で、Apple の公証はありません。
 
 上記の検査が成功した後、`upstream/meltype` から次を実行します。
 
@@ -58,15 +64,15 @@ ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash android/tools/build-melt
 (cd android && bash ./gradlew :app:testDebugUnitTest :app:assembleDebug)
 ```
 
-GitHub Actions の [Android alpha build](https://github.com/pengin012/PenType/actions/workflows/android-alpha.yml) は、デバッグ APK の生成・テスト・識別子・権限を検証して成果物に保存します。[Alpha.8 の検証](https://github.com/pengin012/PenType/actions/runs/47425941756) では Android 15 の仮想端末で「っがぱb29」が入力欄に届くこと、右手側への配置、長押しガイドの表示条件を確認しました。リリース用の署名と実機での動作は別途確認が必要です。
+GitHub Actions の [Android alpha build](https://github.com/pengin012/PenType/actions/workflows/android-alpha.yml) は、デバッグ APK の生成・テスト・識別子・権限を検証して成果物に保存します。[Alpha.8 の検証](https://github.com/pengin012/PenType/actions/runs/47427418377) では Android 15 の仮想端末で「っがぱb29」が入力欄に届くこと、右手側への配置、長押しガイドの表示条件を確認しました。パスワード欄とプライバシーモードの通常欄でも、入力できることと、アプリに前後のテキストや選択範囲を要求しないことを確認しました。リリース用の署名と実機での動作は別途確認が必要です。
 
 ## Windows x64 の試用
 
-1. [Alpha.2 の Actions 実行](https://github.com/pengin012/PenType/actions/runs/47338315603) から `pentype-windows-portable` を取得します。中の ZIP をフォルダーごと展開し、`PenType.exe` を起動します。インストーラーを使う場合は `pentype-windows-setup` を取得します。
+1. [Alpha.3 の Actions 実行](https://github.com/pengin012/PenType/actions/runs/47423661038) から `pentype-windows-portable` を取得します。中の ZIP をフォルダーごと展開し、`PenType.exe` を起動します。インストーラーを使う場合は `pentype-windows-setup` を取得します。
 2. 通知領域の PenType から設定を開くか、入力を有効にして変換ボックスで試します。初回起動時は一時停止になっています。
 3. Windows の入力方式として使う場合は、**本体と同じ Actions 実行**の `pentype-windows-ime` を取得し、追加セットアップを実行します。Windows の「時刻と言語」→「言語と地域」で日本語に PenType を追加し、通知領域で「PenType IME」を選んでから Win + Space で切り替えます。
 
-CI ではインストール・アンインストール、既存設定と辞書の保持、IME の登録・解除を検査しています。実際の Windows アプリへの入力は確認中です。[Alpha.3 の統合ドラフト](https://github.com/pengin012/PenType/pull/8)
+Alpha.3 は、CI でインストール・アンインストール、辞書の保持、IME の登録・解除を確認しました。ポータブル版と追加 IME の DLL のハッシュも一致しています。実際の Windows アプリへの対話的な入力は確認中です。[Alpha.3 の統合ドラフト](https://github.com/pengin012/PenType/pull/8)
 
 ## デスクトップのモデル設定
 

@@ -12,7 +12,7 @@ class LayoutsTest {
         layout.keys.filter { it.row == row }.sortedBy { it.col }.map { it.name }
 
     @Test fun availableLayoutsIncludeFlickQwertyAndSymbols() {
-        assertEquals(setOf(LayoutId.ROMAJI, LayoutId.FLICK, LayoutId.QWERTY, LayoutId.ENGLISH_FLICK, LayoutId.NUMPAD, LayoutId.SYMBOLS, LayoutId.SYMBOLS2),
+        assertEquals(setOf(LayoutId.ROMAJI, LayoutId.FLICK, LayoutId.QWERTY, LayoutId.ENGLISH_FLICK, LayoutId.NUMPAD, LayoutId.SYMBOLS, LayoutId.SYMBOLS2, LayoutId.FLICK_SYMBOLS),
             LayoutId.entries.toSet())
         assertEquals(LayoutId.ROMAJI, Layouts.romaji.id)
         assertEquals(LayoutId.QWERTY, Layouts.qwerty.id)
@@ -64,6 +64,18 @@ class LayoutsTest {
         }
         assertEquals(KeyAction.Text("0"), pad.keyAt(2.5f, 3.5f)?.action)
         assertEquals(KeyAction.Back, pad.keyAt(.5f, 3.5f)?.action)
+    }
+    @Test fun flickSymbolsReachEverySymbolPageCharacter() {
+        val groups = Layouts.flickSymbols.keys.mapNotNull { it.action as? KeyAction.Flick }
+        val reached = groups.flatMap { key -> Direction.entries.mapNotNull(key::character) }.toSet()
+        // 記号のページ (symbols・symbols2) の 1 文字の記号は、すべてフリックでも出せる。
+        val pages = (Layouts.symbols.keys + Layouts.symbols2.keys).mapNotNull { (it.action as? KeyAction.Text)?.text }
+            .filter { it.length == 1 }.map { it[0] }.toSet() - ('0'..'9').toSet()
+        assertEquals(emptySet(), pages - reached, "フリックで出せない記号")
+        assertTrue('^' in reached, "^^ の代わりの ^")
+        assertEquals(KeyAction.Switch(LayoutId.NUMPAD), Layouts.flickSymbols.keyAt(.5f, 2.5f)?.action)
+        assertEquals(KeyAction.Back, Layouts.flickSymbols.keyAt(.5f, 3.5f)?.action)
+        assertEquals(KeyAction.Enter, Layouts.flickSymbols.keyAt(4.5f, 3.5f)?.action)
     }
     @Test fun japaneseLettersProduceRomajiEvents() {
         val sent = Layouts.romaji.keys.mapNotNull { (it.action as? KeyAction.Romaji)?.char }.joinToString("")

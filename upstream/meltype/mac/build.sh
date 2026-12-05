@@ -21,7 +21,7 @@ case "$(uname -m)" in
 esac
 
 BUILD=build
-VERSION="${MELTYPE_VERSION:-4.0.0-alpha.8}"
+VERSION="${MELTYPE_VERSION:-5.0.0-alpha.1}"
 if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then VERSION="${GITHUB_REF_NAME#v}"; fi
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || { echo "版番号が不正です: $VERSION" >&2; exit 1; }
 APP="$BUILD/PenType.app"

@@ -8,6 +8,7 @@ import android.os.SystemClock
 import android.text.InputType
 import android.view.MotionEvent
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
@@ -15,7 +16,9 @@ import android.view.inputmethod.InputMethodManager
 import android.view.inputmethod.SurroundingText
 import android.widget.EditText
 import androidx.test.platform.app.InstrumentationRegistry
+import app.meltype.keyboard.core.CoreChoice
 import app.meltype.keyboard.layout.LayoutId
+import app.meltype.keyboard.view.CandidateBarView
 import app.meltype.keyboard.view.FlickAlignment
 import app.meltype.keyboard.view.KeyboardView
 import org.junit.Assert.assertEquals
@@ -74,7 +77,36 @@ class FlickInputSmokeTest {
             eventually("English letters and both routes to digits reached the editor") {
                 editor.text.toString() == "っがぱb29"
             }
+            press("記号")
+            eventually("The flick symbols layout opened") { layout() == LayoutId.FLICK_SYMBOLS }
+            press("%", dx = 1)
+            eventually("The flicked symbol reached the editor") { editor.text.toString() == "っがぱb29@" }
+            press("123")
+            eventually("The symbol layout returns to the numeric keypad") { layout() == LayoutId.NUMPAD }
         }
+    }
+
+    @Test fun refreshingCandidatesCancelsAnInProgressTap() {
+        val picked = mutableListOf<CoreChoice>()
+        val replacement = CoreChoice("橋", 1)
+        instrumentation.runOnMainSync {
+            val bar = CandidateBarView(instrumentation.targetContext)
+            bar.onPick = { picked.add(it) }
+            val unchanged = CoreChoice("端", 2)
+            bar.show(listOf(CoreChoice("箸", 0), unchanged), 0)
+            val row = bar.getChildAt(0) as ViewGroup
+            val oldCandidate = row.getChildAt(0)
+            val unchangedView = row.getChildAt(1)
+            val start = SystemClock.uptimeMillis()
+            val down = MotionEvent.obtain(start, start, MotionEvent.ACTION_DOWN, 5f, 5f, 0)
+            try { oldCandidate.dispatchTouchEvent(down) } finally { down.recycle() }
+            bar.show(listOf(replacement, unchanged), 0)
+            // 候補の更新前に始まったタップのクリックが遅れて届く場合を再現する。
+            oldCandidate.performClick()
+            assertEquals(unchangedView, row.getChildAt(1))
+            row.getChildAt(0).performClick()
+        }
+        assertEquals(listOf(replacement), picked)
     }
 
     @Test fun protectedEditorsDoNotExposeTheirContextToTheKeyboard() {
