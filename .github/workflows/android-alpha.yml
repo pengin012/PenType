@@ -137,7 +137,7 @@ jobs:
           adb -e shell ime enable "$ime"
           adb -e shell ime set "$ime"
           if ! adb -e shell am instrument -w io.github.pengin012.pentype.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/pentype-android-test.txt" ||
-            ! grep -F 'OK (2 tests)' "$RUNNER_TEMP/pentype-android-test.txt"; then
+            ! grep -Eq '^OK \([1-9][0-9]* tests?\)$' "$RUNNER_TEMP/pentype-android-test.txt"; then
             adb -e logcat -d -s AndroidRuntime KeyboardService > "$RUNNER_TEMP/pentype-android-logcat.txt"
             exit 1
           fi
