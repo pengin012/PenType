@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 PenType Contributors
+# Copyright (C) 2026 Meltype Contributors
 """Android の識別子と権限を、APK を作る前にも確認する。"""
 from pathlib import Path
 import unittest

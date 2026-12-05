@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Meltype Contributors
 //
-// git が追跡しているソースファイルの、ライセンス・著作権の表記を確かめる (.github/workflows/lint.yml の license-header で使う)。
+// git が追跡しているソースファイルの、ライセンス・著作権の表記を確かめる (.github/workflows/lint.yml と PenType の .github/workflows/alpha-checks.yml の license-header で使う)。
 //   node tools/check-license-headers.ts
 //   ファイルの先頭の 2 行が、そのファイルのコメントで書いた次の 2 行か
 //     SPDX-License-Identifier: GPL-3.0-or-later
@@ -14,10 +14,10 @@ import path from 'node:path';
 
 /**
  * 先頭に表記を書くソースファイルの拡張子と、表記を書く行コメントの記号。辞書・文書・設定ファイル・画像は見ない。
- * Mozc から取ってきた .proto (Google の著作権) と、Mozc に組み込む .cc (SPDX の行が無く、どのライセンスにするか決めていない) は見ない。
+ * Mozc から取ってきた .proto (Google の著作権) は見ない。
  */
 const Comments = new Map(Object.entries({
-  cs: '//|/\\*', swift: '//|/\\*', kt: '//|/\\*', kts: '//|/\\*', cpp: '//|/\\*', c: '//|/\\*', h: '//|/\\*', hpp: '//|/\\*',
+  cs: '//|/\\*', swift: '//|/\\*', kt: '//|/\\*', kts: '//|/\\*', cpp: '//|/\\*', cc: '//|/\\*', c: '//|/\\*', h: '//|/\\*', hpp: '//|/\\*',
   m: '//|/\\*', mm: '//|/\\*', mjs: '//|/\\*', js: '//|/\\*', ts: '//|/\\*',
   ps1: '#', psm1: '#', sh: '#', py: '#',
   lisp: ';', iss: ';',
