@@ -250,8 +250,10 @@ extern "C" JNIEXPORT jbyteArray JNICALL
 Java_app_meltype_keyboard_core_NativeApi_learning(
         JNIEnv* env, jobject, jbyteArray directory, jbyteArray request) {
     if (!request) return nullptr;
-    auto path = settings_data_directory(env, directory);
-    if (path.empty()) return nullptr;
+    // This API uses the explicit directory and does not initialize process-wide Core paths.
+    auto path = read_utf8(env, directory);
+    if (path.size() <= 1 || path.front() != '/' || std::memchr(path.data(), 0, path.size() - 1))
+        return nullptr;
     auto json = read_utf8(env, request);
     if (env->ExceptionCheck()) return nullptr;
     return return_utf8(env, meltype_learning(path.data(), json.data()));
