@@ -5,6 +5,8 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Media;
 using Meltype.Config;
 using Meltype.Dictionary;
@@ -79,7 +81,22 @@ internal sealed class MainWindow : Window
         };
         _store.Failed += message => _ = Dialogs.Inform(this, "設定を保存できませんでした", $"{AppPaths.ConfigFile}\n\n{message}");
 
-        var sidebar = new DockPanel { Width = 240, Margin = new Thickness(8) };
+        var sidebar = new DockPanel { Width = 224, Margin = new Thickness(16) };
+        using var logoStream = AssetLoader.Open(new Uri("avares://MeltypeSettings/Assets/PenType.png"));
+        var logo = new Bitmap(logoStream);
+        Closed += (_, _) => logo.Dispose();
+        var identity = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 10,
+            Margin = new Thickness(0, 0, 0, 16),
+            Children =
+            {
+                new Image { Source = logo, Width = 36, Height = 36 },
+                new TextBlock { Text = "PenType", FontSize = 22, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center },
+            },
+        };
+        sidebar.Children.Add(Dock(identity, Avalonia.Controls.Dock.Top));
         _search.Margin = new Thickness(0, 0, 0, 8);
         sidebar.Children.Add(Dock(_search, Avalonia.Controls.Dock.Top));
         sidebar.Children.Add(_navigation);

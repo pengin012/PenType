@@ -21,7 +21,7 @@ case "$(uname -m)" in
 esac
 
 BUILD=build
-VERSION="${MELTYPE_VERSION:-4.0.0-alpha.8}"
+VERSION="${MELTYPE_VERSION:-5.0.0-alpha.3}"
 if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then VERSION="${GITHUB_REF_NAME#v}"; fi
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || { echo "版番号が不正です: $VERSION" >&2; exit 1; }
 APP="$BUILD/PenType.app"
@@ -77,7 +77,7 @@ done < <(otool -L "$APP/Contents/MacOS/Meltype" | awk '/@rpath\//{print $1}')
 cp "$BUILD/native/libMeltypeNative.dylib" "$APP/Contents/Frameworks/libMeltypeNative.dylib"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP/Contents/Info.plist"
-cp Resources/icon.tiff "$APP/Contents/Resources/icon.tiff"
+cp Resources/PenTypeInputMark.tiff "$APP/Contents/Resources/"
 # システム設定の入力ソースの一覧に出す名前
 cp -R Resources/ja.lproj Resources/en.lproj "$APP/Contents/Resources/"
 # Mozc の変換ヘルパー (本体が Contents/Resources/mozc/meltype_mozc_helper を起動する)
@@ -154,6 +154,7 @@ cp Resources/Settings/Info.plist "$SETTINGS_APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$SETTINGS_APP/Contents/Info.plist"
 cp -R Resources/Settings/ja.lproj "$SETTINGS_APP/Contents/Resources/"
 sips -s format icns Resources/Settings/icon.png --out "$SETTINGS_APP/Contents/Resources/icon.icns" > /dev/null
+cp "$SETTINGS_APP/Contents/Resources/icon.icns" "$APP/Contents/Resources/PenType.icns"
 for bundle in "$APP" "$SETTINGS_APP"; do
     cp ../../../NOTICES.md ../LICENSE ../THIRD-PARTY-NOTICES.md "$bundle/Contents/Resources/"
     cp ../licenses/benizara-MIT.txt "$bundle/Contents/Resources/"

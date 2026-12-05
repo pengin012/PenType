@@ -67,23 +67,16 @@ class PaletteTest {
         }
     }
 
-    @Test fun every_keycap_remains_white_in_light_and_dark_modes() {
+    @Test fun appearance_distinguishes_key_roles_and_matches_the_system_theme() {
         for ((name, p) in listOf("light" to Palette.light, "dark" to Palette.dark)) {
-            kotlin.test.assertEquals(0xFFFFFFFF.toInt(), p.key, "$name character")
-            kotlin.test.assertEquals(p.key, p.functionKey, "$name function")
-            kotlin.test.assertEquals(0xFF0069D9.toInt(), p.pill, "$name distinct blue return")
-            kotlin.test.assertEquals(0xFFFFFFFF.toInt(), p.onPill, "$name white return label")
-            kotlin.test.assertEquals(p.keyPressed, p.functionKeyPressed, "$name pressed")
-            kotlin.test.assertTrue(p.pill != p.key, "$name return must differ only in color")
-            val r = p.background shr 16 and 0xFF
-            val g = p.background shr 8 and 0xFF
-            val b = p.background and 0xFF
-            kotlin.test.assertEquals(r, g, "$name neutral background")
-            kotlin.test.assertEquals(g, b, "$name neutral background")
+            assertDistinct("$name function key", p.key, p.functionKey)
+            assertDistinct("$name return key", p.key, p.pill)
+            assertReadable("$name hint / key", p.subText, p.key)
+            assertReadable("$name hint / pressed key", p.subText, p.keyPressed)
         }
-        kotlin.test.assertEquals(Palette.light.key, Palette.dark.key)
+        assertTrue(luminance(Palette.dark.key) < luminance(Palette.light.key))
+        assertTrue(luminance(Palette.dark.background) < luminance(Palette.light.background))
     }
-
 
     /** 見分けがつく: 明るさの比が 1.12 以上あるか、色みがはっきり違う。 */
     private fun assertDistinct(name: String, a: Int, b: Int) {

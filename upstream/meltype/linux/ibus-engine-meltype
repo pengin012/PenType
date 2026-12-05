@@ -49,9 +49,9 @@ def _take(pointer):
 if "--version" in sys.argv[1:]:
     version = _take(_lib.meltype_version())
     if not version or not version.strip():
-        print("Meltype: 本体の版を取得できません", file=sys.stderr)
+        print("PenType: 本体の版を取得できません", file=sys.stderr)
         raise SystemExit(1)
-    print(f"Meltype {version}")
+    print(f"PenType {version}")
     raise SystemExit(0)
 
 import gi
@@ -60,7 +60,7 @@ gi.require_version("IBus", "1.0")
 from gi.repository import GLib, GObject, IBus  # noqa: E402
 
 if not _lib.meltype_init(HERE.encode()):
-    print("Meltype: Mozc を使えません (漢字変換はひらがなのままになります)", file=sys.stderr)
+    print("PenType: Mozc を使えません (漢字変換はひらがなのままになります)", file=sys.stderr)
 
 # 最後にフォーカスを受けたエンジン。背景の変換の結果が届いたら、この入力欄の表示を作り直す
 _focused = None
@@ -366,7 +366,7 @@ class MeltypeEngine(IBus.Engine):
             try:
                 subprocess.Popen(["xdg-open", _report_url()])
             except OSError as error:
-                print(f"Meltype: 報告の画面を開けませんでした: {error}", file=sys.stderr)
+                print(f"PenType: 報告の画面を開けませんでした: {error}", file=sys.stderr)
 
     def do_destroy(self):
         global _focused
@@ -549,7 +549,7 @@ class MeltypeEngine(IBus.Engine):
             return
         self._delete_failed = True
         # ibus-daemon の stderr は journald に残るので、入力欄の文字は出さずに文字数だけを出す (本体の Log.Text の既定と同じ)
-        print("Meltype: この入力欄は文字を消せないため、確定し直しをやめます "
+        print("PenType: この入力欄は文字を消せないため、確定し直しをやめます "
               f"(期待 {len(expected)} 文字 / 実際 {cursor} 文字)", file=sys.stderr)
 
 
@@ -559,7 +559,7 @@ def main():
     IBus.init()
     bus = IBus.Bus()
     if not bus.is_connected():
-        print("Meltype: IBus につながりません", file=sys.stderr)
+        print("PenType: IBus につながりません", file=sys.stderr)
         sys.exit(1)
     loop = GLib.MainLoop()
     # IBus が終わったら (ログアウト・ibus restart) 一緒に終わる。IBus がエンジンを止めるときの SIGTERM でも
@@ -571,8 +571,11 @@ def main():
         bus.request_name("org.freedesktop.IBus.Meltype", 0)
     else:
         # 手で起動したとき (試すとき): コンポーネントを登録する
-        component = IBus.Component.new("org.freedesktop.IBus.Meltype", "Meltype", "1.2.2-pre.2", "GPL-3.0-or-later", "Yukishiro", "https://github.com/yksr-melt/Meltype", "", "")
-        component.add_engine(IBus.EngineDesc.new("meltype", "Meltype", "Meltype", "ja", "GPL-3.0-or-later", "Yukishiro", "", "default"))
+        version = _take(_lib.meltype_version()) or "0"
+        component = IBus.Component.new("org.freedesktop.IBus.Meltype", "PenType", version,
+                                      "GPL-3.0-or-later", "Yukishiro", "https://github.com/pengin012/PenType", "", "")
+        component.add_engine(IBus.EngineDesc.new("meltype", "PenType", "PenType", "ja", "GPL-3.0-or-later",
+                                                "Yukishiro", os.path.join(HERE, "icon.png"), "default"))
         bus.register_component(component)
     _lib.meltype_start_key_count()
     loop.run()

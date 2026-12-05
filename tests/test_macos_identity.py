@@ -29,6 +29,18 @@ class MacIdentityTests(unittest.TestCase):
         self.assertEqual({'PenTypeModeServices'}, ports)
         self.assertIn('"PenTypeModeServices"', (MAC / 'Sources/MeltypeIME/ModeServices.swift').read_text())
 
+    def test_pen_type_icons_cover_bundle_and_input_mode(self):
+        with (MAC / 'Resources/Info.plist').open('rb') as file:
+            info = plistlib.load(file)
+        mode = info['ComponentInputModeDict']['tsInputModeListKey'][INPUT_ID + '.Japanese']
+        menu_icon = 'PenTypeInputMark.tiff'
+        self.assertEqual(menu_icon, info['tsInputMethodIconFileKey'])
+        self.assertEqual(menu_icon, mode['tsInputModeMenuIconFileKey'])
+        self.assertEqual(menu_icon, mode['tsInputModeAlternateMenuIconFileKey'])
+        self.assertTrue(info['TISIconIsTemplate'] and mode['TISIconIsTemplate'])
+        self.assertTrue((MAC / 'Resources' / menu_icon).is_file())
+        self.assertEqual('PenType.icns', info['CFBundleIconFile'])
+
     def test_settings_bundle_and_lookup_match(self):
         with (MAC / 'Resources/Settings/Info.plist').open('rb') as file:
             info = plistlib.load(file)

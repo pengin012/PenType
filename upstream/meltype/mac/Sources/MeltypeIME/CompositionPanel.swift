@@ -142,8 +142,51 @@ private final class CandidateScrollView: NSScrollView {
     }
 }
 
+enum PenTypePanelColors {
+    static let surface = adaptive(light: 0xF5FAF8, dark: 0x142329)
+    static let border = adaptive(light: 0xC2DAD4, dark: 0x36534F)
+    static let selection = adaptive(light: 0xD3EFE8, dark: 0x254841)
+    static let accent = adaptive(light: 0x086B62, dark: 0x65DCC8)
+    static let onAccent = adaptive(light: 0xFFFFFF, dark: 0x102B27)
+
+    private static func adaptive(light: UInt32, dark: UInt32) -> NSColor {
+        NSColor(name: nil) { appearance in
+            let rgb = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: CGFloat((rgb >> 16) & 255) / 255,
+                           green: CGFloat((rgb >> 8) & 255) / 255,
+                           blue: CGFloat(rgb & 255) / 255, alpha: 1)
+        }
+    }
+}
+
+private final class CandidateSurface: NSView {
+    override func draw(_ dirtyRect: NSRect) {
+        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 12, yRadius: 12)
+        PenTypePanelColors.surface.setFill()
+        path.fill()
+        PenTypePanelColors.border.setStroke()
+        path.stroke()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
+}
+
 private final class CandidateRowView: NSTableRowView {
     var choose: ((CandidateRowView) -> Bool)?
+
+    override var interiorBackgroundStyle: NSView.BackgroundStyle { .normal }
+
+    override func drawSelection(in dirtyRect: NSRect) {
+        let highlight = bounds.insetBy(dx: 0, dy: 1)
+        PenTypePanelColors.selection.setFill()
+        NSBezierPath(roundedRect: highlight, xRadius: 7, yRadius: 7).fill()
+        PenTypePanelColors.accent.setFill()
+        let mark = NSRect(x: highlight.minX + 1, y: highlight.midY - 6, width: 2, height: 12)
+        NSBezierPath(roundedRect: mark, xRadius: 1, yRadius: 1).fill()
+    }
 
     override func accessibilityPerformPress() -> Bool {
         choose?(self) ?? false
@@ -152,9 +195,9 @@ private final class CandidateRowView: NSTableRowView {
 
 /// Core が返した一覧と案内を、入力先のフォーカスを保ったまま表示する。
 final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelegate {
-    private static let padding: CGFloat = 8
+    private static let padding: CGFloat = 10
     private static let spacing: CGFloat = 4
-    private static let candidatePadding: CGFloat = 4
+    private static let candidatePadding: CGFloat = 6
     private static let noteGap: CGFloat = 12
     private static let numberColumnWidth: CGFloat = 26
     // Windows IME の候補窓と同じ論理サイズにそろえ、入力欄の書式で一覧の高さが変わらないようにする。
@@ -248,7 +291,9 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
         window.setAccessibilityLabel("PenType の候補と操作ガイド")
         window.hidesOnDeactivate = false
         window.hasShadow = true
-        window.backgroundColor = .windowBackgroundColor
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.contentView = CandidateSurface()
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]
 
         scroll.drawsBackground = false
@@ -531,7 +576,8 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
         let padding = Self.candidatePadding
         let numberWidth = item.number == nil ? 0 : Self.numberColumnWidth
         if let number = item.number {
-            let label = addLabel(styled(String(number), font: Self.guideFont, color: .secondaryLabelColor), to: cell)
+            let label = addLabel(styled(String(number), font: .monospacedDigitSystemFont(ofSize: Self.guideFont.pointSize, weight: .medium),
+                                        color: PenTypePanelColors.accent), to: cell)
             NSLayoutConstraint.activate([
                 label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: padding),
                 label.widthAnchor.constraint(equalToConstant: numberWidth)

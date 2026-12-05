@@ -132,7 +132,7 @@ internal static class ModelsPage
             Pages.Card(Pages.Heading("使用するモデル"), choices,
                 Pages.Hint("Zenzai は互換性のある llama-server が必要です。利用できない場合は Mozc で変換します。")),
             Pages.Card(Pages.Heading("追加モデル（試験機能）"), secondary,
-                Pages.Hint("２つのモデルを同時に動かし、追加モデルの結果を候補に加えます。メモリ使用量が増えます。")),
+                Pages.Hint("２つのモデルを同時に動かします。追加モデルの答えだけが Mozc の候補で全文を作れる場合は、その答えを優先します。メモリ使用量が増えます。")),
             Pages.Card(Pages.Heading("ローカルモデル"), checksum, import,
                 Pages.Hint("「セキュリティ」で取り込みを許可し、手元のファイルを選びます。SHA-256 を指定した場合は、一致を確認してから保存します。"), message,
                 verify, verification));

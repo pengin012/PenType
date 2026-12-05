@@ -193,14 +193,14 @@ zebra zenith zeppelin zigzag zombie
 # --- 日本語辞書 (v2) の語と先頭が重なる英単語 ---
 haha hahaha hehe madonna semantic semantics hair haircut hairy suitable suite suitcase abundant abundance
 mend naked torus matador nerd norm norms hare harem motif motive kidney hotel hotels nana karen
-oboe obey tamale seminar seminars moist musk mushroom musical music tsar kabob kiwi kiwis
+oboe obey getup tamale seminar seminars moist musk mushroom musical music tsar kabob kiwi kiwis
 
 # --- 追加 (2026-09): ローマ字としても読める英単語 (前後が英語のときだけ英字になる) ---
 beta cafe cage cane cape coma cone cube cure dine dire dome dope dude duke ego fade fake fuse hype june
 lane logo meta mute nude nuke pane pine poke polo pope rage rake ripe rode rune sage sane soda solo tore
 wade wipe woke wore anime demo dojo emoji kimono karate tsunami typhoon tycoon
 # 技術用語 (日本語の文の中でもそのまま英字で書くことが多い)
-api apis url urls uri json yaml csv pdf png jpg jpeg gif svg html css xml sql ssh ssl tls dns ip tcp udp http https oem
+api apis url urls uri json yaml csv pdf png jpg jpeg gif svg html css xml sql ssh ssl tls dns ip tcp udp http https oem onvif
 cpu gpu ram rom ssd hdd usb hdmi midi wifi bluetooth nfc os ui ux io ai ml llm gpt rag mcp sdk ide cli gui repo repos
 bug bugs issue issues pull push merge commit commits branch branches deploy build release tag tags diff patch
 token tokens prompt prompts model models agent agents tool tools server servers client clients browser app cron ops addon infra wiki

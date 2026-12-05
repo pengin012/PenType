@@ -1,6 +1,15 @@
-# 開発状況 — Alpha v4.0
+# 開発状況 — Alpha v5.0
 
 macOS・Android・Windows x64 の試用ビルドを開発しています。ビルドの入口は [README の試用ビルド](README.md#試用ビルド) にあります。
+
+## Alpha v5.0 の変更
+
+`5.0.0-alpha.3` は Beta 前の開発版です。デスクトップで2つのモデルを使うときの候補選択を更新しました。
+
+- `5.0.0-alpha.2` では、macOS の入力メニュー、Windows の入力方式と通知領域、Linux の入力方式・設定ランチャーに PenType のマークを使います。デスクトップ共通設定、macOS・Windows の候補窓、Android の設定とキーボードは青緑を使ったライト・ダーク配色になりました。
+- Android のかな・英字・記号をフリックで入力できます。選択中の変換候補を強調し、一覧の更新中に押していた位置で別の候補が確定しないようにしました。
+- 共通の入力判定で「げつ」「あつ」の途中を英単語として切り出さないようにし、英字の `onvif` を維持します。Mozc には「三千円」「圧」を追加しました。Mozc での比較では、期待がある1,826例のうち正解が1,803件から1,808件に増え、従来の正解例に悪化はありませんでした。
+- 日常利用の判定には、Android の実機、macOS の入力ソースの登録と選択、Windows の実アプリでの対話入力を確認する必要があります。下記の Alpha v4.0 のビルドは従来の試用版です。
 
 ## 必要なもの
 
@@ -28,7 +37,7 @@ mac/build/PenType.app/Contents/MacOS/Meltype --check-inputs mac/Resources/InputC
 
 ## インストールと更新
 
-Alpha v4.0 の開発版では、macOS 向けの専用 DMG も作れます。ビルド済みのアプリがある状態で `upstream/meltype` から `bash mac/package-pentype-test.sh` を実行すると、`mac/build/` に保存されます。DMG を開いて「Install PenType」を起動し、「インストール」を選びます。その後、画面の案内に従ってキーボード設定で PenType を追加してください。現在の入力ソースは維持されます。この開発パッケージはアドホック署名で、Apple の公証はありません。
+Alpha v5.0 の開発版では、macOS 向けの専用 DMG も作れます。ビルド済みのアプリがある状態で `upstream/meltype` から `bash mac/package-pentype-test.sh` を実行すると、`mac/build/` に保存されます。DMG を開いて「Install PenType」を起動し、「インストール」を選びます。その後、画面の案内に従ってキーボード設定で PenType を追加してください。現在の入力ソースは維持されます。この開発パッケージはアドホック署名で、Apple の公証はありません。
 
 上記の検査が成功した後、`upstream/meltype` から次を実行します。
 
@@ -38,7 +47,7 @@ bash mac/install-pentype-test.sh
 
 `~/Library/Input Methods/PenType.app` と `~/Applications/PenType Settings.app` に配置します。どちらかが既に存在する場合は上書きせず停止します。システム設定 → キーボード → 入力ソース → 編集 → 追加 → 日本語から PenType を選んでください。表示されない場合はログアウト後に再ログインします。入力ソースの切り替えは手動です。登録が保留と表示された場合、登録 API の成功だけでは追加画面への表示は保証されません。ログアウト・再ログイン後も表示されなければ調査が必要です。
 
-既に PenType を利用している場合は、DMG の「更新…」を選ぶか、コマンドに `--upgrade` を追加します。PenType のバンドルを確認して入れ替え、登録に失敗した場合は旧版に戻します。新版を入力メニューに反映するにはログアウトして再ログインします。
+既に PenType を利用している場合は、DMG の「更新…」を選ぶか、コマンドに `--upgrade` を追加します。PenType のバンドルを確認して入れ替え、登録に失敗した場合は旧版に戻します。新版を入力メニューに反映するにはログアウトして再ログインします。 旧アイコンが表示される場合も、更新後にログアウトして再ログインしてください。
 
 削除するときは別の入力ソースを選び、システム設定で PenType を入力ソースから外してから上記の 2 つのアプリを削除してください。設定・学習データは別途、`~/Library/Application Support/PenType` に残ります。設定アプリの「情報」で実際の保存先を確認できます。
 
@@ -58,19 +67,19 @@ ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash android/tools/build-melt
 (cd android && bash ./gradlew :app:testDebugUnitTest :app:assembleDebug)
 ```
 
-GitHub Actions の [Android alpha build](https://github.com/pengin012/PenType/actions/workflows/android-alpha.yml) は、デバッグ APK の生成・テスト・識別子・権限を検証して成果物に保存します。[Alpha.8 の検証](https://github.com/pengin012/PenType/actions/runs/47425941756) では Android 15 の仮想端末で「っがぱb29」が入力欄に届くこと、右手側への配置、長押しガイドの表示条件を確認しました。リリース用の署名と実機での動作は別途確認が必要です。
+GitHub Actions の [Android alpha build](https://github.com/pengin012/PenType/actions/workflows/android-alpha.yml) は、デバッグ APK の生成・テスト・識別子・権限を検証して成果物に保存します。[Alpha.8 の検証](https://github.com/pengin012/PenType/actions/runs/47427418377) では Android 15 の仮想端末で「っがぱb29」が入力欄に届くこと、右手側への配置、長押しガイドの表示条件を確認しました。パスワード欄とプライバシーモードの通常欄でも、入力できることと、アプリに前後のテキストや選択範囲を要求しないことを確認しました。リリース用の署名と実機での動作は別途確認が必要です。
 
 ## Windows x64 の試用
 
-1. [Alpha.2 の Actions 実行](https://github.com/pengin012/PenType/actions/runs/47338315603) から `pentype-windows-portable` を取得します。中の ZIP をフォルダーごと展開し、`PenType.exe` を起動します。インストーラーを使う場合は `pentype-windows-setup` を取得します。
+1. [Alpha.3 の Actions 実行](https://github.com/pengin012/PenType/actions/runs/47423661038) から `pentype-windows-portable` を取得します。中の ZIP をフォルダーごと展開し、`PenType.exe` を起動します。インストーラーを使う場合は `pentype-windows-setup` を取得します。
 2. 通知領域の PenType から設定を開くか、入力を有効にして変換ボックスで試します。初回起動時は一時停止になっています。
 3. Windows の入力方式として使う場合は、**本体と同じ Actions 実行**の `pentype-windows-ime` を取得し、追加セットアップを実行します。Windows の「時刻と言語」→「言語と地域」で日本語に PenType を追加し、通知領域で「PenType IME」を選んでから Win + Space で切り替えます。
 
-CI ではインストール・アンインストール、既存設定と辞書の保持、IME の登録・解除を検査しています。実際の Windows アプリへの入力は確認中です。[Alpha.3 の統合ドラフト](https://github.com/pengin012/PenType/pull/8)
+Alpha.3 は、CI でインストール・アンインストール、辞書の保持、IME の登録・解除を確認しました。ポータブル版と追加 IME の DLL のハッシュも一致しています。実際の Windows アプリへの対話的な入力は確認中です。[Alpha.3 の統合ドラフト](https://github.com/pengin012/PenType/pull/8)
 
 ## デスクトップのモデル設定
 
-設定アプリの「モデル」では Mozc のみ、同梱の Zenzai、取り込んだ GGUF を選べます。「セキュリティ」でローカルモデルを許可すると、GGUF を複数登録できます。任意の `llama-server` を実行する許可は別のスイッチです。試験設定の「追加モデル」では、主モデルと別のモデルに同じ読みを依頼し、文節が合う候補を追加します。GGUF の取り込みはファイル形式の目印を検査し、SHA-256 を表示します。対応しているモデルかどうかは実行時に決まります。
+設定アプリの「モデル」では Mozc のみ、同梱の Zenzai、取り込んだ GGUF を選べます。「セキュリティ」でローカルモデルを許可すると、GGUF を複数登録できます。任意の `llama-server` を実行する許可は別のスイッチです。試験設定の「追加モデル」では、主モデルと追加モデルに同じ読みと文脈を並行して渡します。追加モデルの答えだけが Mozc の候補で全文を作れるときは、それを優先します。追加モデルが読みをそのまま返した場合は順位を上げません。根拠が同じときは主モデルの順序を維持し、文節が合う別の答えは候補に加えます。追加モデルの返答のために入力を待たせません。GGUF の取り込みはファイル形式の目印を検査し、SHA-256 を表示します。対応しているモデルかどうかは実行時に決まります。
 
 配布元が SHA-256 を公開している場合は、「モデル」に入力するとファイル全体の一致を確認してから取り込めます。「セキュリティ」で、新規の取り込みすべてに SHA-256 を必須にできます。
 「選んだモデルの SHA-256 を再確認する」では、主モデルと追加モデルのファイルを、取り込み時に保存した値と照合できます。

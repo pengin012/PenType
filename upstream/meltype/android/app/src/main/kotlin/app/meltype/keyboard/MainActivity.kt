@@ -26,6 +26,7 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
@@ -45,6 +46,7 @@ class MainActivity : Activity() {
     private enum class Page { HOME, LANGUAGES, GENERAL, CORRECTION, PRIVACY, EMOJI, DICTIONARY, WORD_EDIT }
     private var page = Page.HOME
     private var renderedPage: Page? = null
+    private var renderedSetupStep: SetupStep? = null
     private var renderedPane: ScrollView? = null
     private var sampleText = ""
     /** 単語の画面で直している語。null なら新しく登録する。 */
@@ -117,15 +119,15 @@ class MainActivity : Activity() {
     }
 
     private data class Theme(val background: Int, val card: Int, val text: Int,
-                             val secondary: Int, val line: Int)
+                             val secondary: Int, val line: Int, val selected: Int)
     private val theme by lazy {
         if (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
             Configuration.UI_MODE_NIGHT_YES) Theme(
-            0xFF1D1D1F.toInt(), 0xFF39393C.toInt(), Color.WHITE,
-            0xFFC4C4CA.toInt(), 0xFF505055.toInt()
+            0xFF142329.toInt(), 0xFF1D3035.toInt(), 0xFFEEF7F4.toInt(),
+            0xFFB8D0C9.toInt(), 0xFF36534F.toInt(), 0xFF254841.toInt()
         ) else Theme(
-            0xFFF5F5F8.toInt(), Color.WHITE, 0xFF1A1A20.toInt(),
-            0xFF686872.toInt(), 0xFFE5E5EA.toInt()
+            0xFFF0F7F4.toInt(), Color.WHITE, 0xFF182A29.toInt(),
+            0xFF3E5E58.toInt(), 0xFFC2DAD4.toInt(), 0xFFD3EFE8.toInt()
         )
     }
 
@@ -174,6 +176,14 @@ class MainActivity : Activity() {
         super.onSaveInstanceState(state)
     }
     override fun onResume() { super.onResume(); render() }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Android の入力方法ピッカーは、設定画面を停止せずに開くことがある。
+        val previousStep = renderedSetupStep
+        if (hasFocus && previousStep != null && previousStep != currentSetupStep()) render()
+    }
+
     @Deprecated("Android 13+ uses the registered platform callback")
     override fun onBackPressed() = navigateBack()
 
@@ -228,10 +238,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(18), dp(10), dp(18), dp(10))
             minimumHeight = dp(if (detail == null) 68 else 84)
-            if (selected) setBackgroundColor(
-                if (theme.background == 0xFF1D1D1F.toInt()) 0xFF25252A.toInt()
-                else 0xFFE8EDF6.toInt()
-            )
+            if (selected) setBackgroundColor(theme.selected)
         }
         if (symbol != null) row.addView(text(symbol, 21f, muted = true).apply {
             gravity = Gravity.CENTER
@@ -309,13 +316,12 @@ class MainActivity : Activity() {
         startActivity(Intent(SystemSettings.ACTION_INPUT_METHOD_SETTINGS))
     }
 
-    private fun setupStatus(): Int {
+    private fun currentSetupStep(): SetupStep {
         val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
         val id = ComponentName(this, KeyboardService::class.java).flattenToShortString()
-        if (imm.enabledInputMethodList.none { it.id == id }) return 1
         val selected = SystemSettings.Secure.getString(
             contentResolver, SystemSettings.Secure.DEFAULT_INPUT_METHOD)
-        return if (selected == id) 0 else 2
+        return setupStep(imm.enabledInputMethodList.map { it.id }, selected, id)
     }
 
     /**
@@ -326,6 +332,7 @@ class MainActivity : Activity() {
         val expanded = resources.configuration.screenWidthDp >= 700
         val active = if (expanded && page == Page.HOME) Page.GENERAL else page
         val previousScroll = renderedPane?.scrollY?.takeIf { renderedPage == active } ?: 0
+        renderedSetupStep = null
         val activePane = pane(active)
         if (previousScroll > 0) {
             activePane.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
@@ -375,6 +382,12 @@ class MainActivity : Activity() {
                 marginEnd = dp(16)
             })
         }
+        if (target == Page.HOME) {
+            top.addView(ImageView(this).apply {
+                setImageResource(R.mipmap.ic_launcher)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(10) })
+        }
         top.addView(text(if (target == Page.HOME) "PenType の設定" else "設定",
             19f, strong = true))
         content.addView(top)
@@ -401,17 +414,16 @@ class MainActivity : Activity() {
 
     private fun home(content: LinearLayout, selected: Page? = null) {
         content.addView(View(this), LinearLayout.LayoutParams(1, dp(14)))
-        when (setupStatus()) {
-            1 -> card(content) {
-                entry("PenTypeを有効にする", "Androidのキーボード設定を開く", "⌨") {
-                    startActivity(Intent(SystemSettings.ACTION_INPUT_METHOD_SETTINGS))
-                }
+        val step = currentSetupStep()
+        renderedSetupStep = step
+        when (step) {
+            SetupStep.ENABLE -> card(content) {
+                entry("PenTypeを有効にする", "Androidのキーボード設定を開く", "⌨", action = ::showSystemKeyboardSettings)
             }
-            2 -> card(content) {
-                entry("PenTypeを選択する", "入力方法として有効にする", "⌨") {
-                    (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
-                }
+            SetupStep.SELECT -> card(content) {
+                entry("PenTypeを選択する", "Androidの入力方法の一覧を開く", "⌨", action = ::showSystemKeyboardPicker)
             }
+            SetupStep.DONE -> hint(content, "現在のキーボードは PenType です")
         }
         // Never hide the emergency exits behind IME enable/selection state.
         card(content, "緊急時の切り替え") {

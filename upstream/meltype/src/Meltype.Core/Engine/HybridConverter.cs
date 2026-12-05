@@ -113,11 +113,23 @@ internal sealed class HybridConverter(MozcConverter mozc, Func<(ZenzaiConverter?
             _ = NeuralAnswer(secondary, noWait);
         }
         var fromMozc = mozc.ConvertWithCandidates(request);
-        var preferred = NeuralAnswer(primary, request) is { Count: > 0 } answer
-            ? Choose(request.Hiragana, fromMozc, answer)
-            : fromMozc?.Select(s => s.Clause with { Candidates = s.Candidates }).ToList();
-        if (NeuralAnswer(secondary, noWait) is not { Count: > 0 } extra) return preferred;
-        return AddAlternative(preferred, Choose(request.Hiragana, fromMozc, extra));
+        var first = NeuralAnswer(primary, request);
+        var second = NeuralAnswer(secondary, noWait);
+        return RankAnswers(request.Hiragana, fromMozc, first, second);
+    }
+
+    internal static IReadOnlyList<ConversionClause>? RankAnswers(string hiragana,
+        IReadOnlyList<(ConversionClause Clause, IReadOnlyList<string> Candidates)>? fromMozc,
+        IReadOnlyList<ConversionClause>? primary, IReadOnlyList<ConversionClause>? secondary)
+    {
+        // 先着順ではなく、Mozc が同じ読みで出した候補から文全体を組み立てられる方を優先する。
+        // 根拠が同じなら主モデルを維持する。追加モデルが未着でも待たない。
+        var first = Choose(hiragana, fromMozc, primary, out var primaryAligned);
+        if (secondary is not { Count: > 0 }) return first;
+        var second = Choose(hiragana, fromMozc, secondary, out var secondaryAligned);
+        // かなを打ったまま返しただけの答えは、Mozc にもあっても変換した答えを押しのけない。
+        var preferSecondary = secondaryAligned && !primaryAligned && secondary[0].Text != hiragana;
+        return preferSecondary ? AddAlternative(second, first) : AddAlternative(first, second);
     }
 
     internal static IReadOnlyList<ConversionClause>? AddAlternative(IReadOnlyList<ConversionClause>? preferred, IReadOnlyList<ConversionClause>? extra)
@@ -131,9 +143,15 @@ internal sealed class HybridConverter(MozcConverter mozc, Func<(ZenzaiConverter?
 
     /// <summary><see cref="Convert"/> の、Zenzai の答え z と Mozc の結果 fromMozc から使う結果を選ぶところ。</summary>
     internal static IReadOnlyList<ConversionClause>? Choose(string hiragana, IReadOnlyList<(ConversionClause Clause, IReadOnlyList<string> Candidates)>? fromMozc,
-        IReadOnlyList<ConversionClause> z)
+        IReadOnlyList<ConversionClause> z) => Choose(hiragana, fromMozc, z, out _);
+
+    private static IReadOnlyList<ConversionClause>? Choose(string hiragana,
+        IReadOnlyList<(ConversionClause Clause, IReadOnlyList<string> Candidates)>? fromMozc,
+        IReadOnlyList<ConversionClause>? z, out bool aligned)
     {
+        aligned = false;
         var other = fromMozc?.Select(s => s.Clause with { Candidates = s.Candidates }).ToList();
+        if (z is not { Count: > 0 }) return other;
         // 明示的に打った数字を補正で置き換えない。全角数字は同じ数字として扱う。
         // Mozkey の数字表記を守る方針を参考に、読みと結果の数字列を比較する。
         var typedNumbers = Numbers(hiragana);
@@ -143,17 +161,28 @@ internal sealed class HybridConverter(MozcConverter mozc, Func<(ZenzaiConverter?
         var typedMarks = TechnicalMarks(hiragana);
         if (typedMarks.Length > 0 && typedMarks != TechnicalMarks(z[0].Text)) return other;
         // Zenzai の答えと同じなら、その文節も Zenzai の答えとして印を付ける
-        if (other is not null && string.Concat(other.Select(c => c.Text)) == z[0].Text) return other.Select(c => c with { Zenzai = true }).ToList();
+        if (other is not null && string.Concat(other.Select(c => c.Text)) == z[0].Text)
+        {
+            aligned = true;
+            return other.Select(c => c with { Zenzai = true }).ToList();
+        }
         // 候補は、この変換で文節と一緒に受け取ったものを使う (ヘルパーには聞き直さない)。
         // 文節の読みは Mozc が返したまま (全角の（ を ( にするなど、読み全体と少し違うことがある。Mozc だけで変換するときと同じ)
-        if (fromMozc is not null && fromMozc.Any(s => s.Clause.UserWord))
+        if (fromMozc is not null)
         {
-            var kept = fromMozc.Select(s => s.Clause.UserWord ? (s.Clause, (IReadOnlyList<string>)[s.Clause.Text]) : s).ToList();
-            // 登録語の文節は登録語だけで作れるか試すが、文節の候補は Mozc の一覧のまま返す
-            return Align(kept, z[0].Text)?.Select((c, i) => c with { Zenzai = true, Candidates = fromMozc[i].Candidates }).ToList() ?? other;
+            var hasUserWords = fromMozc.Any(s => s.Clause.UserWord);
+            var allowed = hasUserWords
+                ? fromMozc.Select(s => s.Clause.UserWord ? (s.Clause, (IReadOnlyList<string>)[s.Clause.Text]) : s).ToList()
+                : fromMozc;
+            if (Align(allowed, z[0].Text) is { } matches)
+            {
+                aligned = true;
+                // 検査には登録語だけを使った文節でも、手動で選べる候補は Mozc の一覧を返す。
+                return matches.Select((c, i) => c with { Zenzai = true, Candidates = fromMozc[i].Candidates }).ToList();
+            }
+            if (hasUserWords) return other;
         }
-        return (fromMozc is not null ? Align(fromMozc, z[0].Text)?.Select(c => c with { Zenzai = true }).ToList() : null)
-            ?? (ZenzaiConverter.KeepsSymbols(hiragana, z[0].Text) && ZenzaiConverter.IsPlausible(hiragana, z[0].Text) ? z : other);
+        return ZenzaiConverter.KeepsSymbols(hiragana, z[0].Text) && ZenzaiConverter.IsPlausible(hiragana, z[0].Text) ? z : other;
     }
 
     private static List<string> Numbers(string value)

@@ -141,7 +141,7 @@ class KeyboardService : InputMethodService(), KeyListener {
             val response = instance.handle(event)
                 ?: throw IllegalStateException("Native Core returned no output")
             val consumed = coreInput.apply(response, mayReadEditor)
-            candidateBar?.show(coreInput.candidates, coreInput.selected)
+            candidateBar?.show(coreInput.choices, coreInput.selected)
             // The letters page shows the Core's language mode.
             if (nav.japanese != coreInput.japanese) {
                 nav.japanese = coreInput.japanese
@@ -448,10 +448,9 @@ class KeyboardService : InputMethodService(), KeyListener {
 
     private fun buildNormalKeyboardView(): View {
         val start = System.nanoTime()
-        val bar = CandidateBarView(this).also { it.onPick = { index ->
+        val bar = CandidateBarView(this).also { it.onPick = { choice ->
             val instance = core
-            val choice = coreInput.choices.getOrNull(index)
-            if (instance != null && choice != null) coreSend(instance, ImeJson.candidateClicked(choice.nativeIndex, fieldFacts()))
+            if (instance != null) coreSend(instance, ImeJson.candidateClicked(choice.nativeIndex, fieldFacts()))
         } }
         val keys = KeyboardView(this).also { it.listener = this }
         // 絵文字の画面は、開いているあいだ、候補バーとキーの代わりに同じ場所に出る（高さは同じ）。

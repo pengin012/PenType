@@ -73,7 +73,7 @@ final class ModeIndicator {
         background.blendingMode = .behindWindow
         background.state = .active
         background.wantsLayer = true
-        background.layer?.cornerRadius = compact ? 5 : 16
+        background.layer?.cornerRadius = compact ? 8 : 16
         background.layer?.masksToBounds = true
         for (index, item) in MacInputMode.allCases.enumerated() {
             let row = NSView(frame: layout.rows[index])
@@ -82,11 +82,11 @@ final class ModeIndicator {
             row.setAccessibilityLabel(item.title)
             row.setAccessibilityValue(item == mode ? 1 : 0)
             row.wantsLayer = true
-            row.layer?.cornerRadius = compact ? 3 : 10
-            if item == mode { row.layer?.backgroundColor = NSColor.controlAccentColor.cgColor }
+            row.layer?.cornerRadius = compact ? 5 : 10
+            if item == mode { row.layer?.backgroundColor = PenTypePanelColors.accent.cgColor }
             let label = NSTextField(labelWithString: item.shortTitle)
             label.font = .systemFont(ofSize: compact ? fontSize : 20, weight: item == mode ? .semibold : .regular)
-            label.textColor = item == mode ? .white : .labelColor
+            label.textColor = item == mode ? PenTypePanelColors.onAccent : .labelColor
             label.alignment = .center
             label.frame = compact ? row.bounds.insetBy(dx: padding, dy: padding)
                 : NSRect(x: 0, y: 10, width: row.frame.width, height: 28)

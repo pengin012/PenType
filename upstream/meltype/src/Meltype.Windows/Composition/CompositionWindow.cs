@@ -20,13 +20,13 @@ internal sealed class CompositionWindow : PopupForm
     private sealed record Palette(Color Background, Color Text, Color Candidate, Color Hint, Color Underline, Color Accent,
         Color SuggestionEdge, Color SuggestionText, Color MeaningBackground, Color MeaningText)
     {
-        public static readonly Palette Dark = new(Color.FromArgb(32, 34, 40), Color.White, Color.FromArgb(200, 200, 200), Color.FromArgb(150, 150, 150),
-            Color.FromArgb(170, 170, 170), Color.FromArgb(76, 160, 255), Color.FromArgb(255, 196, 0), Color.FromArgb(255, 220, 120),
-            Color.FromArgb(44, 47, 56), Color.FromArgb(225, 225, 225));
+        public static readonly Palette Dark = new(Color.FromArgb(20, 35, 41), Color.FromArgb(238, 247, 244), Color.FromArgb(202, 224, 219), Color.FromArgb(184, 208, 201),
+            Color.FromArgb(151, 182, 174), Color.FromArgb(101, 220, 200), Color.FromArgb(255, 196, 0), Color.FromArgb(255, 220, 120),
+            Color.FromArgb(29, 48, 53), Color.FromArgb(231, 244, 240));
 
-        public static readonly Palette Light = new(Color.FromArgb(250, 250, 252), Color.FromArgb(20, 20, 24), Color.FromArgb(60, 60, 66), Color.FromArgb(105, 105, 112),
-            Color.FromArgb(120, 120, 120), Color.FromArgb(0, 103, 192), Color.FromArgb(214, 150, 0), Color.FromArgb(128, 80, 0),
-            Color.FromArgb(240, 242, 246), Color.FromArgb(30, 30, 30));
+        public static readonly Palette Light = new(Color.FromArgb(245, 250, 248), Color.FromArgb(24, 42, 41), Color.FromArgb(32, 58, 54), Color.FromArgb(62, 94, 88),
+            Color.FromArgb(75, 115, 105), Color.FromArgb(8, 107, 98), Color.FromArgb(214, 150, 0), Color.FromArgb(128, 80, 0),
+            Color.FromArgb(226, 240, 234), Color.FromArgb(24, 42, 41));
     }
 
     /// <summary>

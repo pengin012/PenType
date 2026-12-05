@@ -185,18 +185,18 @@ def main(argv):
     if "--version" in argv[:argv.index("--") if "--" in argv else len(argv)]:
         version = take(_lib.meltype_version())
         if not version or not version.strip():
-            print("Meltype: 本体の版を取得できません", file=sys.stderr)
+            print("PenType: 本体の版を取得できません", file=sys.stderr)
             return 1
-        print(f"Meltype {version}")
+        print(f"PenType {version}")
         return 0
     if not os.isatty(sys.stdin.fileno()):
-        print("Meltype: 端末の中で起動してください", file=sys.stderr)
+        print("PenType: 端末の中で起動してください", file=sys.stderr)
         return 1
     if not command:
         command = [os.environ.get("SHELL") or "/bin/sh"]
 
     if not _lib.meltype_init(HERE.encode()):
-        print("Meltype: Mozc を使えません (漢字変換はひらがなのままになります)", file=sys.stderr)
+        print("PenType: Mozc を使えません (漢字変換はひらがなのままになります)", file=sys.stderr)
     # 背景の変換の結果は、ワーカーのスレッドからパイプで知らせ、入力のループで ConversionFinished を送る
     ready_read, ready_write = os.pipe()
     conversion_ready = ctypes.CFUNCTYPE(None)(lambda: os.write(ready_write, b"!") and None)
@@ -208,7 +208,7 @@ def main(argv):
         try:
             os.execvp(command[0], command)
         except OSError as error:
-            print(f"Meltype: {command[0]} を起動できません: {error}", file=sys.stderr)
+            print(f"PenType: {command[0]} を起動できません: {error}", file=sys.stderr)
         os._exit(127)
 
     stdin, stdout = sys.stdin.fileno(), sys.stdout.fileno()

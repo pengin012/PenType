@@ -239,8 +239,10 @@ final class MeltypeInputController: IMKInputController, ModeServiceTarget {
         menu.addItem(.separator())
         let importItem = menu.addItem(withTitle: "macOSのユーザー辞書を取り込む…", action: #selector(importUserDictionary(_:)), keyEquivalent: "")
         importItem.target = self
+        importItem.image = NSImage(systemSymbolName: "text.book.closed", accessibilityDescription: nil)
         let settingsItem = menu.addItem(withTitle: "PenType の設定…", action: #selector(openSettings(_:)), keyEquivalent: "")
         settingsItem.target = self
+        settingsItem.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
         menu.addItem(withTitle: "PenType のデータフォルダを開く (設定・ユーザー辞書)", action: #selector(openDataFolder(_:)), keyEquivalent: "")
         menu.addItem(withTitle: "不具合の報告・提案…", action: #selector(openReport(_:)), keyEquivalent: "")
         return menu

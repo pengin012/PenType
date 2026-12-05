@@ -47,7 +47,7 @@ internal sealed class ReleaseNotesDialog : Form
 
     internal ReleaseNotesDialog(string version, bool updated, string? notes, bool showAfterUpdate = true, Action<bool>? setShowAfterUpdate = null)
     {
-        Text = $"Meltype {version} のリリースノート";
+        Text = $"PenType {version} のリリースノート";
         StartPosition = FormStartPosition.CenterScreen;
         Font = new Font("Yu Gothic UI", 9.5F);
         Size = new Size(LogicalToDeviceUnits(600), LogicalToDeviceUnits(500));
@@ -59,7 +59,7 @@ internal sealed class ReleaseNotesDialog : Form
             AutoSize = true,
             MaximumSize = new Size(LogicalToDeviceUnits(560), 0),
             Padding = new Padding(10, 10, 10, 6),
-            Text = (updated ? $"Meltype を {version} に更新しました。" : $"Meltype {version} です。")
+            Text = (updated ? $"PenType を {version} に更新しました。" : $"PenType {version} です。")
                 + (notes is null ? "\nこの版のリリースノートは、GitHub のリリースのページで見られます。" : "\n新しい機能・直した不具合など、この版で変わったことです。"),
         };
         var text = new RichTextBox

@@ -10,9 +10,6 @@ import android.view.KeyEvent
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 
-/** Candidate text presented by Android; indexes are preserved from the Core. */
-data class DisplayCandidate(val text: String)
-
 /**
  * Applies the Core's response (ImeOutput) to the Android editor.
  * A malformed response must not erase existing editor text: it is parsed
@@ -39,8 +36,6 @@ internal class CoreInputAdapter(
     val view: ImeView? get() = latestView
     var choices: List<CoreChoice> = emptyList()
         private set
-    var candidates: List<DisplayCandidate> = emptyList()
-        private set
     var selected: Int? = null
         private set
 
@@ -48,14 +43,12 @@ internal class CoreInputAdapter(
         shown = ""
         latestView = null
         choices = emptyList()
-        candidates = emptyList()
         selected = null
     }
 
     private fun refreshChoices() {
         val (nextChoices, nextSelected) = CoreCandidateChoices.fromView(latestView)
         choices = nextChoices
-        candidates = nextChoices.map { DisplayCandidate(it.label) }
         selected = nextSelected
     }
 
