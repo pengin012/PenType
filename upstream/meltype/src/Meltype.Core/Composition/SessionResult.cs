@@ -70,6 +70,7 @@ public sealed record SessionResult(bool Consumed, IReadOnlyList<TextEdit> Commit
         AppendNullable(builder, view.Suggestion);
         builder.Append(",\"typedKeys\":");
         AppendNullable(builder, view.Typed);
+        builder.Append(",\"candidateScalePercent\":").Append(view.CandidateScalePercent);
         builder.Append(",\"candidates\":");
         var predictions = ListsPredictions(view) == true;
         var items = predictions ? view.Predictions! : view.Candidates;

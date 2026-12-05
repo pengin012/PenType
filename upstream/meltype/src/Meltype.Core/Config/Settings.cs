@@ -540,8 +540,8 @@ public sealed class Settings
      Description("入力位置に重ねる: 打っている文字が入力欄の中の入力位置にそのまま出ているように見えます。カーソルの下: 入力位置の下に別の枠で出します (今までの出し方)。カーソルの上: 入力位置の上に別の枠で出します (候補の一覧が入力欄や下の行を隠さない)。入力位置が分からないアプリでは、どれも入力欄の下に出します。")]
     public CompositionPlacement CompositionPlacement { get; set; } = CompositionPlacement.Overlay;
 
-    [Category("表示"), DisplayName("変換ボックスの文字の大きさ"), Platforms(Platform.Windows),
-     Description("自動: 入力欄の文字の高さに合わせます (小さな入力欄では小さく出ます)。入力欄の文字の高さが分からないアプリでは「中」になります。小さな文字が読みにくいときは「特大」「最大」も選べます。")]
+    [Category("表示"), DisplayName("変換ボックスの文字の大きさ"), Platforms(Platform.Windows | Platform.Mac),
+     Description("候補一覧の文字と行の大きさを調整します。自動では、Windows のキーボードモードは入力欄の文字の高さに合わせ、macOS と Windows IME は標準の大きさで表示します。")]
     public CompositionSize CompositionSize { get; set; } = CompositionSize.Auto;
 
     [Category("表示"), DisplayName("変換ボックスのフォント"), Platforms(Platform.Windows),

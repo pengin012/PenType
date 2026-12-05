@@ -24,8 +24,11 @@ class KeyIconTest {
         assertEquals(KeyIcon.SPACE, icon(KeyAction.Space))
         assertEquals(KeyIcon.EMOJI, icon(KeyAction.Emoji))
         for (key in LayoutId.entries.flatMap { Layouts.of(it).keys }) {
-            if (key.label.isEmpty()) assertNotNull(icon(key.action), key.name)
-            else assertNull(icon(key.action), key.name)
+            val action = key.action
+            if (action is KeyAction.Cursor) {
+                assertEquals(if (action.steps < 0) KeyIcon.CURSOR_LEFT else KeyIcon.CURSOR_RIGHT, icon(action))
+            } else if (key.label.isEmpty()) assertNotNull(icon(action), key.name)
+            else assertNull(icon(action), key.name)
         }
     }
 }

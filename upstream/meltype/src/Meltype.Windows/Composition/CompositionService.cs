@@ -426,14 +426,10 @@ internal sealed class CompositionService : IDisposable
         // 入力位置の高さはそのモニターのピクセルなので、拡大率の分を除いてから比べる
         _window.SetScale(_settings().CompositionSize switch
         {
-            Config.CompositionSize.Small => 0.8F,
-            Config.CompositionSize.Large => 1.25F,
-            Config.CompositionSize.ExtraLarge => 1.6F,
-            Config.CompositionSize.Huge => 2F,
             Config.CompositionSize.Auto when textHeight is { } h && h >= 8 => Math.Clamp(h / (_window.BaseTextHeight * monitorScale), 0.7F, 1.4F),
             // 文字の高さが分からないときは、ふつうの画面の文字 (16px 前後) に近い大きさ
             Config.CompositionSize.Auto => 0.8F,
-            _ => 1F,
+            _ => view.CandidateScalePercent / 100F,
         });
         // Windows の検索・スタートメニューは、ふつうのアプリより上の特別な層に出るので、重なると変換ボックスが隠れてしまう。
         // 検索の画面の左に入れば左、上に打った行が入れば上、どちらも入らなければ右に出す。

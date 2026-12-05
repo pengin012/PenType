@@ -31,6 +31,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import app.meltype.keyboard.core.CoreConfig
@@ -43,9 +44,11 @@ import app.meltype.keyboard.core.coreDataDirectory
 import app.meltype.keyboard.dictionary.TypedReading
 import app.meltype.keyboard.dictionary.CoreUserDictionary
 import app.meltype.keyboard.dictionary.UserWord
-import app.meltype.keyboard.input.FlickSensitivity
 import app.meltype.keyboard.view.KeyboardHeight
 import app.meltype.keyboard.view.FlickAlignment
+import app.meltype.keyboard.view.KeyboardView
+import app.meltype.keyboard.layout.LayoutId
+import app.meltype.keyboard.layout.Layouts
 import java.util.Date
 import java.io.File
 import java.io.IOException
@@ -60,6 +63,9 @@ class MainActivity : Activity() {
     private var renderedPage: Page? = null
     private var renderedPane: ScrollView? = null
     private var sampleText = ""
+    private var tunerQuery = ""
+    private var tunerPendingOnly = false
+    private var tunerLimit = 30
     /** 単語の画面で直している語。null なら新しく登録する。 */
     private var editingWord: UserWord? = null
     /** モデル画面で入力した、配布元の SHA-256（任意）。画面を作り直しても残す。 */
@@ -361,6 +367,7 @@ class MainActivity : Activity() {
         val root = if (!expanded) activePane else LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(theme.background)
+            isEnabled = false
             addView(pane(Page.HOME, active), LinearLayout.LayoutParams(0, -1, 1f))
             addView(View(this@MainActivity).apply { setBackgroundColor(theme.line) },
                 LinearLayout.LayoutParams(dp(1), -1))
@@ -413,6 +420,7 @@ class MainActivity : Activity() {
         return ScrollView(this).apply {
             isFillViewport = true
             setBackgroundColor(theme.background)
+            isEnabled = false
             addView(content)
             if (target == Page.GENERAL || target == Page.LANGUAGES) {
                 isFocusableInTouchMode = true
@@ -445,7 +453,7 @@ class MainActivity : Activity() {
         card(content) {
             entry("言語", "日本語・English", "◎", selected = selected == Page.LANGUAGES) { navigate(Page.LANGUAGES) }
             divider()
-            entry("設定", "スペース・振動・キー操作", "☷", selected = selected == Page.GENERAL) { navigate(Page.GENERAL) }
+            entry("設定", "外観・キー操作・背景画像", "☷", selected = selected == Page.GENERAL) { navigate(Page.GENERAL) }
         }
         card(content) {
             entry("修正と候補", "ライブ変換・入力候補", "✓", selected = selected == Page.CORRECTION) { navigate(Page.CORRECTION) }
@@ -543,6 +551,33 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun slider(
+        container: LinearLayout, label: String, range: IntRange, value: Int, unit: String,
+        onChanged: (Int) -> Unit,
+    ) {
+        val caption = text("$label  $value$unit", 14f, strong = true).apply {
+            setPadding(dp(18), dp(12), dp(18), 0)
+        }
+        container.addView(caption)
+        container.addView(SeekBar(this).apply {
+            max = range.last - range.first
+            progress = value - range.first
+            contentDescription = label
+            setPadding(dp(18), dp(4), dp(18), dp(10))
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    val current = range.first + progress
+                    caption.text = "$label  $current$unit"
+                    if (Build.VERSION.SDK_INT >= 30) seekBar.stateDescription = "$current$unit"
+                    onChanged(current)
+                }
+            })
+        }, LinearLayout.LayoutParams(-1, -2))
+    }
+
     private fun general(content: LinearLayout) {
         title(content, "設定")
         card(content, "背景") {
@@ -555,20 +590,55 @@ class MainActivity : Activity() {
             }
             if (settings.backgroundUri != null) {
                 divider()
-                val levels = Settings.BACKGROUND_OPACITY_LEVELS
-                entry("背景画像の濃さ", "${settings.backgroundOpacity}%") {
-                    choose("背景画像の濃さ", levels.indexOf(settings.backgroundOpacity),
-                        levels.map { opacity -> "$opacity%" to { settings.backgroundOpacity = opacity } })
+                slider(this, "背景画像の濃さ", 0..100, settings.backgroundOpacity, "%") {
+                    settings.backgroundOpacity = it
                 }
                 divider()
                 entry("背景画像を解除", "標準の背景に戻す") { settings.backgroundUri = null; render() }
             }
         }
-        card(content, "キー") {
-            entry("キーボードの高さ", settings.keyboardHeight.label) {
-                choose("キーボードの高さ", settings.keyboardHeight.ordinal,
-                    KeyboardHeight.entries.map { height -> height.label to { settings.keyboardHeight = height } })
+        val preview = KeyboardView(this).apply {
+            layout = Layouts.of(if (settings.flickEnabled) LayoutId.FLICK else LayoutId.ROMAJI)
+            setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO)
+            setBackgroundColor(theme.background)
+            isEnabled = false
+        }
+        fun refreshPreview() {
+            preview.applyAppearance(settings)
+            preview.flickAlignment = settings.flickAlignment
+        }
+        refreshPreview()
+        card(content, "キーボードの外観") {
+            addView(preview, LinearLayout.LayoutParams(-1, -2))
+            slider(this, "高さ", 90..125, settings.keyHeightPercent, "%") {
+                settings.keyHeightPercent = it
+                refreshPreview()
             }
+            slider(this, "幅", 70..100, settings.keyWidthPercent, "%") {
+                settings.keyWidthPercent = it
+                refreshPreview()
+            }
+            slider(this, "キーの間隔", 2..10, settings.keyGapDp, " dp") {
+                settings.keyGapDp = it
+                refreshPreview()
+            }
+            slider(this, "キーの文字サイズ", 85..120, settings.keyTextPercent, "%") {
+                settings.keyTextPercent = it
+                refreshPreview()
+            }
+            entry("ガラス", "キーボードにPrismalAGSLのガラス効果を使う",
+                checked = settings.glassKeyboard, onToggle = { settings.glassKeyboard = it; refreshPreview() })
+            entry("外観を初期値に戻す", "サイズと間隔、ガラスをリセット") {
+                settings.keyboardHeight = KeyboardHeight.Standard
+                settings.keyHeightPercent = 100
+                settings.keyWidthPercent = 100
+                settings.keyGapDp = 6
+                settings.keyTextPercent = 100
+                settings.glassKeyboard = false
+                render()
+            }
+        }
+        card(content, "キー") {
             if (settings.flickEnabled) {
                 divider()
                 entry("フリックの片手配置", settings.flickAlignment.label) {
@@ -576,9 +646,8 @@ class MainActivity : Activity() {
                         FlickAlignment.entries.map { alignment -> alignment.label to { settings.flickAlignment = alignment } })
                 }
                 divider()
-                entry("フリック感度", settings.flickSensitivity.label) {
-                    choose("フリック感度", settings.flickSensitivity.ordinal,
-                        FlickSensitivity.entries.map { sensitivity -> sensitivity.label to { settings.flickSensitivity = sensitivity } })
+                slider(this, "フリックに必要な移動距離", 15..40, settings.flickDistancePercent, "%") {
+                    settings.flickDistancePercent = it
                 }
                 divider()
                 entry("フリックの方向ガイド", "キーを長押しすると方向と文字を表示",
@@ -659,28 +728,58 @@ class MainActivity : Activity() {
                 }
             }
         }
+        if (!entries.isNullOrEmpty()) {
+            card(content, "絞り込み") {
+                entry("読み・候補を検索", tunerQuery.ifBlank { "すべて表示" }) {
+                    val field = EditText(this@MainActivity).apply {
+                        setSingleLine()
+                        setText(tunerQuery)
+                        hint = "読み、または候補"
+                        imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                    }
+                    AlertDialog.Builder(this@MainActivity).setTitle("読み・候補を検索").setView(field)
+                        .setPositiveButton("検索") { _, _ ->
+                            tunerQuery = field.text.toString().trim()
+                            tunerLimit = 30
+                            render()
+                        }
+                        .setNeutralButton("検索を解除") { _, _ -> tunerQuery = ""; tunerLimit = 30; render() }
+                        .setNegativeButton(android.R.string.cancel, null).show()
+                }
+                divider()
+                entry("2回目を待つ項目だけ", "まだ有効になっていない変換",
+                    checked = tunerPendingOnly, onToggle = { tunerPendingOnly = it; tunerLimit = 30; render() })
+            }
+        }
+        val matches = entries.orEmpty().filter { learned ->
+            (!tunerPendingOnly || !learned.active) &&
+                (learned.reading.contains(tunerQuery, ignoreCase = true) ||
+                    learned.text.contains(tunerQuery, ignoreCase = true))
+        }
         card(content, "学習した変換") {
             val empty = when {
                 entries == null -> listed.error ?: CoreLearning.UNAVAILABLE
                 entries.isEmpty() -> "学習した変換はありません"
+                matches.isEmpty() -> "条件に合う変換はありません"
                 else -> null
             }
             if (empty != null) addView(text(empty, 14f, muted = true).apply {
                 setPadding(dp(18), dp(18), dp(18), dp(18))
             })
             // デスクトップの設定画面と同じく、新しく使ったものから
-            entries.orEmpty().take(100).forEachIndexed { index, learned ->
+            matches.take(tunerLimit).forEachIndexed { index, learned ->
                 if (index > 0) divider()
                 entry(learned.text,
                     learned.reading + if (learned.active) "" else "・2回目を待っている") {
                     confirmForget(learned)
                 }
             }
-            if ((entries?.size ?: 0) > 100) {
+            if (matches.size > tunerLimit) {
                 divider()
-                addView(text("新しい100件まで表示しています", 13f, muted = true).apply {
-                    setPadding(dp(18), dp(12), dp(18), dp(12))
-                })
+                entry("さらに表示", "$tunerLimit / ${matches.size}件") {
+                    tunerLimit += 30
+                    render()
+                }
             }
         }
         if (!entries.isNullOrEmpty()) {

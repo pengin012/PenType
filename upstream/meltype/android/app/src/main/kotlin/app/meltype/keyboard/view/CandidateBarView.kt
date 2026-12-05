@@ -21,6 +21,13 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
     private var palette = Palette.of(context)
     private val density = resources.displayMetrics.density
 
+    var heightPercent = 100
+        set(value) {
+            if (field == value) return
+            field = value
+            requestLayout()
+        }
+
     var keyboardHeight = KeyboardHeight.Standard
         set(value) {
             if (field == value) return
@@ -119,7 +126,7 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
             resources.configuration.screenHeightDp.toFloat(),
             resources.displayMetrics.heightPixels / density,
         )
-        val barHeight = (KeyboardHeights.forViewport(widthDp, heightDp, keyboardHeight).barDp * density).toInt()
+        val barHeight = (KeyboardHeights.forViewport(widthDp, heightDp, keyboardHeight, heightPercent).barDp * density).toInt()
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(barHeight, MeasureSpec.EXACTLY))
     }
 }

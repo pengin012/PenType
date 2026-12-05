@@ -24,7 +24,8 @@ object KeyboardHeights {
         val bottomDp: Int,
     )
 
-    fun forViewport(widthDp: Float, heightDp: Float, height: KeyboardHeight = KeyboardHeight.Standard): Metrics {
+    fun forViewport(widthDp: Float, heightDp: Float, height: KeyboardHeight = KeyboardHeight.Standard,
+                    heightPercent: Int = 100): Metrics {
         val w = widthDp.takeIf { it.isFinite() && it > 0f } ?: 400f
         val h = heightDp.takeIf { it.isFinite() && it > 0f } ?: 800f
         // Square and portrait unfolded screens retain full-height touch targets;
@@ -41,7 +42,7 @@ object KeyboardHeights {
         val standard = if (wide) Metrics(row, bar, 6, 6, 12, 7, 7)
                        else if (compactPhone) Metrics(row, bar, 7, 6, 10, 6, 6)
                        else Metrics(row, bar, 7, 9, 10, 11, 10)
-        return when (height) {
+        val preset = when (height) {
             KeyboardHeight.Compact -> standard.copy(
                 rowDp = (row - 6).coerceAtLeast(if (wide) 46 else 48),
                 barDp = (bar - 4).coerceAtLeast(if (wide) 32 else 40),
@@ -50,5 +51,10 @@ object KeyboardHeights {
             KeyboardHeight.Standard -> standard
             KeyboardHeight.Large -> standard.copy(rowDp = row + 8, barDp = bar + 4)
         }
+        // 低くしてもキーは指で押せる高さを確保する。横画面では候補バーも小さく保つ。
+        return preset.copy(
+            rowDp = (preset.rowDp * heightPercent / 100f).roundToInt().coerceAtLeast(44),
+            barDp = (preset.barDp * heightPercent / 100f).roundToInt().coerceIn(32, 56),
+        )
     }
 }

@@ -885,12 +885,12 @@ class KeyboardService : InputMethodService(), KeyListener {
     /** キーボードの配列を、いまのページと Core の言語モードに合わせる（絵文字の画面はそのまま）。 */
     private fun renderKeys() {
         val view = keyboardView ?: return
-        val height = keyboardSettings.keyboardHeight
-        view.keyboardHeight = height
+        view.applyAppearance(keyboardSettings)
         view.flickAlignment = keyboardSettings.flickAlignment
-        view.flickSensitivity = keyboardSettings.flickSensitivity
+        view.flickDistance = keyboardSettings.flickDistancePercent / 100f
         view.flickGuideEnabled = keyboardSettings.flickGuideEnabled
-        candidateBar?.keyboardHeight = height
+        candidateBar?.keyboardHeight = keyboardSettings.keyboardHeight
+        candidateBar?.heightPercent = keyboardSettings.keyHeightPercent
         view.hapticEnabled = keyboardSettings.hapticEnabled
         nav.flick = keyboardSettings.flickEnabled
         val baseLayout = Layouts.of(nav.current)

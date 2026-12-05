@@ -98,3 +98,11 @@ authorization of the copyright holder.
 - 用途: Android の NativeAOT Core がモデルの SHA-256 照合とローカル変換の認証に使用します。
 - ライセンス: Apache License 2.0。全文は同梱の `LICENSE-openssl.txt` にあります。
 - 対応ソースとビルド: [OpenSSL](https://github.com/openssl/openssl) と `tools/build-openssl-android.sh` を参照してください。
+
+## PrismalAGSL
+
+The optional glass keyboard theme uses `gradient_glass.agsl` from PrismalAGSL
+v1.0.7 (commit `43145e6`). Its MIT license is included in
+`assets/LICENSE-prismal-agsl.txt`.
+
+https://github.com/styropyr0/PrismalAGSL/tree/v1.0.7

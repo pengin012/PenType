@@ -76,6 +76,26 @@ class Settings(private val context: Context) {
         }
         set(value) { prefs.edit().putString(KEY_KEYBOARD_HEIGHT, value.name).apply() }
 
+    var keyHeightPercent: Int
+        get() = prefs.getInt("key_height_percent", 100).coerceIn(90, 125)
+        set(value) { prefs.edit().putInt("key_height_percent", value.coerceIn(90, 125)).apply() }
+
+    var keyWidthPercent: Int
+        get() = prefs.getInt("key_width_percent", 100).coerceIn(70, 100)
+        set(value) { prefs.edit().putInt("key_width_percent", value.coerceIn(70, 100)).apply() }
+
+    var keyGapDp: Int
+        get() = prefs.getInt("key_gap_dp", 6).coerceIn(2, 10)
+        set(value) { prefs.edit().putInt("key_gap_dp", value.coerceIn(2, 10)).apply() }
+
+    var keyTextPercent: Int
+        get() = prefs.getInt("key_text_percent", 100).coerceIn(85, 120)
+        set(value) { prefs.edit().putInt("key_text_percent", value.coerceIn(85, 120)).apply() }
+
+    var glassKeyboard: Boolean
+        get() = prefs.getBoolean("glass_keyboard", false)
+        set(value) { prefs.edit().putBoolean("glass_keyboard", value).apply() }
+
     var flickAlignment: FlickAlignment
         get() {
             val saved = prefs.getString(KEY_FLICK_ALIGNMENT, null)
@@ -83,12 +103,13 @@ class Settings(private val context: Context) {
         }
         set(value) { prefs.edit().putString(KEY_FLICK_ALIGNMENT, value.name).apply() }
 
-    var flickSensitivity: FlickSensitivity
+    var flickDistancePercent: Int
         get() {
             val saved = prefs.getString(KEY_FLICK_SENSITIVITY, null)
-            return FlickSensitivity.entries.firstOrNull { it.name == saved } ?: FlickSensitivity.Standard
+            val legacy = FlickSensitivity.entries.firstOrNull { it.name == saved } ?: FlickSensitivity.Standard
+            return prefs.getInt("flick_distance_percent", (legacy.distance * 100f).toInt()).coerceIn(15, 40)
         }
-        set(value) { prefs.edit().putString(KEY_FLICK_SENSITIVITY, value.name).apply() }
+        set(value) { prefs.edit().putInt("flick_distance_percent", value.coerceIn(15, 40)).apply() }
 
     var backgroundUri: String?
         get() = prefs.getString(KEY_BACKGROUND, null)
@@ -96,7 +117,7 @@ class Settings(private val context: Context) {
 
     var backgroundOpacity: Int
         get() = prefs.getInt(KEY_BACKGROUND_OPACITY, DEFAULT_BACKGROUND_OPACITY)
-            .takeIf { it in BACKGROUND_OPACITY_LEVELS } ?: DEFAULT_BACKGROUND_OPACITY
+            .coerceIn(0, 100)
         set(value) { prefs.edit().putInt(KEY_BACKGROUND_OPACITY, value).apply() }
 
     var flickGuideEnabled: Boolean
@@ -122,7 +143,6 @@ class Settings(private val context: Context) {
         const val KEY_BACKGROUND_OPACITY = "background_opacity"
         private const val KEY_FLICK_GUIDE = "flick_guide_enabled"
         private const val DEFAULT_BACKGROUND_OPACITY = 43
-        val BACKGROUND_OPACITY_LEVELS = listOf(20, DEFAULT_BACKGROUND_OPACITY, 60)
         const val KEY_EMOJI_ENABLED = "emoji_enabled"
         const val KEY_HAPTIC_ENABLED = "haptic_enabled"
 

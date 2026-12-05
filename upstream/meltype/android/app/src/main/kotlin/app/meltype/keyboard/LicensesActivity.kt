@@ -48,6 +48,6 @@ class LicensesActivity : Activity() {
         private val FILES = listOf("NOTICES.md", "LICENSE", "THIRD-PARTY-NOTICES.md",
             "CORE-THIRD-PARTY-NOTICES.md", "MOZC_NOTICES.txt", "APACHE-2.0.txt",
             "benizara-MIT.txt", "dotnet-license.txt", "dotnet-third-party-notices.txt",
-            "LICENSE-llama.cpp.txt", "LICENSE-zenz.txt", "LICENSE-openssl.txt")
+            "LICENSE-llama.cpp.txt", "LICENSE-zenz.txt", "LICENSE-openssl.txt", "LICENSE-prismal-agsl.txt")
     }
 }

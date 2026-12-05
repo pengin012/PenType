@@ -158,10 +158,10 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
     private static let noteGap: CGFloat = 12
     private static let numberColumnWidth: CGFloat = 26
     // Windows IME の候補窓と同じ論理サイズにそろえ、入力欄の書式で一覧の高さが変わらないようにする。
-    private static let candidateFont = NSFont.systemFont(ofSize: 15)
+    private var candidateFont = NSFont.systemFont(ofSize: 15)
+    private var candidateRowHeight: CGFloat = 32
     private static let guideFont = NSFont.systemFont(ofSize: 12)
     private static let meaningFont = NSFont.systemFont(ofSize: 13)
-    private static let candidateRowHeight: CGFloat = 32
     private static let swatchSize: CGFloat = 14
     private static let swatchGap: CGFloat = 8
     // Windows IME の候補窓 (kMaxWidth) と同じ上限。長い案内や候補でパネルが広がりすぎないようにする。
@@ -276,7 +276,12 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
     }
 
     func show(guide: String, list: CandidateList?, converting: Bool, clause: Int, placement: CompositionPanelPlacement,
-              aboveWindowLevel: Int32) {
+              aboveWindowLevel: Int32, candidateScalePercent: Int = 100) {
+        let scale = CGFloat(min(200, max(80, candidateScalePercent))) / 100
+        if candidateFont.pointSize != 15 * scale {
+            candidateFont = NSFont.systemFont(ofSize: 15 * scale)
+            candidateRowHeight = 32 * scale
+        }
         content = Content(guide: guide, list: list, converting: converting, placement: placement)
         window.level = NSWindow.Level(rawValue: max(NSWindow.Level.floating.rawValue, Int(aboveWindowLevel) + 1))
 
@@ -376,19 +381,19 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
                     availableWidth: rowWidth - rowInset - numberWidth)
         }
         let positionHeight = height(of: positionLabel, width: width)
-        let showPosition = positionHeight > 0 && remaining >= Self.candidateRowHeight + positionHeight + spacing
+        let showPosition = positionHeight > 0 && remaining >= candidateRowHeight + positionHeight + spacing
         if showPosition { remaining -= positionHeight + spacing }
         // 意味は案内と候補一行が収まった後に出し、余った高さを一覧に使う。
         let meaningLineHeight = ceil(layoutManager.defaultLineHeight(for: Self.meaningFont))
-        let detailBudget = remaining - Self.candidateRowHeight - spacing
+        let detailBudget = remaining - candidateRowHeight - spacing
         let detailHeight = detailBudget >= meaningLineHeight
             ? min(height(of: meaningLabel, width: width), 3 * meaningLineHeight, detailBudget) : 0
         if detailHeight > 0 { remaining -= detailHeight + spacing }
         // 最後のページの候補が少なくても、ページ送りでパネルの高さを変えない。
-        let regularPageHeight = CGFloat(min(items.count, Self.candidatesPerPage)) * Self.candidateRowHeight
+        let regularPageHeight = CGFloat(min(items.count, Self.candidatesPerPage)) * candidateRowHeight
         let documentHeight = newRows.reduce(CGFloat.zero) { $0 + $1.height }
         let listHeight = content.converting && items.count > Self.candidatesPerPage ? regularPageHeight : documentHeight
-        let scrollHeight = remaining >= Self.candidateRowHeight ? min(listHeight, regularPageHeight, remaining) : 0
+        let scrollHeight = remaining >= candidateRowHeight ? min(listHeight, regularPageHeight, remaining) : 0
 
         let sections: [(NSView, CGFloat)] = [
             (guideLabel, guideHeight), (scroll, scrollHeight),
@@ -452,7 +457,7 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
     }
 
     private func candidateText(_ item: String, note: String?, color: String?) -> CandidateText {
-        let title = styled(item, font: Self.candidateFont, color: .labelColor)
+        let title = styled(item, font: candidateFont, color: .labelColor)
         measuringLabel.attributedStringValue = title
         let titleWidth = naturalWidth(of: measuringLabel)
         let swatch = ColorSwatchRgba.decode(color)
@@ -476,7 +481,7 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
             measuringLabel.attributedStringValue = note
             noteHeight = height(of: measuringLabel, width: noteWidth)
         }
-        let rowHeight = max(Self.candidateRowHeight, max(titleHeight, noteHeight) + 2 * Self.candidatePadding)
+        let rowHeight = max(candidateRowHeight, max(titleHeight, noteHeight) + 2 * Self.candidatePadding)
         return Row(index: index, number: number, title: text.title, note: text.note, noteWidth: noteWidth, swatch: text.swatch, height: rowHeight)
     }
 
