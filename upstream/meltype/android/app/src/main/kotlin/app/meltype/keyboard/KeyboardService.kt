@@ -60,6 +60,7 @@ import app.meltype.keyboard.view.KeyListener
 import app.meltype.keyboard.view.KeyboardView
 import app.meltype.keyboard.view.LanguagePickerPopup
 import app.meltype.keyboard.view.ImeGlassSurface
+import app.meltype.keyboard.view.glassBackground
 import app.meltype.keyboard.view.KeyboardTopEdgeHighlight
 import app.meltype.keyboard.view.Palette
 import app.meltype.keyboard.view.bottomPaddingPx
@@ -320,12 +321,21 @@ class KeyboardService : InputMethodService(), KeyListener {
     /** キーボードの画面の根と、その中の候補バーとキーの列。下の余白は列に付ける。 */
     private var inputRoot: View? = null
     private var keyColumn: View? = null
+    private var renderedGlass: Boolean? = null
     private var backgroundImage: android.widget.ImageView? = null
     private var backgroundUri: String? = null
     private var backgroundGeneration = 0
 
     private fun refreshBackground() {
         val target = backgroundImage ?: return
+        val glass = keyboardSettings.liquidGlass
+        if (renderedGlass != glass) {
+            val palette = Palette.of(this)
+            ImeGlassSurface.configureWindow(window?.window, this, glass)
+            inputRoot?.background = if (glass) glassBackground(this, palette.background, 28f, alpha = 235)
+                else ImeGlassSurface.keyboardBackground(this)
+            renderedGlass = glass
+        }
         target.imageAlpha = keyboardSettings.backgroundOpacity * 255 / 100
         val uri = keyboardSettings.backgroundUri
         if (uri == backgroundUri) return
@@ -468,7 +478,6 @@ class KeyboardService : InputMethodService(), KeyListener {
         showLayout()
         val background = Palette.of(this).background
         styleNavigationBar(background)
-        ImeGlassSurface.configureWindow(window?.window, this)
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -478,7 +487,7 @@ class KeyboardService : InputMethodService(), KeyListener {
         keyColumn = column
         return FrameLayout(this).apply {
             inputRoot = this
-            this.background = ImeGlassSurface.keyboardBackground(this@KeyboardService)
+            renderedGlass = null
             val photo = android.widget.ImageView(this@KeyboardService).apply {
                 scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
             }
@@ -891,6 +900,8 @@ class KeyboardService : InputMethodService(), KeyListener {
         view.flickGuideEnabled = keyboardSettings.flickGuideEnabled
         candidateBar?.keyboardHeight = keyboardSettings.keyboardHeight
         candidateBar?.heightPercent = keyboardSettings.keyHeightPercent
+        candidateBar?.liquidGlass = keyboardSettings.liquidGlass
+        emojiPanel?.keys?.applyAppearance(keyboardSettings)
         view.hapticEnabled = keyboardSettings.hapticEnabled
         nav.flick = keyboardSettings.flickEnabled
         val baseLayout = Layouts.of(nav.current)

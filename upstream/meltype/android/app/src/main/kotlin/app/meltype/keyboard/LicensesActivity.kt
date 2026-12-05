@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.widget.ScrollView
 import android.widget.TextView
 import app.meltype.keyboard.view.Palette
+import app.meltype.keyboard.view.glassBackground
 
 /** ライセンスの表示。長いので、読み込みは別のスレッドで行う。 */
 class LicensesActivity : Activity() {
@@ -26,7 +27,9 @@ class LicensesActivity : Activity() {
             this.text = getString(R.string.licenses_loading)
         }
         setContentView(ScrollView(this).apply {
-            setBackgroundColor(palette.background)
+            if (Settings(this@LicensesActivity).liquidGlass) {
+                background = glassBackground(this@LicensesActivity, palette.background, 0f)
+            } else setBackgroundColor(palette.background)
             addView(text)
             padForSystemBars()
         })

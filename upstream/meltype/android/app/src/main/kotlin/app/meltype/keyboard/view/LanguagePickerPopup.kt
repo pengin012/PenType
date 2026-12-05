@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
 import app.meltype.keyboard.layout.LayoutId
+import app.meltype.keyboard.Settings
 
 /**
  * A one-touch language picker: hold Space, slide into a row, then release.
@@ -72,10 +73,11 @@ internal class LanguagePickerPopup(private val context: Context) {
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
-            background = GradientDrawable().apply {
-                setColor(palette.key)
-                cornerRadius = 17f * density
-            }
+            background = if (Settings(context).liquidGlass) glassBackground(context, palette.key, 17f)
+                else GradientDrawable().apply {
+                    setColor(palette.key)
+                    cornerRadius = 17f * density
+                }
         }
         items.forEach { item ->
             val row = TextView(context).apply {

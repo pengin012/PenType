@@ -6,35 +6,60 @@ import android.annotation.TargetApi
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Outline
+import android.graphics.PixelFormat
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.content.res.ColorStateList
+import android.util.Log
+import java.io.IOException
 
 /** PrismalAGSL の屈折を、キーボード内で生成した背景に適用する。入力先の画面は参照しない。 */
 internal class PrismalSurface(private val context: Context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var cached = Triple(0, 0, 0)
+    private var cachedSize = 0L
+    private var cachedAccent = 0
+    private var cachedBase = 0
     private var fallback: Shader? = null
     private var refracted: Shader? = null
 
-    private var source: String? = null
+    private val source: String? = if (Build.VERSION.SDK_INT >= 33) shaderSource(context) else null
 
-    fun prepare() {
-        if (Build.VERSION.SDK_INT >= 33 && source == null) {
-            source = context.assets.open("prismal-gradient-glass.agsl").bufferedReader().use { it.readText() }
+    companion object {
+        private var shaderText: String? = null
+
+        @Synchronized private fun shaderSource(context: Context): String? {
+            if (shaderText == null) {
+                shaderText = try {
+                    context.assets.open("prismal-gradient-glass.agsl").bufferedReader().use { it.readText() }
+                } catch (error: IOException) {
+                    Log.w("PenType", "Glass shader asset unavailable", error)
+                    ""
+                }
+            }
+            return shaderText?.takeIf { it.isNotEmpty() }
         }
     }
 
-    fun draw(canvas: Canvas, width: Int, height: Int, accent: Int) {
+    fun draw(canvas: Canvas, width: Int, height: Int, accent: Int, base: Int, radius: Float, alpha: Int) {
         if (width <= 0 || height <= 0) return
-        if (cached.first != width || cached.second != height || cached.third != accent) {
-            cached = Triple(width, height, accent)
+        val size = (width.toLong() shl 32) or height.toLong()
+        if (cachedSize != size || cachedAccent != accent || cachedBase != base) {
+            cachedSize = size
+            cachedAccent = accent
+            cachedBase = base
             val gradient = LinearGradient(
                 0f, 0f, width.toFloat(), height.toFloat(),
-                intArrayOf(accent, Color.rgb(45, 57, 85), Color.rgb(30, 35, 48)),
-                floatArrayOf(0f, .37f, 1f), Shader.TileMode.CLAMP,
+                intArrayOf(blend(base, accent, .19f), blend(base, Color.WHITE, .045f),
+                    blend(base, accent, .10f), base),
+                floatArrayOf(0f, .36f, .72f, 1f), Shader.TileMode.CLAMP,
             )
             fallback = gradient
             refracted = if (Build.VERSION.SDK_INT >= 33) source?.let {
@@ -42,9 +67,16 @@ internal class PrismalSurface(private val context: Context) {
             } else null
         }
         paint.shader = if (canvas.isHardwareAccelerated) refracted ?: fallback else fallback
-        paint.alpha = 220
-        val radius = 18f * context.resources.displayMetrics.density
+        paint.alpha = alpha
         canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), radius, radius, paint)
+        paint.shader = null
+        val edge = context.resources.displayMetrics.density
+        paint.color = blend(base, Color.WHITE, .28f)
+        paint.alpha = alpha
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = edge
+        canvas.drawRoundRect(edge / 2, edge / 2, width - edge / 2, height - edge / 2, radius, radius, paint)
+        paint.style = Paint.Style.FILL
     }
 
     @TargetApi(33)
@@ -65,4 +97,51 @@ internal class PrismalSurface(private val context: Context) {
             setFloatUniform("tintIntensity", .18f)
         }
     }
+}
+
+internal fun blend(base: Int, accent: Int, fraction: Float): Int {
+    fun mix(base: Int, accent: Int) = (base + (accent - base) * fraction).toInt()
+    return Color.rgb(
+        mix(Color.red(base), Color.red(accent)),
+        mix(Color.green(base), Color.green(accent)),
+        mix(Color.blue(base), Color.blue(accent)),
+    )
+}
+
+/** 画面・カード・ボタンで同じ屈折と縁を使う。色は各画面の文字とのコントラストを保つ。 */
+internal fun glassBackground(
+    context: Context, base: Int, radiusDp: Float, button: Boolean = false, alpha: Int = 255,
+): Drawable {
+    val radius = radiusDp * context.resources.displayMetrics.density
+    val surface = object : Drawable() {
+        private val glass = PrismalSurface(context)
+        private val accent = Palette.of(context).accent
+        private var opacity = alpha
+
+        override fun draw(canvas: Canvas) {
+            val checkpoint = canvas.save()
+            canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
+            glass.draw(canvas, bounds.width(), bounds.height(), accent, base, radius, opacity)
+            canvas.restoreToCount(checkpoint)
+        }
+
+        override fun getOutline(outline: Outline) {
+            if (!bounds.isEmpty) outline.setRoundRect(bounds, radius)
+        }
+
+        override fun setAlpha(alpha: Int) {
+            opacity = alpha
+            invalidateSelf()
+        }
+
+        override fun setColorFilter(colorFilter: ColorFilter?) = Unit
+        @Suppress("DEPRECATION")
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+    }
+    return if (!button) surface else RippleDrawable(
+        ColorStateList.valueOf(0x33178B78), surface, GradientDrawable().apply {
+            setColor(Color.WHITE)
+            cornerRadius = radius
+        },
+    )
 }

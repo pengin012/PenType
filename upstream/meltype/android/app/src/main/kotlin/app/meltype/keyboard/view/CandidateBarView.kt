@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -20,6 +21,13 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
 
     private var palette = Palette.of(context)
     private val density = resources.displayMetrics.density
+
+    var liquidGlass = false
+        set(value) {
+            if (field == value) return
+            field = value
+            styleCandidates()
+        }
 
     var heightPercent = 100
         set(value) {
@@ -85,19 +93,28 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
         }
         shown = candidates
         shownSelected = selected
-        for (i in 0 until row.childCount) {
-            val tv = row.getChildAt(i) as TextView
-            val on = i == selected
-            // Suggestions are text directly on the translucent IME surface.
-            // No white pills or selected-item background: touch targets remain
-            // full-size TextViews, independent of their visual background.
-            tv.background = null
-            tv.typeface = if (on) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-            tv.setTextColor(if (on) palette.pill else palette.text)
-        }
+        styleCandidates()
         if (selected != null && selected in 0 until row.childCount) {
             val target = row.getChildAt(selected)
             post { scrollIntoView(target) }
+        }
+    }
+
+    private fun styleCandidates() {
+        for (i in 0 until row.childCount) {
+            val view = row.getChildAt(i) as TextView
+            val selected = i == shownSelected
+            // 候補は打鍵ごとに変わるため、屈折は親の面で一度描き、候補には軽い塗りを使う。
+            view.background = if (liquidGlass) GradientDrawable().apply {
+                setColor(if (selected) palette.accent else palette.key)
+                cornerRadius = 12 * density
+            } else null
+            view.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            view.setTextColor(when {
+                selected && liquidGlass -> palette.onAccent
+                selected -> palette.pill
+                else -> palette.text
+            })
         }
     }
 
@@ -114,9 +131,7 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         palette = Palette.of(context)
-        val currentSelection = shownSelected
-        shownSelected = null
-        show(shown, currentSelection)
+        styleCandidates()
         requestLayout()
     }
 

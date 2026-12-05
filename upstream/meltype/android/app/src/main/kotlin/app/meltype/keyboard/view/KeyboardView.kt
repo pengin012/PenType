@@ -97,10 +97,9 @@ class KeyboardView(context: Context) : View(context) {
             rebuildFaces()
             requestLayout()
         }
-        if (textPercent != settings.keyTextPercent || glassEnabled != settings.glassKeyboard || dimensionsChanged) {
+        if (textPercent != settings.keyTextPercent || glassEnabled != settings.liquidGlass || dimensionsChanged) {
             textPercent = settings.keyTextPercent
-            glassEnabled = settings.glassKeyboard
-            if (glassEnabled) glass.prepare()
+            glassEnabled = settings.liquidGlass
             invalidate()
         }
     }
@@ -111,6 +110,11 @@ class KeyboardView(context: Context) : View(context) {
     private var textPercent = 100
     private var glassEnabled = false
     private val glass by lazy { PrismalSurface(context) }
+    internal var showGlassBackdrop = false
+    private val glassKeyEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = resources.displayMetrics.density
+    }
 
     var flickDistance = .25f
     var flickAlignment = FlickAlignment.Full
@@ -299,7 +303,9 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
-        if (glassEnabled) glass.draw(canvas, width, height, palette.pill)
+        if (glassEnabled && showGlassBackdrop) {
+            glass.draw(canvas, width, height, palette.accent, palette.background, 18f * density, 255)
+        }
         val keys = layout.keys
         for (i in keys.indices) {
             val k = keys[i]
@@ -315,6 +321,11 @@ class KeyboardView(context: Context) : View(context) {
             }
             if (glassEnabled && !isPressed && !isCommit) fill.alpha = 215
             canvas.drawRoundRect(rect, radius, radius, fill)
+            if (glassEnabled) {
+                glassKeyEdge.color = blend(fill.color, android.graphics.Color.WHITE, .25f)
+                glassKeyEdge.alpha = 170
+                canvas.drawRoundRect(rect, radius, radius, glassKeyEdge)
+            }
 
             val foreground = if (isCommit) palette.onPill else palette.text
             val stroke = strokes[i]
@@ -359,7 +370,7 @@ class KeyboardView(context: Context) : View(context) {
             val choices = flickChoices(active.action) ?: return
             val labels = if (layout.id.isEnglish) choices.map(shift::apply) else choices
             keyRect(active, rect)
-            flickPopup.draw(canvas, labels, flickDirection, palette, rect, width, height)
+            flickPopup.draw(canvas, labels, flickDirection, palette, rect, width, height, glassEnabled)
         }
     }
 

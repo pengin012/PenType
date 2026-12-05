@@ -92,9 +92,9 @@ class Settings(private val context: Context) {
         get() = prefs.getInt("key_text_percent", 100).coerceIn(85, 120)
         set(value) { prefs.edit().putInt("key_text_percent", value.coerceIn(85, 120)).apply() }
 
-    var glassKeyboard: Boolean
-        get() = prefs.getBoolean("glass_keyboard", false)
-        set(value) { prefs.edit().putBoolean("glass_keyboard", value).apply() }
+    var liquidGlass: Boolean
+        get() = prefs.getBoolean("liquid_glass", prefs.getBoolean("glass_keyboard", false))
+        set(value) { prefs.edit().putBoolean("liquid_glass", value).apply() }
 
     var flickAlignment: FlickAlignment
         get() {

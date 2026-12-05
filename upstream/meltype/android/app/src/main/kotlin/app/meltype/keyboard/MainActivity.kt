@@ -10,6 +10,9 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.RippleDrawable
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -46,6 +49,7 @@ import app.meltype.keyboard.dictionary.CoreUserDictionary
 import app.meltype.keyboard.dictionary.UserWord
 import app.meltype.keyboard.view.KeyboardHeight
 import app.meltype.keyboard.view.FlickAlignment
+import app.meltype.keyboard.view.glassBackground
 import app.meltype.keyboard.view.KeyboardView
 import app.meltype.keyboard.layout.LayoutId
 import app.meltype.keyboard.layout.Layouts
@@ -226,9 +230,17 @@ class MainActivity : Activity() {
         return super.dispatchKeyEvent(event)
     }
     private fun navigate(next: Page) { page = next; render() }
-    private fun background(color: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(22).toFloat()
+    private fun background(color: Int, radius: Float = 22f, button: Boolean = false) =
+        if (settings.liquidGlass) glassBackground(this, color, radius, button) else GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radius * density
+        }
+
+    private fun AlertDialog.Builder.showStyled() {
+        val dialog = show()
+        if (settings.liquidGlass) {
+            dialog.window?.setBackgroundDrawable(InsetDrawable(background(theme.card), dp(12)))
+        }
     }
     private fun text(value: String, size: Float, muted: Boolean = false, strong: Boolean = false) =
         TextView(this).apply {
@@ -258,6 +270,11 @@ class MainActivity : Activity() {
                 if (theme.background == 0xFF1D1D1F.toInt()) 0xFF25252A.toInt()
                 else 0xFFE8EDF6.toInt()
             )
+        }
+        if (settings.liquidGlass && (checked != null || action != null)) {
+            row.foreground = RippleDrawable(ColorStateList.valueOf(0x26178B78), null, GradientDrawable().apply {
+                setColor(Color.WHITE)
+            })
         }
         if (symbol != null) row.addView(text(symbol, 21f, muted = true).apply {
             gravity = Gravity.CENTER
@@ -319,7 +336,7 @@ class MainActivity : Activity() {
                 values[index].second()
                 dialog.dismiss()
                 render()
-            }.setNegativeButton(android.R.string.cancel, null).show()
+            }.setNegativeButton(android.R.string.cancel, null).showStyled()
     }
 
     /** Remains accessible from the launcher even when the IME process crashes. */
@@ -366,13 +383,12 @@ class MainActivity : Activity() {
         renderedPane = activePane
         val root = if (!expanded) activePane else LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(theme.background)
-            isEnabled = false
             addView(pane(Page.HOME, active), LinearLayout.LayoutParams(0, -1, 1f))
             addView(View(this@MainActivity).apply { setBackgroundColor(theme.line) },
                 LinearLayout.LayoutParams(dp(1), -1))
             addView(activePane, LinearLayout.LayoutParams(0, -1, 1f))
         }
+        root.background = background(theme.background, radius = 0f)
         setContentView(protectSystemBars(root))
     }
 
@@ -389,10 +405,7 @@ class MainActivity : Activity() {
             val back = text("‹", 31f).apply {
                 gravity = Gravity.CENTER
                 contentDescription = "戻る"
-                background = GradientDrawable().apply {
-                    setColor(theme.card)
-                    shape = GradientDrawable.OVAL
-                }
+                background = this@MainActivity.background(theme.card, radius = 22f, button = true)
                 setOnClickListener { navigateBack() }
                 isFocusable = true
                 isClickable = true
@@ -419,8 +432,6 @@ class MainActivity : Activity() {
         }
         return ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(theme.background)
-            isEnabled = false
             addView(content)
             if (target == Page.GENERAL || target == Page.LANGUAGES) {
                 isFocusableInTouchMode = true
@@ -580,6 +591,10 @@ class MainActivity : Activity() {
 
     private fun general(content: LinearLayout) {
         title(content, "設定")
+        card(content, "テーマ") {
+            entry("リキッドガラス", "PenTypeの設定画面とキーボードに適用",
+                checked = settings.liquidGlass, onToggle = { settings.liquidGlass = it; render() })
+        }
         card(content, "背景") {
             entry("背景画像を選ぶ", if (settings.backgroundUri == null) "画像なし" else "画像を設定済み") {
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -602,6 +617,7 @@ class MainActivity : Activity() {
             setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO)
             setBackgroundColor(theme.background)
             isEnabled = false
+            showGlassBackdrop = true
         }
         fun refreshPreview() {
             preview.applyAppearance(settings)
@@ -626,15 +642,12 @@ class MainActivity : Activity() {
                 settings.keyTextPercent = it
                 refreshPreview()
             }
-            entry("ガラス", "キーボードにPrismalAGSLのガラス効果を使う",
-                checked = settings.glassKeyboard, onToggle = { settings.glassKeyboard = it; refreshPreview() })
-            entry("外観を初期値に戻す", "サイズと間隔、ガラスをリセット") {
+            entry("外観を初期値に戻す", "サイズと間隔をリセット") {
                 settings.keyboardHeight = KeyboardHeight.Standard
                 settings.keyHeightPercent = 100
                 settings.keyWidthPercent = 100
                 settings.keyGapDp = 6
                 settings.keyTextPercent = 100
-                settings.glassKeyboard = false
                 render()
             }
         }
@@ -744,7 +757,7 @@ class MainActivity : Activity() {
                             render()
                         }
                         .setNeutralButton("検索を解除") { _, _ -> tunerQuery = ""; tunerLimit = 30; render() }
-                        .setNegativeButton(android.R.string.cancel, null).show()
+                        .setNegativeButton(android.R.string.cancel, null).showStyled()
                 }
                 divider()
                 entry("2回目を待つ項目だけ", "まだ有効になっていない変換",
@@ -791,7 +804,7 @@ class MainActivity : Activity() {
                         showLearningResult(CoreLearning.clear(this))
                     }
                     .setNegativeButton(android.R.string.cancel, null)
-                    .show()
+                    .showStyled()
             }
         }
         hint(content, "学習データはこの端末の中だけに保存され、ほかの端末やクラウドには送りません。パスワード欄では学習しません。")
@@ -805,13 +818,13 @@ class MainActivity : Activity() {
                 showLearningResult(CoreLearning.forget(this, learned.reading))
             }
             .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            .showStyled()
     }
 
     private fun showLearningResult(result: app.meltype.keyboard.core.LearningResult) {
         val error = result.error
         if (error != null) AlertDialog.Builder(this).setMessage(error)
-            .setPositiveButton(android.R.string.ok, null).show()
+            .setPositiveButton(android.R.string.ok, null).showStyled()
         else render()
     }
 
@@ -1057,7 +1070,7 @@ class MainActivity : Activity() {
     private fun button(container: LinearLayout, label: String, action: (TextView) -> Unit) {
         container.addView(text(label, 16f, strong = true).apply {
             gravity = Gravity.CENTER
-            background = this@MainActivity.background(theme.card)
+            background = this@MainActivity.background(theme.card, button = true)
             isClickable = true
             isFocusable = true
             setOnClickListener { action(this) }
