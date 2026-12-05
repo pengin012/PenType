@@ -97,13 +97,15 @@ internal sealed class CompositionService : IDisposable
     {
         // 変換ボックスを出したまま確定して、続けて打っている (kyouha Space iitenki): 次に見せるときに、確定した分だけ右へずらす
         if (_window.Visible) _committedWhileVisible += text;
+        // 変換ボックスを出したまま続けて打つときも、確定した文字の計測結果は残さない
+        _window.ForgetMeasurements();
         EnsureSystemImeClosed();
         if (!paste)
         {
             SendText(count, text);
             return;
         }
-        DeleteBackward(count);
+        DeleteBackward(count, ensureImeClosed: false);
         if (TryPaste(text.ReplaceLineEndings("\r\n")))
         {
             Diagnostics.Log.Info($"確定した文字を貼り付けで入力しました ({text.Length} 文字)。");
@@ -247,11 +249,13 @@ internal sealed class CompositionService : IDisposable
         }
     }
 
-    public void DeleteBackward(int count)
+    public void DeleteBackward(int count) => DeleteBackward(count, ensureImeClosed: true);
+
+    private void DeleteBackward(int count, bool ensureImeClosed)
     {
         if (count <= 0) return;
         // Microsoft IME が ON のままだと、BackSpace と後から送る文字の順番が入れ替わることがある (issue #227: wanI t)
-        EnsureSystemImeClosed();
+        if (ensureImeClosed) EnsureSystemImeClosed();
         var events = new List<KeyEvent>(count * 2);
         for (var i = 0; i < count; i++)
         {
@@ -518,15 +522,17 @@ internal sealed class CompositionService : IDisposable
     };
 
     /// <summary>前面が Windows の検索・スタートメニューなら、その画面 (検索の欄のある窓) の四角形。それ以外は null。</summary>
-    private static Rectangle? ShellSearchBounds()
+    private Rectangle? ShellSearchBounds()
     {
         var foreground = Native.GetForegroundWindow();
         if (!IsShellSearchWindow(foreground) || !Native.GetWindowRect(foreground, out var rect)) return null;
         return Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom);
     }
 
-    private static bool IsShellSearchWindow(IntPtr hwnd)
+    private bool IsShellSearchWindow(IntPtr hwnd)
     {
+        if (Focus.ForegroundProcessName?.Invoke() is { Length: > 0 } cachedName)
+            return ShellSearchProcesses.Contains(Path.GetFileNameWithoutExtension(cachedName));
         if (Native.GetWindowThreadProcessId(hwnd, out var processId) == 0) return false;
         try
         {

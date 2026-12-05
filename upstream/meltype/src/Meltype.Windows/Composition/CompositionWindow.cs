@@ -47,26 +47,36 @@ internal sealed class CompositionWindow : PopupForm
         }
         if (palette == _palette) return;
         _palette = palette;
+        RebuildDrawingTools();
         BackColor = palette.Background;
         _meaningPopup?.SetPalette(palette);
         Invalidate();
     }
 
 
+    private static bool? _cachedLightTheme;
+    private static long _lightThemeCheckedMs = long.MinValue / 2;
+    private const long LightThemeCacheMs = 2000;
+
     /// <summary>
     /// Windows の「既定のアプリ モード」がライトか (HKCU\...\Themes\Personalize の AppsUseLightTheme)。読めなければ null。
+    /// 変換ボックスを開くたびにレジストリを開かないよう、短時間だけキャッシュする。
     /// </summary>
     public static bool? WindowsUsesLightTheme()
     {
+        var now = Environment.TickCount64;
+        if (now - _lightThemeCheckedMs < LightThemeCacheMs) return _cachedLightTheme;
         try
         {
             using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-            return key?.GetValue("AppsUseLightTheme") is int value ? value != 0 : null;
+            _cachedLightTheme = key?.GetValue("AppsUseLightTheme") is int value ? value != 0 : null;
         }
         catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException)
         {
-            return null;
+            _cachedLightTheme = null;
         }
+        _lightThemeCheckedMs = now;
+        return _cachedLightTheme;
     }
     private const string DefaultFamily = "Yu Gothic UI";
     private Font _textFont = new(DefaultFamily, 13F);
@@ -126,6 +136,17 @@ internal sealed class CompositionWindow : PopupForm
         _candidateFont = new Font(_family, 11F * _scale * _monitorScale);
         // 案内の文字は小さくしすぎると読めないので、縮めるのは少しだけ
         _hintFont = new Font(_family, 8.5F * Math.Max(_scale, 0.9F) * _monitorScale);
+        ForgetMeasurements();
+    }
+
+    /// <summary>
+    /// 文字幅の計測結果を捨てる。キャッシュのキーは打った文字や候補の全文なので、今の変換の間だけ使い回し、
+    /// 確定・キャンセル・入力先の切り替え (変換ボックスを隠す) のたびに捨てて、過去の入力を持ち続けない。
+    /// </summary>
+    public void ForgetMeasurements()
+    {
+        _widthCache.Clear();
+        _measuredView = null;
     }
 
     /// <summary>倍率 1 のときの、打った文字の行の高さ (システムの DPI のピクセル)。</summary>
@@ -137,13 +158,59 @@ internal sealed class CompositionWindow : PopupForm
         return font.Height;
     }
     private CompositionView? _view;
-    private readonly ColorTextRenderer _color = new();
+    private CompositionView? _measuredView;
+    private Size _measuredSize;
+    // 絵文字を描くときだけ Direct2D / DirectWrite を初期化する (起動時の DLL 読み込みと初期化を省く)
+    private ColorTextRenderer? _color;
+    private readonly MemoryDc _measureDc = new();
+    private readonly Dictionary<(int FontKind, TextFormatFlags Flags, string Text), int> _widthCache = [];
+
+    private Pen _accentPen = null!;
+    private Pen _accentCaretPen = null!;
+    private Pen _selectedUnderlinePen = null!;
+    private Pen _underlinePen = null!;
+    private Pen _dottedTextPen = null!;
+    private Pen _suggestionEdgePen = null!;
+    private Pen _swatchBorderPen = null!;
+    private SolidBrush _clauseHighlightBrush = null!;
+    private SolidBrush _itemHighlightBrush = null!;
+    private SolidBrush _suggestionFillBrush = null!;
 
     public CompositionWindow()
     {
+        RebuildDrawingTools();
         BackColor = Background;
         Size = new Size(200, 40);
         _meaningTimer.Tick += (_, _) => ShowMeaning();
+    }
+
+    private void RebuildDrawingTools()
+    {
+        DisposeDrawingTools();
+        _accentPen = new Pen(Accent);
+        _accentCaretPen = new Pen(Accent, 2);
+        _selectedUnderlinePen = new Pen(Accent, 3);
+        _underlinePen = new Pen(_palette.Underline, 1);
+        _dottedTextPen = new Pen(_palette.Text, 1) { DashStyle = DashStyle.Dot };
+        _suggestionEdgePen = new Pen(_palette.SuggestionEdge);
+        _swatchBorderPen = new Pen(Color.FromArgb(160, _palette.Hint));
+        _clauseHighlightBrush = new SolidBrush(Color.FromArgb(90, Accent));
+        _itemHighlightBrush = new SolidBrush(Color.FromArgb(60, Accent));
+        _suggestionFillBrush = new SolidBrush(Color.FromArgb(70, _palette.SuggestionEdge));
+    }
+
+    private void DisposeDrawingTools()
+    {
+        _accentPen?.Dispose();
+        _accentCaretPen?.Dispose();
+        _selectedUnderlinePen?.Dispose();
+        _underlinePen?.Dispose();
+        _dottedTextPen?.Dispose();
+        _suggestionEdgePen?.Dispose();
+        _swatchBorderPen?.Dispose();
+        _clauseHighlightBrush?.Dispose();
+        _itemHighlightBrush?.Dispose();
+        _suggestionFillBrush?.Dispose();
     }
 
     /// <summary>表示内容を更新する。anchor は表示位置 (キャレットの左下)。null なら今の位置のまま。</summary>
@@ -166,7 +233,8 @@ internal sealed class CompositionWindow : PopupForm
         if (_above is { } a) location.Y = a.Bottom - size.Height >= screen.Top ? a.Bottom - size.Height : a.BelowY;
         if (location.X + size.Width > screen.Right) location.X = Math.Max(screen.Left, screen.Right - size.Width);
         if (location.Y + size.Height > screen.Bottom) location.Y = overlay ? Math.Max(screen.Top, screen.Bottom - size.Height) : Math.Max(screen.Top, location.Y - size.Height - 28);
-        SetBounds(location.X, location.Y, size.Width, size.Height);
+        if (Left != location.X || Top != location.Y || Width != size.Width || Height != size.Height)
+            SetBounds(location.X, location.Y, size.Width, size.Height);
         ShowOnTop();
         Invalidate();
         UpdateMeaning(view);
@@ -176,10 +244,29 @@ internal sealed class CompositionWindow : PopupForm
     private (int Bottom, int BelowY)? _above;
 
     /// <summary>打った文字の大きさで text を描いたときの幅 (ピクセル)。</summary>
-    public int TextWidth(string text)
+    public int TextWidth(string text) => MeasureTextWidth(0, _textFont, text, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+
+    private int MeasureTextWidth(int fontKind, Font font, string text, TextFormatFlags flags = TextFormatFlags.Default)
     {
-        using var g = CreateGraphics();
-        return TextRenderer.MeasureText(g, text, _textFont, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width;
+        if (text.Length == 0) return 0;
+        var key = (fontKind, flags, text);
+        if (_widthCache.TryGetValue(key, out var cached)) return cached;
+        if (_widthCache.Count >= 1024) _widthCache.Clear();
+        var measured = flags == TextFormatFlags.Default
+            ? TextRenderer.MeasureText(_measureDc, text, font).Width
+            : TextRenderer.MeasureText(_measureDc, text, font, Size.Empty, flags).Width;
+        _widthCache[key] = measured;
+        return measured;
+    }
+
+    private int MeasureCandidateWidth(string item)
+    {
+        var key = (3, TextFormatFlags.Default, item);
+        if (_widthCache.TryGetValue(key, out var cached)) return cached;
+        if (_widthCache.Count >= 1024) _widthCache.Clear();
+        var measured = TextRenderer.MeasureText(_measureDc, $"9  {item}", _candidateFont).Width;
+        _widthCache[key] = measured;
+        return measured;
     }
 
     /// <summary>「もしかして」の行の高さ。</summary>
@@ -235,6 +322,7 @@ internal sealed class CompositionWindow : PopupForm
     {
         base.OnVisibleChanged(e);
         if (Visible) return;
+        ForgetMeasurements();
         _meaningTimer.Stop();
         _meaningKey = null;
         _meaningPopup?.Hide();
@@ -288,42 +376,63 @@ internal sealed class CompositionWindow : PopupForm
     /// <summary>view を出したときの変換ボックスの大きさ (出す場所を決めるのにも使う)。</summary>
     public Size Measure(CompositionView view)
     {
-        using var g = CreateGraphics();
-        var width = TextRenderer.MeasureText(g, view.Text, _textFont).Width + 20;
+        if (_measuredView is { } prev && SameLayout(prev, view)) return _measuredSize;
+        var maxWidth = (int)(900 * _monitorScale);
+        var width = MeasureTextWidth(0, _textFont, view.Text) + 20;
         if (view.Clauses is { Count: > 0 } clauses)
         {
-            var clausesWidth = clauses.Sum(c => TextRenderer.MeasureText(g, c, _textFont, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width + 4);
+            var clausesWidth = 0;
+            for (var i = 0; i < clauses.Count; i++)
+                clausesWidth += MeasureTextWidth(0, _textFont, clauses[i], TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding) + 4;
             width = Math.Max(width, clausesWidth + 20);
         }
         var height = _textFont.Height + 16;
         if (view.Typed is { Length: > 0 } typed)
         {
-            width = Math.Max(width, TextRenderer.MeasureText(g, typed, _hintFont).Width + 20);
+            width = Math.Max(width, MeasureTextWidth(2, _hintFont, typed) + 20);
             height += _hintFont.Height + 2;
         }
         if (view.Suggestion is { } suggestion)
         {
-            width = Math.Max(width, TextRenderer.MeasureText(g, suggestion, _candidateFont).Width + 32);
+            width = Math.Max(width, MeasureTextWidth(1, _candidateFont, suggestion) + 32);
             height += SuggestionHeight;
         }
         var (items, _, _) = List(view);
         if (items.Count > 0)
         {
-            for (var i = 0; i < items.Count; i++)
+            for (var i = 0; i < items.Count && width < maxWidth; i++)
             {
                 // 候補の右に注記や色見本を出す分だけ広くする
-                var note = view.Notes?[i].ToDisplayText() is { } n ? TextRenderer.MeasureText(g, n, _hintFont).Width + 12 : 0;
+                var note = view.Notes?[i].ToDisplayText() is { } n ? MeasureTextWidth(2, _hintFont, n) + 12 : 0;
                 var swatch = TryDecodeColor(view.Colors, i, out _) ? SwatchWidth() : 0;
-                width = Math.Max(width, TextRenderer.MeasureText(g, $"9  {items[i]}", _candidateFont).Width + 28 + note + swatch);
+                width = Math.Max(width, MeasureCandidateWidth(items[i]) + 28 + note + swatch);
             }
             height += Math.Min(items.Count, PageSize) * (_candidateFont.Height + 4) + 6;
             // 2 ページ以上あるときは、下に「3 / 27」を出す分
             if (items.Count > PageSize) height += _hintFont.Height + 2;
         }
-        width = Math.Max(width, TextRenderer.MeasureText(g, view.Hint, _hintFont).Width + 16);
+        if (width < maxWidth) width = Math.Max(width, MeasureTextWidth(2, _hintFont, view.Hint) + 16);
         height += _hintFont.Height + 6;
         // 幅の上限も文字と同じくモニターの拡大率に合わせる (どのモニターでも入る字数を同じにする)
-        return new Size(Math.Min(width, (int)(900 * _monitorScale)), height);
+        var size = new Size(Math.Min(width, maxWidth), height);
+        _measuredView = view;
+        _measuredSize = size;
+        return size;
+    }
+
+    private static bool SameLayout(CompositionView a, CompositionView b) =>
+        a.Text == b.Text && a.Typed == b.Typed && a.Suggestion == b.Suggestion && a.Hint == b.Hint &&
+        SameList(a.Clauses, b.Clauses) && SameList(a.Candidates, b.Candidates) && SameList(a.Predictions, b.Predictions) &&
+        SameList(a.Notes, b.Notes) && SameList(a.Colors, b.Colors);
+
+    private static bool SameList<T>(IReadOnlyList<T>? a, IReadOnlyList<T>? b)
+    {
+        if (ReferenceEquals(a, b)) return true;
+        if (a is null || b is null || a.Count != b.Count) return false;
+        var comparer = EqualityComparer<T>.Default;
+        for (var i = 0; i < a.Count; i++)
+            if (!comparer.Equals(a[i], b[i])) return false;
+        return true;
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -332,7 +441,7 @@ internal sealed class CompositionWindow : PopupForm
         if (view is null) return;
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        using (var border = new Pen(Accent)) g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
+        g.DrawRectangle(_accentPen, 0, 0, Width - 1, Height - 1);
 
         var y = 8;
         if (view.Clauses is { Count: > 0 } clauses)
@@ -342,38 +451,28 @@ internal sealed class CompositionWindow : PopupForm
             var x = 10;
             for (var i = 0; i < clauses.Count; i++)
             {
-                var width = TextRenderer.MeasureText(g, clauses[i], _textFont, Size.Empty, flags).Width;
+                var width = MeasureTextWidth(0, _textFont, clauses[i], flags);
                 var selected = i == view.SelectedClause;
                 if (selected)
-                {
-                    using var highlight = new SolidBrush(Color.FromArgb(90, Accent));
-                    g.FillRectangle(highlight, x - 1, y - 1, width + 2, _textFont.Height + 2);
-                }
-                DrawText(g, clauses[i], _textFont, new Point(x, y), _palette.Text, selected ? Blend(Background, Color.FromArgb(90, Accent)) : Background, flags);
-                using (var underline = new Pen(selected ? Accent : _palette.Underline, selected ? 3 : 1))
-                {
-                    g.DrawLine(underline, x + 1, y + _textFont.Height + 1, x + width - 2, y + _textFont.Height + 1);
-                }
+                    g.FillRectangle(_clauseHighlightBrush, x - 1, y - 1, width + 2, _textFont.Height + 2);
+                DrawText(g, clauses[i], _textFont, new Point(x, y), _palette.Text, selected ? Blend(Background, Color.FromArgb(90, Accent)) : Background, flags, width);
+                g.DrawLine(selected ? _selectedUnderlinePen : _underlinePen, x + 1, y + _textFont.Height + 1, x + width - 2, y + _textFont.Height + 1);
                 x += width + 4;
             }
             y += _textFont.Height + 8;
         }
         else
         {
-            DrawText(g, view.Text, _textFont, new Point(10, y), _palette.Text, Background, TextFormatFlags.NoPrefix);
-            var textWidth = TextRenderer.MeasureText(g, view.Text, _textFont).Width;
+            var textWidth = MeasureTextWidth(0, _textFont, view.Text);
+            DrawText(g, view.Text, _textFont, new Point(10, y), _palette.Text, Background, TextFormatFlags.NoPrefix, textWidth);
             if (view.CaretBack > 0 && view.CaretBack <= view.Text.Length)
             {
                 // 読みの途中を直している間は、カーソルの位置に縦線を引く
-                var caretX = 10 + TextRenderer.MeasureText(g, view.Text[..^view.CaretBack], _textFont, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width;
-                using var caret = new Pen(Accent, 2);
-                g.DrawLine(caret, caretX, y, caretX, y + _textFont.Height);
+                var caretX = 10 + MeasureTextWidth(0, _textFont, view.Text[..^view.CaretBack], TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+                g.DrawLine(_accentCaretPen, caretX, y, caretX, y + _textFont.Height);
             }
             y += _textFont.Height;
-            using (var underline = new Pen(_palette.Text, 1) { DashStyle = DashStyle.Dot })
-            {
-                g.DrawLine(underline, 12, y, 10 + textWidth - 4, y);
-            }
+            g.DrawLine(_dottedTextPen, 12, y, 10 + textWidth - 4, y);
             y += 8;
         }
 
@@ -388,8 +487,8 @@ internal sealed class CompositionWindow : PopupForm
         {
             // もしかして: 打った文字のすぐ下に目立つように (Tab で直せる)
             var box = new Rectangle(6, y - 2, Width - 12, SuggestionHeight - 4);
-            using (var fill = new SolidBrush(Color.FromArgb(70, _palette.SuggestionEdge))) g.FillRectangle(fill, box);
-            using (var edge = new Pen(_palette.SuggestionEdge)) g.DrawRectangle(edge, box);
+            g.FillRectangle(_suggestionFillBrush, box);
+            g.DrawRectangle(_suggestionEdgePen, box);
             TextRenderer.DrawText(g, suggestion, _candidateFont, new Point(12, y + 1), _palette.SuggestionText, TextFormatFlags.NoPrefix);
             y += SuggestionHeight;
         }
@@ -404,10 +503,7 @@ internal sealed class CompositionWindow : PopupForm
             {
                 var rowHeight = _candidateFont.Height + 4;
                 if (i == selectedItem)
-                {
-                    using var highlight = new SolidBrush(Color.FromArgb(60, Accent));
-                    g.FillRectangle(highlight, 4, y - 2, Width - 8, rowHeight);
-                }
+                    g.FillRectangle(_itemHighlightBrush, 4, y - 2, Width - 8, rowHeight);
                 var rowText = $"{(numbered ? $"{i - first + 1}" : " ")}  {items[i]}";
                 DrawText(g, rowText, _candidateFont, new Point(12, y),
                     i == selectedItem ? _palette.Text : _palette.Candidate,
@@ -416,14 +512,14 @@ internal sealed class CompositionWindow : PopupForm
                 if (view.Notes?[i].ToDisplayText() is { } note)
                 {
                     // 候補の注記を右端に小さく出す
-                    var noteWidth = TextRenderer.MeasureText(g, note, _hintFont).Width;
+                    var noteWidth = MeasureTextWidth(2, _hintFont, note);
                     TextRenderer.DrawText(g, note, _hintFont, new Point(rightEdge - noteWidth, y + (_candidateFont.Height - _hintFont.Height) / 2), Accent, TextFormatFlags.NoPrefix);
                     rightEdge -= noteWidth + 8;
                 }
                 if (TryDecodeColor(view.Colors, i, out var rgba))
                 {
                     var swatchSize = SwatchSize(rowHeight);
-                    var textWidth = TextRenderer.MeasureText(g, rowText, _candidateFont).Width;
+                    var textWidth = MeasureTextWidth(1, _candidateFont, rowText);
                     var swatchX = Math.Min(12 + textWidth + 6, rightEdge - swatchSize);
                     var swatchY = y + (_candidateFont.Height - swatchSize) / 2;
                     DrawColorSwatch(g, swatchX, swatchY, swatchSize, rgba);
@@ -435,7 +531,7 @@ internal sealed class CompositionWindow : PopupForm
                 // 最後のページで候補が少なくても、ページ番号と案内は同じ位置に (ページを送っても窓の大きさが変わらないように)
                 y = listTop + PageSize * (_candidateFont.Height + 4);
                 var page = $"{Math.Max(0, selectedItem) + 1} / {items.Count}";
-                var pageWidth = TextRenderer.MeasureText(g, page, _hintFont).Width;
+                var pageWidth = MeasureTextWidth(2, _hintFont, page);
                 TextRenderer.DrawText(g, page, _hintFont, new Point(Width - pageWidth - 10, y + 1), _palette.Hint, TextFormatFlags.NoPrefix);
                 y += _hintFont.Height + 2;
             }
@@ -477,35 +573,38 @@ internal sealed class CompositionWindow : PopupForm
         }
         using var fill = new SolidBrush(Color.FromArgb(rgba.A, rgba.R, rgba.G, rgba.B));
         g.FillRectangle(fill, x, y, size, size);
-        using var border = new Pen(Color.FromArgb(160, _palette.Hint));
-        g.DrawRectangle(border, x, y, size, size);
+        g.DrawRectangle(_swatchBorderPen, x, y, size, size);
     }
 
     /// <summary>
     /// 文字列を描く。絵文字を含むならカラーで描く (GDI だと白黒になるため)。back はその場所の背景色 (半透明の強調を重ねた後の色)。
     /// </summary>
-    private void DrawText(Graphics g, string text, Font font, Point location, Color fore, Color back, TextFormatFlags flags)
+    private void DrawText(Graphics g, string text, Font font, Point location, Color fore, Color back, TextFormatFlags flags, int? measuredWidth = null)
     {
-        if (_color.Available && ColorTextRenderer.ContainsEmoji(text))
+        if (ColorTextRenderer.ContainsEmoji(text))
         {
-            var size = TextRenderer.MeasureText(g, text, font, Size.Empty, flags);
-            var width = Math.Min(size.Width + 8, Math.Max(1, Width - location.X - 2));
-            var bounds = new Rectangle(location.X, location.Y, width, Math.Max(size.Height, font.Height));
-            // GetHdc の間は Graphics のプロパティを読めないので、先に文字の大きさを求める。
-            var pixels = font.SizeInPoints * g.DpiY / 72f;
-            var hdc = g.GetHdc();
-            try
+            var color = _color ??= new ColorTextRenderer();
+            if (color.Available)
             {
-                if (_color.Draw(hdc, bounds, text, font.Name, pixels, fore, back)) return;
-            }
-            catch (Exception ex)
-            {
-                // カラーで描けなくても、変換ボックスは止めずに白黒で描く。
-                Diagnostics.Log.Warn($"カラー絵文字を描けませんでした: {ex.Message}");
-            }
-            finally
-            {
-                g.ReleaseHdc(hdc);
+                var widthMeasured = measuredWidth ?? MeasureTextWidth(ReferenceEquals(font, _textFont) ? 0 : 1, font, text, flags);
+                var width = Math.Min(widthMeasured + 8, Math.Max(1, Width - location.X - 2));
+                var bounds = new Rectangle(location.X, location.Y, width, font.Height);
+                // GetHdc の間は Graphics のプロパティを読めないので、先に文字の大きさを求める。
+                var pixels = font.SizeInPoints * g.DpiY / 72f;
+                var hdc = g.GetHdc();
+                try
+                {
+                    if (color.Draw(hdc, bounds, text, font.Name, pixels, fore, back)) return;
+                }
+                catch (Exception ex)
+                {
+                    // カラーで描けなくても、変換ボックスは止めずに白黒で描く。
+                    Diagnostics.Log.Warn($"カラー絵文字を描けませんでした: {ex.Message}");
+                }
+                finally
+                {
+                    g.ReleaseHdc(hdc);
+                }
             }
         }
         TextRenderer.DrawText(g, text, font, location, fore, flags);
@@ -518,17 +617,43 @@ internal sealed class CompositionWindow : PopupForm
         back.B + (overlay.B - back.B) * overlay.A / 255);
 
     protected override void Dispose(bool disposing)
-
     {
         if (disposing)
         {
+            DisposeDrawingTools();
             _textFont.Dispose();
             _candidateFont.Dispose();
             _hintFont.Dispose();
-            _color.Dispose();
+            _color?.Dispose();
+            _measureDc.Dispose();
             _meaningTimer.Dispose();
             _meaningPopup?.Dispose();
         }
         base.Dispose(disposing);
+    }
+
+    /// <summary>文字幅の計測に使い回すメモリ DC (CreateGraphics の都度生成を避ける)。</summary>
+    private sealed class MemoryDc : IDeviceContext
+    {
+        private IntPtr _hdc = CreateCompatibleDC(IntPtr.Zero);
+
+        public IntPtr GetHdc() => _hdc;
+
+        public void ReleaseHdc() { }
+
+        public void Dispose()
+        {
+            if (_hdc != IntPtr.Zero)
+            {
+                DeleteDC(_hdc);
+                _hdc = IntPtr.Zero;
+            }
+        }
+
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")]
+        private static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")]
+        private static extern bool DeleteDC(IntPtr hdc);
     }
 }
