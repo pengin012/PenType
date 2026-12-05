@@ -13,17 +13,19 @@ PenType を起動し、「PenTypeを有効にする」で Android の入力方�
 
 ## 入力データ
 
-「プライバシーモード」をオンにすると、入力を学習せず、カーソル周辺の本文も読み取りません。周辺の本文を使うかどうかは単独でも設定できます。IME にパスワード欄として伝えられた入力は、変換コアを経由せず入力先へ渡します。アプリには Android のインターネット権限がありません。
+「プライバシーモード」をオンにすると、入力を学習せず、カーソル周辺の本文も読み取りません。周辺の本文を使うかどうかは単独でも設定できます。IME にパスワード欄として伝えられた入力は、変換コアを経由せず入力先へ渡します。Android の `INTERNET` 権限は、同梱の llama-server と端末内（`127.0.0.1`）で通信するために使います。入力内容を外部へ送りません。
 
 「PenType について」からソースの出典と、Mozc、辞書、.NET などの同梱通知を読めます。[出典とライセンス](../../../NOTICES.md)
 
 ## ビルド
 
-JDK 17、Android SDK 36、NDK 28.2.13676358、.NET 11 SDK、Python 3 が必要です。Android 用の変換ライブラリと共通コアを先に組み立てます。
+JDK 17、Android SDK 36、NDK 28.2.13676358、.NET 11 SDK、Python 3 が必要です。Android 用の変換ライブラリ、共通コア、端末内の Zenzai に必要な llama-server と OpenSSL を先に組み立てます。
 
 ```sh
 bash tools/build-mozc.sh
 ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash tools/build-meltype-native.sh
+ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash tools/build-llama-server-android.sh
+ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash tools/build-openssl-android.sh
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 

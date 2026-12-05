@@ -56,6 +56,7 @@ Linux x86_64 上で Android SDK、NDK 28.2.13676358、JDK 17、.NET 11 と Pytho
 bash android/tools/build-mozc.sh
 ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash android/tools/build-meltype-native.sh
 ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash android/tools/build-llama-server-android.sh
+ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash android/tools/build-openssl-android.sh
 (cd android && bash ./gradlew :app:testDebugUnitTest :app:assembleDebug)
 ```
 
