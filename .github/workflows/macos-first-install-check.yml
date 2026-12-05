@@ -50,33 +50,7 @@ jobs:
           "$RUNNER_TEMP/check-source" absent
           bash "$mount/Install PenType.app/Contents/Resources/install-pentype-test.sh" --install
           "$RUNNER_TEMP/check-source" listed
-      - name: Type Japanese into TextEdit using PenType
+      - name: Type Japanese into an AppKit editor using PenType
         run: |
-          open -a TextEdit
-          osascript <<'APPLESCRIPT'
-          with timeout of 15 seconds
-            tell application "TextEdit"
-              activate
-              make new document
-            end tell
-          end timeout
-          APPLESCRIPT
-          "$RUNNER_TEMP/check-source" select
-          for attempt in {1..10}; do
-            if "$RUNNER_TEMP/check-source" current; then break; fi
-            sleep 1
-          done
-          "$RUNNER_TEMP/check-source" current
-          osascript <<'APPLESCRIPT'
-          with timeout of 15 seconds
-            tell application "System Events"
-              keystroke "nihongo"
-              key code 49
-              key code 36
-            end tell
-            delay 1
-            tell application "TextEdit" to set actualText to text of front document
-            if actualText does not contain "日本語" then error "PenType did not commit the expected Japanese text."
-            log "PenType committed 日本語 in TextEdit"
-          end timeout
-          APPLESCRIPT
+          swiftc mac/Tests/first-install-editor.swift -o "$RUNNER_TEMP/check-editor"
+          "$RUNNER_TEMP/check-editor"
