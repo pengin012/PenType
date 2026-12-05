@@ -162,13 +162,23 @@ internal static class FormKeysTests
     public static void FunctionKeyOnClauseIsLearned()
     {
         // 文節だけを F6 でかなにして確定したら、候補からかなを選んだのと同じく覚える
+        // 選び直した変換は 2 回選んで初めて有効になるので、2 回かなにして確定する
         var history = new ConversionHistory(null);
-        var k = new Keyboard(history: history) { FunctionKeysAffectSelectedClause = true };
-        k.Type("tanniwotoru ");
-        k.Press(VirtualKeys.Left);
-        k.Press(VirtualKeys.F6);
-        Assert.Equal("たんいを取る", string.Concat(k.Host.View!.Clauses!));
-        k.Type("\n");
+        for (var round = 0; round < 2; round++)
+        {
+            var k = new Keyboard(history: history) { FunctionKeysAffectSelectedClause = true };
+            k.Type("tanniwotoru ");
+            k.Press(VirtualKeys.Left);
+            k.Press(VirtualKeys.F6);
+            Assert.Equal("たんいを取る", string.Concat(k.Host.View!.Clauses!));
+            k.Type("\n");
+            if (round == 0)
+            {
+                var again = new Keyboard(history: history);
+                again.Type("tanniwotoru ");
+                Assert.True(again.Showing != "たんいを取る", "1 回ではまだ最初の候補にならない");
+            }
+        }
         var next = new Keyboard(history: history);
         next.Type("tanniwotoru ");
         Assert.Equal("たんいを取る", next.Showing, "かなにした文節を覚える");
@@ -177,12 +187,22 @@ internal static class FormKeysTests
     public static void EscOnClauseIsLearned()
     {
         // 設定「変換中の Esc は選んだ文節だけをかなに戻す」で戻して確定したのも、かなを選んだのと同じく覚える
+        // 選び直した変換は 2 回選んで初めて有効になるので、2 回かなに戻して確定する
         var history = new ConversionHistory(null);
-        var k = new Keyboard(history: history) { EscRevertsSelectedClause = true };
-        k.Type("tanniwotoru ");
-        k.Press(VirtualKeys.Left);
-        k.Press(VirtualKeys.Escape);
-        k.Type("\n");
+        for (var round = 0; round < 2; round++)
+        {
+            var k = new Keyboard(history: history) { EscRevertsSelectedClause = true };
+            k.Type("tanniwotoru ");
+            k.Press(VirtualKeys.Left);
+            k.Press(VirtualKeys.Escape);
+            k.Type("\n");
+            if (round == 0)
+            {
+                var again = new Keyboard(history: history);
+                again.Type("tanniwotoru ");
+                Assert.True(again.Showing != "たんいを取る", "1 回ではまだ最初の候補にならない");
+            }
+        }
         var next = new Keyboard(history: history);
         next.Type("tanniwotoru ");
         Assert.Equal("たんいを取る", next.Showing, "かなに戻した文節を覚える");

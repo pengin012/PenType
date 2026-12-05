@@ -29,6 +29,8 @@ internal object NativeApi {
     external fun typedReading(directoryUtf8: ByteArray, inputUtf8: ByteArray): ByteArray?
     /** meltype_user_dictionary: one user dictionary request JSON in, the words and an error JSON out, or null. */
     external fun userDictionary(directoryUtf8: ByteArray, requestUtf8: ByteArray): ByteArray?
+    /** meltype_learning: one learning request JSON in, the learned conversions and an error JSON out, or null. */
+    external fun learning(directoryUtf8: ByteArray, requestUtf8: ByteArray): ByteArray?
 }
 
 /** One ImeHost for the whole keyboard. All Android editors share its single instance ("android"). */

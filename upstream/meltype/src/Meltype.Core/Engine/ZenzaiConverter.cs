@@ -172,6 +172,9 @@ internal sealed partial class ZenzaiConverter : IKanjiConverter, IDisposable
 
     private void ProcessBackground(LiveRequest request)
     {
+        // 直前の要求を待っていた間に休止が始まった場合、待ち行列の要求も送らない。
+        if (IsResting || GaveUp) return;
+
         try
         {
             // 失敗した答えは知らせない (表示が変わらない。再描画がまた同じ要求を出す)。

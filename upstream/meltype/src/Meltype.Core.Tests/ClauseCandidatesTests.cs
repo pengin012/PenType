@@ -459,12 +459,17 @@ internal static class ClauseCandidatesTests
     public static void TypedSymbols_LearnedChoiceStaysOnSymbolOnlyInput()
     {
         // 記号だけを変換して選んだ候補 (？ → ⁉) は覚えて、次に記号だけを変換したときに出す (#672)。かなと一緒に打った ？ は ？ のまま (#519)
+        // 選び直した変換は 2 回選んで初めて有効になるので、2 回選ぶ
         var history = new ConversionHistory(null);
-        var k = new Keyboard(history: history, moreCandidates: reading => reading == "？" ? ["？", "⁉"] : []);
-        k.Type("? ");
-        for (var i = 0; i < 10 && k.Host.View!.Candidates[k.Host.View.SelectedIndex] != "⁉"; i++) k.Press(VirtualKeys.Space);
-        k.Press(VirtualKeys.Return);
-        Assert.Equal("⁉", k.Host.Document);
+        for (var round = 0; round < 2; round++)
+        {
+            var k = new Keyboard(history: history, moreCandidates: reading => reading == "？" ? ["？", "⁉"] : []);
+            k.Type("? ");
+            for (var i = 0; i < 10 && k.Host.View!.Candidates[k.Host.View.SelectedIndex] != "⁉"; i++) k.Press(VirtualKeys.Space);
+            k.Press(VirtualKeys.Return);
+            Assert.Equal("⁉", k.Host.Document);
+            if (round == 0) Assert.True(history.Get("？") is null, "1 回ではまだ最初の候補にならない");
+        }
         Assert.Equal("⁉", history.Get("？"), "記号だけの文節で選んだ候補は覚える");
 
         var again = new Keyboard(history: history);

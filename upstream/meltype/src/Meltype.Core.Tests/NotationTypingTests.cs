@@ -391,10 +391,14 @@ internal static class NotationTypingTests
         // 句読点だけを変換して選んだ候補 (、 → ・) は、句読点だけを変換したときにだけ出す。「わたしは、」の 、 は、覚えた変換履歴・Mozc の学習があっても 、 のまま
         var history = new ConversionHistory(null);
         var k = new Keyboard(history: history, moreCandidates: reading => reading == "、" ? ["、", "・"] : []);
-        k.Type(", ");
-        for (var i = 0; i < 10 && k.Host.View!.Candidates[k.Host.View.SelectedIndex] != "・"; i++) k.Press(VirtualKeys.Space);
-        k.Press(VirtualKeys.Return);
-        Assert.Equal("・", k.Host.Document);
+        for (var round = 1; round <= 2; round++)
+        {
+            k.Type(", ");
+            Assert.Equal("、", k.Showing, "2 回目を確定するまでは読点が先頭");
+            for (var i = 0; i < 10 && k.Host.View!.Candidates[k.Host.View.SelectedIndex] != "・"; i++) k.Press(VirtualKeys.Space);
+            k.Press(VirtualKeys.Return);
+            Assert.Equal(new string('・', round), k.Host.Document);
+        }
 
         var again = new Keyboard(history: history);
         again.Type(", ");
@@ -603,7 +607,11 @@ internal static class NotationTypingTests
         f10.Type("\n");
         Assert.Equal("github", f10.Host.Document);
         f10.Type("github");
-        Assert.Equal("github", f10.Showing, "F10 で小文字を選んだ後は小文字のまま");
+        Assert.Equal("GitHub", f10.Showing, "F10 で小文字を 1 回選んだだけなら正式表記を保つ");
+        f10.Press(VirtualKeys.F10);
+        f10.Type("\n");
+        f10.Type("github");
+        Assert.Equal("github", f10.Showing, "F10 で小文字を 2 回選んだ後は小文字のまま");
         f10.Type("'s");
         Assert.Equal("github's", f10.Showing, "小文字を覚えた語は所有格も小文字のまま");
         f10.Type("\n");
@@ -620,7 +628,12 @@ internal static class NotationTypingTests
         choice.Type("\n");
         Assert.Equal("iphoneで", choice.Host.Document);
         choice.Type("iphonede");
-        Assert.Equal("iphoneで", choice.Showing, "候補で小文字を選んだ後は小文字のまま");
+        Assert.Equal("iPhoneで", choice.Showing, "小文字を 1 回選んだだけなら正式表記を保つ");
+        choice.Press(VirtualKeys.Left);
+        choice.Press(VirtualKeys.Left);
+        choice.Type(" \n");
+        choice.Type("iphonede");
+        Assert.Equal("iphoneで", choice.Showing, "候補で小文字を 2 回選んだ後は小文字のまま");
         choice.Press(VirtualKeys.Left); // で
         choice.Press(VirtualKeys.Left); // iphone
         choice.Type("   ");             // iPhone → Iphone → IPHONE

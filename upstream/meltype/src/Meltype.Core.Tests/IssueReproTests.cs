@@ -219,15 +219,19 @@ internal static class IssueReproTests
         // では → 出端 を覚えたあと、かなの では を選んで確定したら、次の では は かなを最初の候補にする
         var history = new ConversionHistory(null);
         history.Remember("では", "出端");
+        history.Remember("では", "出端");
         var k = new Keyboard(history: history);
         k.Type("deha ");
         Assert.Equal("出端", k.Showing, "覚えた語が最初の候補");
         for (var i = 0; i < 30 && k.Showing != "では"; i++) k.Press(VirtualKeys.Space);
         Assert.Equal("では", k.Showing, "かなの候補まで進める");
         k.Type("\n");
+        // かなを 1 回選んだだけでは、覚えた 出端 は消えるが、かなはまだ「2 回目を待っている」。
+        // 次の では は変換エンジンの答え (かな) が最初に出る
+        Assert.True(history.Get("では") is null, "1 回ではまだ最初の候補にならない");
         var next = new Keyboard(history: history);
         next.Type("deha ");
-        Assert.Equal("では", next.Showing, "選んだかなを覚える");
+        Assert.Equal("では", next.Showing, "次の では は変換エンジンの答え (かな) が最初に出る");
     }
     [Test]
     public static void Issue231_ImeOffersIme()
@@ -1017,7 +1021,11 @@ internal static class IssueReproTests
         var chosen = k.Host.View!.Candidates[k.Host.View.SelectedIndex];
         k.Press(VirtualKeys.Return);
         k.Type("1 ");
-        Assert.Equal(chosen, k.Host.View!.Candidates[k.Host.View.SelectedIndex], "次に同じ数字を変換したら、選んだ候補が先に出る");
+        Assert.Equal("1", k.Host.View!.Candidates[k.Host.View.SelectedIndex], "1 回選んだ数字はまだ先頭にしない");
+        k.SelectCandidate(k.Host.View.Candidates.ToList().IndexOf(chosen));
+        k.Press(VirtualKeys.Return);
+        k.Type("1 ");
+        Assert.Equal(chosen, k.Host.View!.Candidates[k.Host.View.SelectedIndex], "2 回選んだ数字を先頭にする");
     }
     [Test]
     public static void Issue259_SpaceCanBeFullWidthByDefault()

@@ -520,14 +520,18 @@ internal static class KeigoTests
         Assert.Equal("確認いたしました", liveKb.Host.Document, "確定の敬語結果");
 
         // 常体候補を選んで確定したあと、敬語は誤学習されず常体が学習されること (OFF 時の次変換で確認)
+        // 選び直した変換は 2 回選んで初めて有効になるので、2 回選ぶ
         var learnKb = new Keyboard(live: true, converter: Ryoukai()) { KeigoMode = true };
-        learnKb.Type("ryoukai");
-        learnKb.Press(VirtualKeys.Space);
-        var plainIndex = learnKb.Host.View!.Candidates.ToList().IndexOf("了解");
-        Assert.True(plainIndex >= 0, "常体候補が含まれる");
-        learnKb.SelectCandidate(plainIndex);
-        learnKb.Press(VirtualKeys.Return);
-        Assert.Equal("了解", learnKb.Host.Document);
+        for (var round = 0; round < 2; round++)
+        {
+            learnKb.Type("ryoukai");
+            learnKb.Press(VirtualKeys.Space);
+            var plainIndex = learnKb.Host.View!.Candidates.ToList().IndexOf("了解");
+            Assert.True(plainIndex >= 0, "常体候補が含まれる");
+            learnKb.SelectCandidate(plainIndex);
+            learnKb.Press(VirtualKeys.Return);
+            Assert.Equal(string.Concat(Enumerable.Repeat("了解", round + 1)), learnKb.Host.Document);
+        }
 
         learnKb.KeigoMode = false;
         learnKb.Type("ryoukai ");

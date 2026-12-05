@@ -112,7 +112,16 @@ internal sealed class ConversionHistory
     {
         public string Text { get; set; } = "";
         public DateTime Used { get; set; }
+
+        /// <summary>同じ選び直しをした回数。1 回だけではまだ最初の候補にしない (2 回目を待つ)。前の版が書いたものは 0。</summary>
+        public int Count { get; set; }
     }
+
+    /// <summary>
+    /// 覚えた語が今有効か。同じ選び直しを 2 回したら有効にする (LanguageMemory.NeedsTwice と同じ考え方)。
+    /// 1 回だけ誤って選んだ語が、次からずっと最初の候補になるのを防ぐ。
+    /// </summary>
+    private static bool IsActive(Entry entry) => entry.Count >= 2;
 
     /// <summary>
     /// 覚える読みか。1 文字のかな・英字 (き → 記) を覚えると、関係ない変換 (き + ごうとう) まで巻き込むので 2 文字以上だけ。
@@ -139,9 +148,15 @@ internal sealed class ConversionHistory
             var loaded = JsonSerializer.Deserialize(content, Config.ConversionJsonContext.Default.Conversions);
             // 覚えない読み・日時や版から作る語 (StaleWords.IsStale) は、以前の版で覚えてしまったものも使わない。
             // 値・Text が null の読みは捨てる (手で書き換えたファイル・細工したバックアップ。System.Text.Json は辞書の値の null を拒まない)
+            // 前の版が書いたもの (Count が無い = 0) は、1 回の選び直しで有効になっていたので、確認済みとして読み込む。
+            // 0 のままにすると、更新した途端に今まで覚えた変換がすべて効かなくなる。
             if (loaded is not null)
                 foreach (var (reading, entry) in loaded)
-                    if (entry?.Text is not null && IsLearnableReading(reading) && !StaleWords.IsStale(reading, entry.Text)) entries[reading] = entry;
+                    if (entry?.Text is not null && IsLearnableReading(reading) && !StaleWords.IsStale(reading, entry.Text))
+                    {
+                        if (entry.Count == 0) entry.Count = 2;
+                        entries[reading] = entry;
+                    }
         }, stamp);
         return read ? entries : null;
     }
@@ -176,9 +191,10 @@ internal sealed class ConversionHistory
         get { lock (_gate) return _entries.Count; }
     }
 
+    /// <summary>覚えた語のうち、今有効なもの (2 回選んだもの) を返す。1 回だけ選んだものは、まだ最初の候補にしない。</summary>
     public string? Get(string reading)
     {
-        lock (_gate) return _entries.TryGetValue(reading, out var entry) ? entry.Text : null;
+        lock (_gate) return _entries.TryGetValue(reading, out var entry) && IsActive(entry) ? entry.Text : null;
     }
 
     public void Remember(string reading, string text)
@@ -186,12 +202,24 @@ internal sealed class ConversionHistory
         if (reading.Length == 0 || text.Length == 0) return;
         lock (_gate)
         {
-            _entries[reading] = new Entry { Text = text, Used = DateTime.UtcNow };
+            // 同じ選び直しを 2 回したら有効にする。1 回目は覚えるだけで、まだ最初の候補にはしない。
+            // 違う語を選び直したら、そちらを 1 回目として覚え直す (前の語は、もう一度選べばまた有効になる)。
+            if (_entries.TryGetValue(reading, out var old) && old.Text == text)
+            {
+                old.Used = DateTime.UtcNow;
+                old.Count = Math.Max(1, old.Count) + 1;
+                if (old.Count == 2) Diagnostics.Log.Decision($"{Diagnostics.Log.Text(reading)} → {Diagnostics.Log.Text(text)} は次から最初の候補にします (2 回目の学習)。");
+            }
+            else
+            {
+                _entries[reading] = new Entry { Text = text, Used = DateTime.UtcNow, Count = 1 };
+                Diagnostics.Log.Decision($"{Diagnostics.Log.Text(reading)} → {Diagnostics.Log.Text(text)} は、もう一度選んだら最初の候補にします (学習)。");
+            }
             if (_entries.Count > MaxEntries)
             {
-                foreach (var old in _entries.OrderBy(e => e.Value.Used).Take(_entries.Count - MaxEntries * 9 / 10).Select(e => e.Key).ToList())
+                foreach (var oldestReading in _entries.OrderBy(e => e.Value.Used).Take(_entries.Count - MaxEntries * 9 / 10).Select(e => e.Key).ToList())
                 {
-                    _entries.Remove(old);
+                    _entries.Remove(oldestReading);
                 }
             }
             Version++;
@@ -209,7 +237,11 @@ internal sealed class ConversionHistory
         _saver.WriteNow();
     }
 
-    /// <summary>読みが prefix で始まり prefix より長い、学習した変換の語 (新しく使ったものから。Entries() から探すのと同じ順)。</summary>
+    /// <summary>
+    /// 読みが prefix で始まり prefix より長い、学習した変換の語 (新しく使ったものから。Entries() から探すのと同じ順)。
+    /// 2 回目を待っている語も出す。予測の候補は選ぶものなので、誤って 1 回選んだ語が出ても最初の候補にはならない。
+    /// 選んで確定すれば、それが 2 回目になって有効になる。
+    /// </summary>
     public IEnumerable<string> TextsStartingWith(string prefix)
     {
         (int Version, (string Reading, string Text, DateTime Used, int Order)[] Items) index;
@@ -244,10 +276,10 @@ internal sealed class ConversionHistory
         return low;
     }
 
-    /// <summary>学習した変換 (読み → 選んだ語) の一覧 (新しく使ったものから)。設定の「学習した語」に出す。</summary>
-    public IReadOnlyList<(string Reading, string Text, DateTime Used)> Entries()
+    /// <summary>学習した変換 (読み → 選んだ語) の一覧 (新しく使ったものから)。Active は今有効になっているか (2 回目を待っている語は false)。設定の「学習した語」に出す。</summary>
+    public IReadOnlyList<(string Reading, string Text, DateTime Used, bool Active)> Entries()
     {
-        lock (_gate) return _entries.OrderByDescending(e => e.Value.Used).Select(e => (e.Key, e.Value.Text, e.Value.Used)).ToList();
+        lock (_gate) return _entries.OrderByDescending(e => e.Value.Used).Select(e => (e.Key, e.Value.Text, e.Value.Used, IsActive(e.Value))).ToList();
     }
 
     public void Clear()

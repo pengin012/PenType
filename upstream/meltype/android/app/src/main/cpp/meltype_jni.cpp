@@ -20,6 +20,7 @@ void meltype_ime_destroy(void* host);
 void meltype_free(unsigned char* ptr);
 unsigned char* meltype_typed_reading(unsigned char* data_directory, unsigned char* input);
 unsigned char* meltype_user_dictionary(unsigned char* data_directory, unsigned char* request);
+unsigned char* meltype_learning(unsigned char* data_directory, unsigned char* request);
 }
 
 namespace {
@@ -242,4 +243,18 @@ Java_app_meltype_keyboard_core_NativeApi_userDictionary(
     auto json = read_utf8(env, request);
     if (env->ExceptionCheck()) return nullptr;
     return return_utf8(env, meltype_user_dictionary(path.data(), json.data()));
+}
+
+// The settings screen's Tuner: one request (JSON) in, the learned conversions and an error (JSON) out, both UTF-8.
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_app_meltype_keyboard_core_NativeApi_learning(
+        JNIEnv* env, jobject, jbyteArray directory, jbyteArray request) {
+    if (!request) return nullptr;
+    // This API uses the explicit directory and does not initialize process-wide Core paths.
+    auto path = read_utf8(env, directory);
+    if (path.size() <= 1 || path.front() != '/' || std::memchr(path.data(), 0, path.size() - 1))
+        return nullptr;
+    auto json = read_utf8(env, request);
+    if (env->ExceptionCheck()) return nullptr;
+    return return_utf8(env, meltype_learning(path.data(), json.data()));
 }

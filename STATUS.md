@@ -60,6 +60,8 @@ ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash android/tools/build-melt
 
 GitHub Actions の [Android alpha build](https://github.com/pengin012/PenType/actions/workflows/android-alpha.yml) は、デバッグ APK の生成・テスト・識別子・権限を検証して成果物に保存します。[Alpha.8 の検証](https://github.com/pengin012/PenType/actions/runs/47425941756) では Android 15 の仮想端末で「っがぱb29」が入力欄に届くこと、右手側への配置、長押しガイドの表示条件を確認しました。リリース用の署名と実機での動作は別途確認が必要です。
 
+設定画面の「Tuner」では、学習した変換の一覧と削除、ユーザー学習のオン・オフができます。選び直した変換は、同じものを 2 回選んで初めて最初の候補になります（Core の `ConversionHistory` の変更で、全 OS に効きます）。
+
 ## Windows x64 の試用
 
 1. [Alpha.2 の Actions 実行](https://github.com/pengin012/PenType/actions/runs/47338315603) から `pentype-windows-portable` を取得します。中の ZIP をフォルダーごと展開し、`PenType.exe` を起動します。インストーラーを使う場合は `pentype-windows-setup` を取得します。

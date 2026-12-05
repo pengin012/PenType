@@ -29,6 +29,8 @@ internal static class LearningSaveTests
             var translations = new ChoiceCounts(Path.Combine(directory, "translations.json"), "英訳の学習データ");
 
             languages.Remember("cafe", english: false, explicitChoice: true);
+            // 選び直した変換は 2 回選んで初めて有効になるので、ここでは 2 回覚えさせる
+            conversions.Remember("くらいど", "クラウド");
             conversions.Remember("くらいど", "クラウド");
             phrases.Remember("きょうは", "今日は");
             translations.Remember("すし", "sushi");
@@ -40,6 +42,7 @@ internal static class LearningSaveTests
             Assert.Equal("今日は", new PhraseHistory(Path.Combine(directory, "phrases.txt")).StartingWith("きょ").Single());
             Assert.Equal(1, new ChoiceCounts(Path.Combine(directory, "translations.json"), "英訳の学習データ").Get("すし").Single().Count);
 
+            conversions.Remember("すし", "鮨");
             conversions.Remember("すし", "鮨");
             Thread.Sleep(1500);
             Assert.Equal("鮨", new ConversionHistory(Path.Combine(directory, "conversions.json")).Get("すし"), "少し待てば書く");
@@ -68,6 +71,7 @@ internal static class LearningSaveTests
             // 書けなかった分は、次の FlushAll で書く
             Directory.CreateDirectory(Path.Combine(directory, "conversions.json.tmp"));
             conversions.Remember("うみ", "海");
+            conversions.Remember("うみ", "海");
             LearningSaves.FlushAll();
             Assert.Equal(null, new ConversionHistory(Path.Combine(directory, "conversions.json")).Get("うみ"));
             Directory.Delete(Path.Combine(directory, "conversions.json.tmp"));
@@ -83,6 +87,41 @@ internal static class LearningSaveTests
         {
             LearningSaves.FlushAll();
             (LearningSaves.Deferred, LearningSaves.Delay) = (deferred, delay);
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Test]
+    public static void ConversionHistory_NeedsTwoConfirmations()
+    {
+        // 選び直した変換は 2 回選んで初めて有効になる。1 回だけ誤って選んだ語が、次からずっと最初の候補になるのを防ぐ
+        var history = new ConversionHistory(null);
+        history.Remember("はしを", "箸を");
+        Assert.Equal(null, history.Get("はしを"), "1 回ではまだ最初の候補にならない");
+        Assert.True(!history.Entries().Single(e => e.Reading == "はしを").Active, "一覧では「2 回目を待っている」");
+        history.Remember("はしを", "箸を");
+        Assert.Equal("箸を", history.Get("はしを"), "2 回選んだら最初の候補になる");
+        Assert.True(history.Entries().Single(e => e.Reading == "はしを").Active, "一覧では有効になっている");
+
+        // 違う語を選び直したら、そちらを 1 回目として覚え直す
+        history.Remember("はしを", "橋を");
+        Assert.Equal(null, history.Get("はしを"), "違う語を 1 回選んだだけでは、まだ最初の候補にならない");
+        history.Remember("はしを", "橋を");
+        Assert.Equal("橋を", history.Get("はしを"), "違う語を 2 回選んだら、そちらが最初の候補になる");
+
+        // 前の版が書いたもの (Count が無い) は、1 回の選び直しで有効になっていたので、確認済みとして読み込む
+        var directory = Path.Combine(Path.GetTempPath(), "meltype-legacy-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var path = Path.Combine(directory, "conversions.json");
+            File.WriteAllText(path, "{\"ごかん\":{\"Text\":\"互換\",\"Used\":\"2026-10-01T00:00:00Z\"}}");
+            var legacy = new ConversionHistory(path);
+            Assert.Equal("互換", legacy.Get("ごかん"), "前の版の学習は、そのまま最初の候補になる");
+            Assert.True(legacy.Entries().Single(e => e.Reading == "ごかん").Active, "一覧では有効になっている");
+        }
+        finally
+        {
             Directory.Delete(directory, recursive: true);
         }
     }
@@ -104,6 +143,7 @@ internal static class LearningSaveTests
             // タイマーが書いている途中に FlushAll を呼んでも、戻ったときには書き終わっている
             for (var round = 0; round < 60; round++)
             {
+                history.Remember("さいご" + round, "最後");
                 history.Remember("さいご" + round, "最後");
                 Thread.Sleep(20);
                 LearningSaves.FlushAll();

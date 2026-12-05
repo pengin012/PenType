@@ -54,8 +54,8 @@ public sealed class LearningData(string dataDirectory)
         LanguageMemory.Remove(keys);
     }
 
-    /// <summary>読みに対して選び直した変換 (はし → 箸) の学習 (新しく使ったものから)。</summary>
-    public IReadOnlyList<(string Reading, string Text, DateTime Used)> Conversions()
+    /// <summary>読みに対して選び直した変換 (はし → 箸) の学習 (新しく使ったものから)。Active は今有効になっているか (2 回目を待っている語は false)。</summary>
+    public IReadOnlyList<(string Reading, string Text, DateTime Used, bool Active)> Conversions()
     {
         Refresh();
         return History.Entries();
@@ -66,6 +66,13 @@ public sealed class LearningData(string dataDirectory)
     {
         Refresh();
         History.Forget(reading);
+    }
+
+    /// <summary>選び直した変換の学習だけをすべて消す (ほかの学習データは残す)。</summary>
+    public void ClearConversions()
+    {
+        Refresh();
+        History.Clear();
     }
 
     /// <summary>

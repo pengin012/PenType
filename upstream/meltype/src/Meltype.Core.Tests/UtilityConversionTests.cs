@@ -75,9 +75,11 @@ internal static class UtilityConversionTests
     public static void ChoiceInAJoinedClause_IsUsedNextTime()
     {
         // 変換エンジンが分けた文節 (じこうの|あいさつ) を 1 つにまとめても、選び直した普通の候補は次の変換で先頭になる (#1716 のレビュー)
+        // 選び直した変換は 2 回選んで初めて有効になるので、2 回選ぶ
         var converter = new SplitConverter(new() { ["じこうのあいさつ"] = [new("じこうの", "時候の"), new("あいさつ", "挨拶")] });
         var history = new ConversionHistory(null);
         IReadOnlyList<string> More(string reading) => reading == "じこうのあいさつ" ? ["時候のあいさつ"] : [];
+        Choose(new Keyboard(converter: converter, history: history, moreCandidates: More, now: () => Tuesday), "jikounoaisatu", "時候のあいさつ");
         Choose(new Keyboard(converter: converter, history: history, moreCandidates: More, now: () => Tuesday), "jikounoaisatu", "時候のあいさつ");
         Assert.Equal("時候のあいさつ", history.Get("じこうのあいさつ"), "普通の候補は覚える");
         var next = new Keyboard(converter: converter, history: history, moreCandidates: More, now: () => Tuesday);
@@ -120,10 +122,13 @@ internal static class UtilityConversionTests
             Assert.True(history.Get(reading) is null, $"{reading} → {text} を覚えない");
         }
         Assert.True(!phrases.StartingWith("ことし").Any(), "予測変換にも覚えない");
+        // 選び直した変換は 2 回選んで初めて有効になるので、普通の語は 2 回選ぶ
         var ordinary = new Keyboard(history: history, moreCandidates: More, now: () => Tuesday);
+        Choose(ordinary, "asita", "明日");
         Choose(ordinary, "asita", "明日");
         Assert.Equal("明日", history.Get("あした"), "普通の語は覚える");
         var weekday = new Keyboard(history: history, moreCandidates: reading => reading == "かようび" ? ["火曜日"] : [], now: () => Tuesday);
+        Choose(weekday, "kayoubi", "火曜日");
         Choose(weekday, "kayoubi", "火曜日");
         Assert.Equal("火曜日", history.Get("かようび"), "読みに ようび がある 火曜日 は覚える");
     }
@@ -138,6 +143,8 @@ internal static class UtilityConversionTests
         k.Type("2026 ");
         var candidates = k.Host.View!.Candidates;
         Assert.True(candidates.Contains("二〇二六") && candidates.Contains("二千二十六") && candidates.Contains("弐千弐拾六"), string.Join(",", candidates));
+        Choose(new Keyboard(history: history), "12345", "一万二千三百四十五");
+        // 選び直した変換は 2 回選んで初めて有効になるので、2 回選ぶ
         Choose(new Keyboard(history: history), "12345", "一万二千三百四十五");
         Assert.Equal("一万二千三百四十五", history.Get("12345"), "選んだ漢数字は覚える (issue #672)");
         Assert.Equal("〇〇一|(001)|（001）", string.Join("|", KanjiNumberConversion.Candidates("001")), "先頭が 0 の数字は位取りしない");
@@ -188,6 +195,8 @@ internal static class UtilityConversionTests
         Choose(k, "hokano", "！\uFFFC他のメッセージオプション");
         Assert.True(history.Get("ほかの") is null, "変換履歴に覚えない");
         var ordinary = new Keyboard(history: history, moreCandidates: reading => reading == "ほかの" ? ["他の", "外の"] : []);
+        // 選び直した変換は 2 回選んで初めて有効になるので、2 回選ぶ
+        Choose(ordinary, "hokano", "外の");
         Choose(ordinary, "hokano", "外の");
         Assert.Equal("外の", history.Get("ほかの"), "普通の語は覚える");
     }

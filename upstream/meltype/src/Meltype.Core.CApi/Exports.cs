@@ -249,6 +249,29 @@ public static unsafe class Exports
         }
     }
 
+    /// <summary>
+    /// Android の設定画面の Tuner (学習した変換の一覧・忘れる・すべて消す)。
+    /// 頼みと答えは JSON (<see cref="LearningRequests"/>)。meltype_free で解放する。失敗なら NULL。
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_learning")]
+    public static byte* HandleLearning(byte* dataDirectory, byte* request)
+    {
+        try
+        {
+            var directory = FromUtf8(dataDirectory);
+            if (string.IsNullOrEmpty(directory)) throw new ArgumentException("dataDirectory が空です");
+            var json = FromUtf8(request) ?? "";
+            return ToUtf8(s_runtime is { } runtime && runtime.DataDirectory == directory
+                ? LearningRequests.Handle(runtime.Learning, json)
+                : LearningRequests.Handle(directory, json));
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log.Error($"学習データを読み書きできませんでした: {ex}");
+            return null;
+        }
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "meltype_free")]
     public static void Free(byte* text) => NativeMemory.Free(text);
 

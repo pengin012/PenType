@@ -32,6 +32,7 @@ internal static class MemoryPersistenceTests
 
             languages.Remember("cafe", english: false, explicitChoice: true);
             conversions.Remember("くらいど", "クラウド");
+            conversions.Remember("くらいど", "クラウド");
             translations.Remember("すし", "sushi");
 
             var restoredLanguages = new LanguageMemory(languagesPath);
