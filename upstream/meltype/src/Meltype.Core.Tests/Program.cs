@@ -19,6 +19,8 @@ internal static class Program
 {
     public static int Main(string[] args)
     {
+        // 組み込みの分野の辞書・カタカナ表記は裏で読み込む。テストの結果が読み込みの速さで変わらないよう、先に読み終えておく
+        Meltype.Dictionary.CandidateDictionary.WarmUpEmbedded().Wait();
         // コマンドの前だけで読む (--repro の打ったキーなど、コマンドの引数に --judge-only が来ても読まない)
         if (args.FirstOrDefault() == "--judge-only")
         {

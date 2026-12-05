@@ -145,10 +145,29 @@ internal sealed class LanguageMemory
 
     internal bool? Get(ReadOnlySpan<char> word, bool? context = null)
     {
-        if (context is not null) return Get(word.ToString(), context);
         lock (_gate)
         {
-            if (!_entries.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(word, out var entry)) return null;
+            if (_entries.Count == 0) return null;
+            var lookup = _entries.GetAlternateLookup<ReadOnlySpan<char>>();
+            if (context is { } english)
+            {
+                if (word.Length <= 62)
+                {
+                    Span<char> buf = stackalloc char[word.Length + 2];
+                    word.CopyTo(buf);
+                    buf[word.Length] = '@';
+                    buf[word.Length + 1] = english ? 'e' : 'j';
+                    if (lookup.TryGetValue(buf, out var contextual))
+                        return NeedsTwice(word.ToString(), contextual) ? null : contextual.English;
+                }
+                else
+                {
+                    var wordStr = word.ToString();
+                    if (_entries.TryGetValue(wordStr + ContextSuffix(context), out var contextual))
+                        return NeedsTwice(wordStr, contextual) ? null : contextual.English;
+                }
+            }
+            if (!lookup.TryGetValue(word, out var entry)) return null;
             if (NeedsTwice(word.ToString(), entry)) return null;
             return entry.English;
         }
