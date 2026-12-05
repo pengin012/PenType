@@ -56,6 +56,7 @@ internal sealed class ProperNouns
 
     /// <summary>正しい大文字小文字の形。固有名詞でなければ null。</summary>
     public string? Canonical(string lower) => _canonical.TryGetValue(lower, out var word) ? word : null;
+    internal string? Canonical(ReadOnlySpan<char> lower) => _canonical.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(lower, out var word) ? word : null;
 
     /// <summary>
     /// すべて小文字で打った語を自動で正しい大文字小文字に直す形 (iphone → iPhone、iphone's → iPhone's)。直さないなら null。
