@@ -50,7 +50,6 @@ jobs:
           "$RUNNER_TEMP/check-source" absent
           bash "$mount/Install PenType.app/Contents/Resources/install-pentype-test.sh" --install
           "$RUNNER_TEMP/check-source" listed
-          "$RUNNER_TEMP/check-source" select
       - name: Type Japanese into TextEdit using PenType
         run: |
           open -a TextEdit
@@ -60,7 +59,16 @@ jobs:
               activate
               make new document
             end tell
-            delay 1
+          end timeout
+          APPLESCRIPT
+          "$RUNNER_TEMP/check-source" select
+          for attempt in {1..10}; do
+            if "$RUNNER_TEMP/check-source" current; then break; fi
+            sleep 1
+          done
+          "$RUNNER_TEMP/check-source" current
+          osascript <<'APPLESCRIPT'
+          with timeout of 15 seconds
             tell application "System Events"
               keystroke "nihongo"
               key code 49

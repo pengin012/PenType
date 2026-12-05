@@ -25,10 +25,16 @@ guard let japanese = matches.first(where: { property($0, kTISPropertyInputSource
       property(japanese, kTISPropertyInputSourceIsSelectCapable) as Bool? == true
 else { exit(2) }
 if assertion == "listed" { exit(0) }
+if assertion == "current" {
+    guard let current = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue()
+    else { exit(5) }
+    let currentID: String = property(current, kTISPropertyInputSourceID) ?? "(unknown)"
+    print("Current input source: \(currentID)")
+    exit(currentID == id ? 0 : 5)
+}
 guard assertion == "select" else { exit(3) }
 // Respect macOS's registration consent. Only select when the source is already enabled.
 guard property(japanese, kTISPropertyInputSourceIsEnabled) as Bool? == true else { exit(4) }
-guard TISSelectInputSource(japanese) == noErr,
-      let current = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
-      property(current, kTISPropertyInputSourceID) as String? == id
-else { exit(5) }
+let selectionStatus = TISSelectInputSource(japanese)
+print("TISSelectInputSource OSStatus: \(selectionStatus)")
+exit(selectionStatus == noErr ? 0 : 6)
