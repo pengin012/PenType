@@ -100,6 +100,32 @@ object Layouts {
         ))
     }
 
+    /**
+     * フリックの記号配列。かな・英字のフリックと同じ 5 列の形で、記号をフリックで出す
+     * (QWERTY 型の記号配列は 10 列のタップ式で、フリックの途中では打ち方が変わってしまう)。
+     * 並びは記号のページ (symbols・symbols2) の文字を種類でまとめたもの。数字はテンキーにあるので入れない。
+     */
+    val flickSymbols: KeyboardLayout by lazy {
+        fun group(row: Int, col: Int, vararg chars: String) =
+            Key(KeyAction.Flick(chars.toList()), chars[0], chars[0], col.toFloat(), row)
+        fun control(row: Int, col: Int, action: KeyAction, label: String, name: String) =
+            Key(action, label, name, col.toFloat(), row)
+        KeyboardLayout(LayoutId.FLICK_SYMBOLS, 5f, 4, listOf(
+            control(0, 0, KeyAction.Undo, "↶", "元に戻す"),
+            group(0, 1, "(", "[", "{", "「", "『"), group(0, 2, ")", "]", "}", "」", "』"),
+            group(0, 3, "、", "。", "・", ",", "."), control(0, 4, KeyAction.Delete, "", "削除"),
+            control(1, 0, KeyAction.Cursor(-1), "◀", "左に移動"),
+            group(1, 1, "？", "！", "?", "!", "…"), group(1, 2, "¥", "$", "€", "", ""),
+            group(1, 3, "+", "-", "*", "/", "="), control(1, 4, KeyAction.Cursor(1), "▶", "右に移動"),
+            control(2, 0, KeyAction.Switch(LayoutId.NUMPAD), "123", "数字と記号"),
+            group(2, 1, "%", "#", "&", "@", "^"), group(2, 2, "\"", "'", "`", "", ""),
+            group(2, 3, ";", ":", "|", "\\", "_"), control(2, 4, KeyAction.Space, "", "空白"),
+            control(3, 0, KeyAction.Back, "あa", "文字の配列に戻る"),
+            group(3, 1, "•", "‥", "", "", ""), group(3, 2, "<", ">", "", "", ""),
+            group(3, 3, "〜", "~", "", "", ""), control(3, 4, KeyAction.Enter, "", "確定"),
+        ))
+    }
+
     val numpad: KeyboardLayout by lazy {
         KeyboardLayout(LayoutId.NUMPAD, 5f, 4, build(listOf(
             0f to listOf(punct("+")) + texts("123") + delete(),
@@ -161,5 +187,6 @@ object Layouts {
         LayoutId.QWERTY -> qwerty
         LayoutId.SYMBOLS -> symbols
         LayoutId.SYMBOLS2 -> symbols2
+        LayoutId.FLICK_SYMBOLS -> flickSymbols
     }
 }
