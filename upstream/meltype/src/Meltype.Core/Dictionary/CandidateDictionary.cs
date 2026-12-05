@@ -23,7 +23,8 @@ internal sealed class CandidateDictionary
     // 英単語のカタカナ表記 (dictionaries/katakana-spellings.txt。export → エクスポート)。英単語で引くので、読みで引くほかの候補と分けて持つ。
     private readonly Dictionary<string, string[]> _katakana = new(StringComparer.Ordinal);
 
-    // 組み込みの domain-*.txt (数万語) と katakana-spellings.txt は変換時にしか使わないため、初回参照時まで読み込みを遅延しプロセス内で共有する。
+    // 組み込みの domain-*.txt (数万語) と katakana-spellings.txt は変換時にしか使わないため、起動時には読まずに裏で読み込み、プロセス内で共有する。
+    // 入力のスレッドは読み込みを待たない。読み終わる前の検索では、組み込みの分野の候補・カタカナ表記を出さない (WarmUpEmbedded)。
     private static readonly Lazy<Dictionary<string, string[]>> EmbeddedDomain = new(LoadEmbeddedDomain);
     private static readonly Lazy<Dictionary<string, string[]>> EmbeddedKatakana = new(LoadEmbeddedKatakana);
     private readonly bool _useEmbeddedDeferred;
@@ -49,7 +50,24 @@ internal sealed class CandidateDictionary
         dictionary.AddText(Libraries.Lexicon.DictionarySource.ReadEmbedded("brands.txt"));
         Config.DataFile.LoadUserText(userDirectory, "emoji.txt", "ユーザーの絵文字辞書", dictionary.AddTabText);
         Config.DataFile.LoadUserText(userDirectory, "candidates.txt", "ユーザーの候補辞書", dictionary.AddText);
+        WarmUpEmbedded();
         return dictionary;
+    }
+
+    private static Task? _warmUp;
+
+    /// <summary>組み込みの分野の辞書とカタカナ表記を裏で読み込む (何度呼んでも 1 回だけ)。終わるまで待つときは戻り値を待つ。</summary>
+    internal static Task WarmUpEmbedded()
+    {
+        if (Volatile.Read(ref _warmUp) is { } running) return running;
+        var task = new Task(() =>
+        {
+            _ = EmbeddedDomain.Value;
+            _ = EmbeddedKatakana.Value;
+        }, TaskCreationOptions.LongRunning);
+        if (Interlocked.CompareExchange(ref _warmUp, task, null) is { } other) return other;
+        task.Start();
+        return task;
     }
 
     private static Dictionary<string, string[]> LoadEmbeddedKatakana()
@@ -232,7 +250,8 @@ internal sealed class CandidateDictionary
     /// <summary>分野の辞書の候補 (病名・駅名・人名など)。</summary>
     public IReadOnlyList<string> LookupDomain(string reading)
     {
-        if (!_useEmbeddedDeferred) return Lookup(_domain, reading);
+        // 組み込みの分野の辞書を裏で読み込んでいる間は待たずに、ユーザーの分野の辞書だけで返す
+        if (!_useEmbeddedDeferred || !EmbeddedDomain.IsValueCreated) return Lookup(_domain, reading);
         if (_domain.Count == 0) return Lookup(EmbeddedDomain.Value, reading);
         var embedded = Lookup(EmbeddedDomain.Value, reading);
         var extra = Lookup(_domain, reading);
@@ -246,7 +265,8 @@ internal sealed class CandidateDictionary
     /// <summary>英単語 (小文字) のカタカナ表記 (export → エクスポート)。無ければ空。</summary>
     public IReadOnlyList<string> KatakanaSpellings(string word)
     {
-        if (_useEmbeddedDeferred && _katakana.Count == 0) return EmbeddedKatakana.Value.GetValueOrDefault(word) ?? [];
+        if (_useEmbeddedDeferred && _katakana.Count == 0)
+            return EmbeddedKatakana.IsValueCreated ? EmbeddedKatakana.Value.GetValueOrDefault(word) ?? [] : [];
         return _katakana.GetValueOrDefault(word) ?? [];
     }
 
