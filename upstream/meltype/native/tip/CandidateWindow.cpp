@@ -86,43 +86,19 @@ bool AppsUseDarkTheme() {
     return value == 0;
 }
 
-// Windows のアクセントの色 (無ければ Windows の既定の青)
-COLORREF AccentColor() {
-    DWORD value = 0, size = sizeof(value);
-    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\DWM", L"AccentColor", RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS) {
-        // AABBGGRR
-        return RGB(value & 0xFF, (value >> 8) & 0xFF, (value >> 16) & 0xFF);
-    }
-    return RGB(0, 120, 212);
-}
-
 Palette CurrentPalette() {
-    COLORREF accent = AccentColor();
-    int r = GetRValue(accent), g = GetGValue(accent), b = GetBValue(accent);
+    const bool dark = AppsUseDarkTheme();
+    const auto accent = dark ? Rgba(101, 220, 200) : Rgba(8, 107, 98);
     Palette p;
-    if (AppsUseDarkTheme()) {
-        // ダークでは、アクセントの色を少し明るくして読みやすくする
-        auto lighten = [](int c) { return c + (255 - c) * 2 / 5; };
-        p.background = Rgba(44, 44, 44);
-        p.text = Rgba(255, 255, 255);
-        p.secondary = Rgba(255, 255, 255, 0.62f);
-        p.selectedFill = Rgba(255, 255, 255, 0.08f);
-        p.hoverFill = Rgba(255, 255, 255, 0.05f);
-        p.accent = Rgba(lighten(r), lighten(g), lighten(b));
-        p.separator = Rgba(255, 255, 255, 0.08f);
-        p.suggestionFill = Rgba(lighten(r), lighten(g), lighten(b), 0.12f);
-        p.border = RGB(70, 70, 70);
-    } else {
-        p.background = Rgba(249, 249, 249);
-        p.text = Rgba(26, 26, 26);
-        p.secondary = Rgba(0, 0, 0, 0.6f);
-        p.selectedFill = Rgba(0, 0, 0, 0.06f);
-        p.hoverFill = Rgba(0, 0, 0, 0.035f);
-        p.accent = Rgba(r, g, b);
-        p.separator = Rgba(0, 0, 0, 0.08f);
-        p.suggestionFill = Rgba(r, g, b, 0.08f);
-        p.border = RGB(222, 222, 222);
-    }
+    p.background = dark ? Rgba(20, 35, 41) : Rgba(245, 250, 248);
+    p.text = dark ? Rgba(238, 247, 244) : Rgba(24, 42, 41);
+    p.secondary = dark ? Rgba(184, 208, 201) : Rgba(62, 94, 88);
+    p.selectedFill = dark ? Rgba(37, 72, 65) : Rgba(211, 239, 232);
+    p.hoverFill = dark ? Rgba(30, 53, 55) : Rgba(226, 240, 234);
+    p.accent = accent;
+    p.separator = dark ? Rgba(54, 83, 79) : Rgba(194, 218, 212);
+    p.suggestionFill = dark ? Rgba(29, 48, 53) : Rgba(226, 240, 234);
+    p.border = dark ? RGB(54, 83, 79) : RGB(194, 218, 212);
     return p;
 }
 
@@ -339,7 +315,7 @@ struct CandidateWindow::Impl {
         if (!view.suggestion.empty()) {
             // もしかして: アクセントの色で薄く塗った行
             D2D1_RECT_F row = D2D1::RectF(kPadding, y, width - kPadding, y + kRowHeight);
-            FillRounded(target, row, 4, p.suggestionFill);
+            FillRounded(target, row, 7, p.suggestionFill);
             DrawText(target, candidate, view.suggestion, D2D1::RectF(row.left + 12, row.top, row.right - 8, row.bottom), p.accent);
             y += kRowHeight;
             if (!view.candidates.empty()) {
@@ -358,13 +334,13 @@ struct CandidateWindow::Impl {
             D2D1_RECT_F row = D2D1::RectF(kPadding, y, width - kPadding, y + kRowHeight);
             bool selected = index == view.selected;
             if (selected) {
-                FillRounded(target, row, 4, p.selectedFill);
+                FillRounded(target, row, 7, p.selectedFill);
                 // 左端のアクセントの縦線 (Windows 11 のリストの選択と同じ形)
                 float barHeight = 16;
                 FillRounded(target, D2D1::RectF(row.left, row.top + (kRowHeight - barHeight) / 2, row.left + 3, row.top + (kRowHeight + barHeight) / 2), 1.5f,
                             p.accent);
             } else if (index == hover) {
-                FillRounded(target, row, 4, p.hoverFill);
+                FillRounded(target, row, 7, p.hoverFill);
             }
             if (view.numbered) {
                 wchar_t number[4];
@@ -626,7 +602,7 @@ public:
     // ITfUIElement
     STDMETHODIMP GetDescription(BSTR* description) override {
         if (description == nullptr) return E_INVALIDARG;
-        *description = SysAllocString(L"Meltype の候補");
+        *description = SysAllocString(L"PenType の候補");
         return *description != nullptr ? S_OK : E_OUTOFMEMORY;
     }
     STDMETHODIMP GetGUID(GUID* guid) override {

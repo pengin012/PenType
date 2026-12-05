@@ -544,7 +544,7 @@ internal static class WindowsTests
         Assert.True(UI.TrayApplicationContext.UpdateReadyMessage("1.2.3", autoUpdate: true).Contains("次に Windows にサインインしたときに更新します"), "ON はサインイン時に更新する");
         var off = UI.TrayApplicationContext.UpdateReadyMessage("1.2.3", autoUpdate: false);
         Assert.True(!off.Contains("サインイン"), "OFF はサインイン時に更新しない");
-        Assert.True(off.Contains("「Meltype 1.2.3 に更新して再起動」"), "OFF はトレイのメニューの項目名で案内する");
+        Assert.True(off.Contains("「PenType 1.2.3 に更新して再起動」"), "OFF はトレイのメニューの項目名で案内する");
     }
 
     [Test]

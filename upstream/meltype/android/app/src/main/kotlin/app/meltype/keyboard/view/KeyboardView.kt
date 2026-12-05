@@ -286,10 +286,8 @@ class KeyboardView(context: Context) : View(context) {
                 isChar -> if (isPressed) palette.keyPressed else palette.key
                 else -> if (isPressed) palette.functionKeyPressed else palette.functionKey
             }
-            // あa と確定キーは、両端を半円にする。
-            // Same 12dp corner geometry for Return and letter keys.
-            // Color—not a distinct capsule silhouette—marks the commit key.
-            val r = if (layout.id.isFlick && isPill) rect.height() / 2f else radius
+            // 幅の狭い配列でも確定キーの角が他のキーに重ならないようにする。
+            val r = if (isPill) minOf(rect.width(), rect.height()) / 2f else radius
             canvas.drawRoundRect(rect, r, r, fill)
 
             val foreground = if (isPill) palette.onPill else palette.text

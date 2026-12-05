@@ -12,8 +12,8 @@ namespace Meltype.Composition;
 /// </summary>
 internal sealed class ModeIndicatorWindow : PopupForm
 {
-    internal static readonly Color DefaultJapaneseColor = Color.FromArgb(76, 160, 255);
-    internal static readonly Color DefaultDirectColor = Color.FromArgb(110, 110, 120);
+    internal static readonly Color DefaultJapaneseColor = Color.FromArgb(8, 107, 98);
+    internal static readonly Color DefaultDirectColor = Color.FromArgb(54, 83, 79);
     // 設定で変えた色 (issue #359)。
     private Color _japaneseColor = DefaultJapaneseColor, _directColor = DefaultDirectColor, _textColor = Color.White;
     private readonly Font _font = new("Yu Gothic UI", 14F, FontStyle.Bold);

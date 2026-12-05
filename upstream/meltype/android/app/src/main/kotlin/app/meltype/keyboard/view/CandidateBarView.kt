@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -94,11 +95,9 @@ internal class CandidateBarView(context: Context) : HorizontalScrollView(context
     }
 
     private fun candidateView(index: Int): TextView {
-        val pad = (17 * density).toInt()
         return TextView(context).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
             gravity = Gravity.CENTER
-            setPadding(pad, 0, pad, 0)
             minWidth = (64 * density).toInt()
             // TextView.minWidth constrains text, but View.minimumWidth
             // establishes a touch target. Both are required.
@@ -134,12 +133,16 @@ internal class CandidateBarView(context: Context) : HorizontalScrollView(context
         val tv = row.getChildAt(i) as? TextView ?: return
         val on = i == selected
         val color = if (on) palette.onPill else palette.text
-        if (tv.isSelected != on || tv.currentTextColor != color) {
+        if (tv.isSelected != on || tv.currentTextColor != color || tv.background == null) {
             tv.isSelected = on
-            tv.background = if (on) GradientDrawable().apply {
-                setColor(palette.pill)
-                cornerRadius = 8 * density
-            } else null
+            val chip = GradientDrawable().apply {
+                setColor(if (on) palette.pill else palette.key)
+                cornerRadius = 12 * density
+            }
+            val inset = (4 * density).toInt()
+            tv.background = InsetDrawable(chip, 0, inset, 0, inset)
+            val horizontal = (17 * density).toInt()
+            tv.setPadding(horizontal, inset, horizontal, inset)
             tv.setTextColor(color)
         }
         val typeface = if (on) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
@@ -160,7 +163,10 @@ internal class CandidateBarView(context: Context) : HorizontalScrollView(context
         super.onConfigurationChanged(newConfig)
         palette = Palette.of(context)
         // 色が替わっているので、表示中の候補をすべて塗り直す。
-        for (i in 0 until row.childCount) styleChild(i, shownSelected)
+        for (i in 0 until row.childCount) {
+            row.getChildAt(i).background = null
+            styleChild(i, shownSelected)
+        }
         requestLayout()
     }
 

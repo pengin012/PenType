@@ -13,7 +13,7 @@
 -->
 <Project>
   <PropertyGroup>
-    <Version>5.0.0-alpha.1</Version>
+    <Version>5.0.0-alpha.2</Version>
   </PropertyGroup>
   <PropertyGroup Condition="'$(GITHUB_REF_TYPE)' == 'tag'">
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

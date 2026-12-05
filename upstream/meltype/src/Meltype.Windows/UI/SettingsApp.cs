@@ -23,7 +23,7 @@ internal static class SettingsApp
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or FileNotFoundException)
         {
             // Meltype.Windows だけをビルドして動かしているとき (設定アプリは別のプロジェクト)
-            MessageBox.Show($"設定アプリを起動できませんでした: {ex.Message}\n\n{path}", "Meltype", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show($"設定アプリを起動できませんでした: {ex.Message}\n\n{path}", "PenType", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 }

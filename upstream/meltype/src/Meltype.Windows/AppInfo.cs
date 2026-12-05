@@ -30,7 +30,7 @@ internal static class AppInfo
         typeof(AppInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "?";
 
     public static string AboutText => $"""
-        Meltype {Version}
+        PenType {Version}
         Copyright (C) 2026 雪代 / Yukishiro (@yksr_melt / @yksr-melt)
 
         このプログラムはフリーソフトウェアです。GNU General Public License

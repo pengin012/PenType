@@ -24,7 +24,7 @@ internal sealed class KeyCountForm : Form
     public KeyCountForm(MeltypeEngine engine)
     {
         _counter = engine.KeyCounter;
-        Text = "Meltype 打鍵数";
+        Text = "PenType 打鍵数";
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(520, 560);
         MinimumSize = new Size(400, 360);
@@ -130,7 +130,7 @@ internal sealed class KeyCountForm : Form
     private void Import()
     {
         var choice = MessageBox.Show(this,
-            "typect (タイプ数カウンター) で数えた打鍵数を、Meltype の打鍵数に足します。\n\n" +
+            "typect (タイプ数カウンター) で数えた打鍵数を、PenType の打鍵数に足します。\n\n" +
             "「はい」: ファイル (typect の保存ファイル・CSV・テキスト) から読む\n「いいえ」: クリップボードから読む (typect の一覧を選んでコピーしておく)\n\n" +
             "テキストは、1 行に「キー名, 回数」「日付, 回数」「合計, 回数」のどれかを書いた形を読みます。",
             "typect から引き継ぐ", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);

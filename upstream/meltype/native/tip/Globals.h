@@ -37,7 +37,7 @@ inline constexpr GUID GUID_AttrConverted = {0xe17aa399, 0xc5eb, 0x42e6, {0xbe, 0
 inline constexpr GUID GUID_AttrTarget = {0xcef94813, 0xc47f, 0x48c1, {0xb4, 0xef, 0xd4, 0x58, 0x2d, 0x5d, 0x40, 0x54}};
 
 inline constexpr LANGID kLangId = MAKELANGID(LANG_JAPANESE, SUBLANG_JAPANESE_JAPAN);
-inline constexpr wchar_t kDisplayName[] = L"Meltype";
+inline constexpr wchar_t kDisplayName[] = L"PenType";
 
 extern HINSTANCE g_module;
 

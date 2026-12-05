@@ -53,36 +53,45 @@ internal static class Program
     }
 }
 
-/// <summary>見た目は WinUI 3 の Fluent 2 (FluentAvalonia)。ライト / ダークとアクセントの色は OS に合わせる。</summary>
+/// <summary>OS のライト・ダーク設定に合わせた PenType の設定画面。</summary>
 internal sealed class App : Application
 {
     public override void Initialize()
     {
         Name = "PenType";
-        // UseSystemFontOnWindows: 既定のフォントを Segoe UI にしない (Segoe UI に漢字が無い。JapaneseFont を参照)
-        // ワークアラウンド: FluentAvalonia 3.1.0 は、PreferSystemTheme・PreferUserAccentColor で Linux の OS の設定を gsettings で読み、gsettings が無いと起動時に例外を投げる (GUI の無い環境など)。
-        // ライト / ダークは Avalonia の既定 (RequestedThemeVariant = Default) で OS に合わせ、アクセントの色は Avalonia が OS から読んだ色を渡す
-        var theme = new FluentAvaloniaTheme { UseSystemFontOnWindows = false };
-        if (PlatformSettings is { } platform)
+        // OS のライト・ダーク切り替えは、Avalonia の既定のテーマ解決に任せる。
+        Styles.Add(new FluentAvaloniaTheme
         {
-            theme.CustomAccentColor = platform.GetColorValues().AccentColor1;
-            platform.ColorValuesChanged += (_, colors) => theme.CustomAccentColor = colors.AccentColor1;
-        }
-        Styles.Add(theme);
-        // 窓の背景の上に、項目ごとのカードを少し明るく浮かせる (Windows 11 の設定と同じ形)。色は WinUI 3 のテーマのリソース
+            UseSystemFontOnWindows = false,
+            CustomAccentColor = Color.Parse("#086B62"),
+        });
+        Resources.ThemeDictionaries[ThemeVariant.Light] = new ResourceDictionary
+        {
+            ["PenTypeBackground"] = Brush.Parse("#F0F7F4"),
+            ["PenTypeSidebar"] = Brush.Parse("#E2F0EA"),
+            ["PenTypeCard"] = Brush.Parse("#FBFDFC"),
+            ["PenTypeEdge"] = Brush.Parse("#C2DAD4"),
+        };
+        Resources.ThemeDictionaries[ThemeVariant.Dark] = new ResourceDictionary
+        {
+            ["PenTypeBackground"] = Brush.Parse("#142329"),
+            ["PenTypeSidebar"] = Brush.Parse("#182D31"),
+            ["PenTypeCard"] = Brush.Parse("#1D3035"),
+            ["PenTypeEdge"] = Brush.Parse("#36534F"),
+        };
         Styles.Add(new Style(x => x.OfType<Window>())
         {
-            Setters = { new Setter(TemplatedControl.BackgroundProperty, new DynamicResourceExtension("SolidBackgroundFillColorBaseBrush")) },
+            Setters = { new Setter(TemplatedControl.BackgroundProperty, new DynamicResourceExtension("PenTypeBackground")) },
         });
         Styles.Add(new Style(x => x.OfType<Border>().Class("card"))
         {
             Setters =
             {
-                new Setter(Border.PaddingProperty, new Thickness(16, 14)),
-                new Setter(Border.CornerRadiusProperty, new CornerRadius(8)),
+                new Setter(Border.PaddingProperty, new Thickness(20, 16)),
+                new Setter(Border.CornerRadiusProperty, new CornerRadius(14)),
                 new Setter(Border.BorderThicknessProperty, new Thickness(1)),
-                new Setter(Border.BackgroundProperty, new DynamicResourceExtension("CardBackgroundFillColorDefaultBrush")),
-                new Setter(Border.BorderBrushProperty, new DynamicResourceExtension("CardStrokeColorDefaultBrush")),
+                new Setter(Border.BackgroundProperty, new DynamicResourceExtension("PenTypeCard")),
+                new Setter(Border.BorderBrushProperty, new DynamicResourceExtension("PenTypeEdge")),
             },
         });
         // ページの中身: 広い窓でも 1 行が長くなりすぎないように、幅に上限を付けて左に寄せる
@@ -102,15 +111,23 @@ internal sealed class App : Application
             {
                 new Setter(Border.PaddingProperty, new Thickness(32, 12)),
                 new Setter(Border.BorderThicknessProperty, new Thickness(0, 1, 0, 0)),
-                new Setter(Border.BackgroundProperty, new DynamicResourceExtension("CardBackgroundFillColorDefaultBrush")),
-                new Setter(Border.BorderBrushProperty, new DynamicResourceExtension("CardStrokeColorDefaultBrush")),
+                new Setter(Border.BackgroundProperty, new DynamicResourceExtension("PenTypeCard")),
+                new Setter(Border.BorderBrushProperty, new DynamicResourceExtension("PenTypeEdge")),
             },
         });
         Styles.Add(new Style(x => x.OfType<Border>().Class("sidebar").Descendant().OfType<ListBox>())
         {
             Setters = { new Setter(ListBox.BackgroundProperty, Brushes.Transparent) },
         });
-        // 項目の高さを WinUI 3 の NavigationViewItem の 36 にする (ListBoxItem の既定の 40 だと、既定の窓の高さで全ページが入らずスクロールする)
+        Styles.Add(new Style(x => x.OfType<Border>().Class("sidebar"))
+        {
+            Setters =
+            {
+                new Setter(Border.BackgroundProperty, new DynamicResourceExtension("PenTypeSidebar")),
+                new Setter(Border.BorderBrushProperty, new DynamicResourceExtension("PenTypeEdge")),
+                new Setter(Border.BorderThicknessProperty, new Thickness(0, 0, 1, 0)),
+            },
+        });
         Styles.Add(new Style(x => x.OfType<Border>().Class("sidebar").Descendant().OfType<ListBoxItem>())
         {
             Setters = { new Setter(Layoutable.MinHeightProperty, 36.0) },

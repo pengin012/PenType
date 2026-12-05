@@ -26,6 +26,7 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
@@ -118,15 +119,15 @@ class MainActivity : Activity() {
     }
 
     private data class Theme(val background: Int, val card: Int, val text: Int,
-                             val secondary: Int, val line: Int)
+                             val secondary: Int, val line: Int, val selected: Int)
     private val theme by lazy {
         if (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
             Configuration.UI_MODE_NIGHT_YES) Theme(
-            0xFF1D1D1F.toInt(), 0xFF39393C.toInt(), Color.WHITE,
-            0xFFC4C4CA.toInt(), 0xFF505055.toInt()
+            0xFF142329.toInt(), 0xFF1D3035.toInt(), 0xFFEEF7F4.toInt(),
+            0xFFB8D0C9.toInt(), 0xFF36534F.toInt(), 0xFF254841.toInt()
         ) else Theme(
-            0xFFF5F5F8.toInt(), Color.WHITE, 0xFF1A1A20.toInt(),
-            0xFF686872.toInt(), 0xFFE5E5EA.toInt()
+            0xFFF0F7F4.toInt(), Color.WHITE, 0xFF182A29.toInt(),
+            0xFF3E5E58.toInt(), 0xFFC2DAD4.toInt(), 0xFFD3EFE8.toInt()
         )
     }
 
@@ -237,10 +238,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(18), dp(10), dp(18), dp(10))
             minimumHeight = dp(if (detail == null) 68 else 84)
-            if (selected) setBackgroundColor(
-                if (theme.background == 0xFF1D1D1F.toInt()) 0xFF25252A.toInt()
-                else 0xFFE8EDF6.toInt()
-            )
+            if (selected) setBackgroundColor(theme.selected)
         }
         if (symbol != null) row.addView(text(symbol, 21f, muted = true).apply {
             gravity = Gravity.CENTER
@@ -383,6 +381,12 @@ class MainActivity : Activity() {
             top.addView(back, LinearLayout.LayoutParams(dp(44), dp(44)).apply {
                 marginEnd = dp(16)
             })
+        }
+        if (target == Page.HOME) {
+            top.addView(ImageView(this).apply {
+                setImageResource(R.mipmap.ic_launcher)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(10) })
         }
         top.addView(text(if (target == Page.HOME) "PenType の設定" else "設定",
             19f, strong = true))

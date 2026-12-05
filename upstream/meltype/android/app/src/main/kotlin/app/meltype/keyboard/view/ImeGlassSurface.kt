@@ -19,7 +19,7 @@ internal object ImeGlassSurface {
         val d = context.resources.displayMetrics.density
         val corner = 28f * d
         ime.setBackgroundDrawable(GradientDrawable().apply {
-            setColor(0x66F4F4F4)
+            setColor((Palette.of(context).background and 0x00FFFFFF) or 0x66000000)
             cornerRadii = floatArrayOf(corner, corner, corner, corner, 0f, 0f, 0f, 0f)
         })
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -39,8 +39,8 @@ internal object ImeGlassSurface {
 
     fun keyboardBackground(context: Context): GradientDrawable {
         val corner = 28f * context.resources.displayMetrics.density
-        return GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0x55F4F4F4, 0x77F4F4F4)).apply {
+        return GradientDrawable().apply {
+            setColor(Palette.of(context).background)
             cornerRadii = floatArrayOf(corner, corner, corner, corner, 0f, 0f, 0f, 0f)
         }
     }
