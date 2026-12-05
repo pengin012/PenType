@@ -1,7 +1,7 @@
 name: Windows alpha portable
 on:
   push:
-    branches: [codex/v4-windows-setup, codex/v4-windows-tsf, codex/v4-windows-integration]
+    branches: [codex/v4-windows-setup, codex/v4-windows-tsf, codex/v4-windows-integration, codex/windows-community-preview]
     paths:
       - 'upstream/meltype/packaging/**'
       - 'upstream/meltype/native/tip/**'
@@ -19,7 +19,7 @@ on:
 permissions:
   contents: read
 env:
-  PENTYPE_WINDOWS_VERSION: 4.0.0-alpha.3
+  PENTYPE_WINDOWS_VERSION: 4.0.0-alpha.3.community.1
 jobs:
   tsf:
     runs-on: windows-2022
