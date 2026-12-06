@@ -2,15 +2,21 @@
 
 PenType の入力ソースはキーボード設定で選べます。ユーザー辞書、変換モデル、プライバシーは「PenType Settings」で管理します。
 
-[GitHub の macOS 試用ビルド](https://github.com/pengin012/PenType/actions/workflows/macos-alpha.yml) の成功した実行から、Apple Silicon は `pentype-macos-arm64`、Intel は `pentype-macos-x86_64` を取得できます。DMG と SHA-256 が入っています。試用版はアドホック署名です。
+## Alpha v6.0を試す
 
-## 試用する
+公開DMGはApple Silicon向けです。macOS 14以降に対応し、アドホック署名でAppleの公証は未実施です。 [DMGとSHA-256](https://github.com/pengin012/PenType/releases/tag/v6.0.0-alpha.1)
 
-1. Mac の CPU に合う DMG を開き、「Install PenType」を起動します。
-2. 「検証」でパッケージをチェックし、「インストール」または「更新」を選びます。
-3. システム設定の「キーボード」で入力ソースを編集します。「日本語」から PenType を追加し、メニューバーで切り替えます。
+1. DMGを開いて「Install PenType」を起動します。「検証」を実行し、初めて使う場合は「インストール」、既に使っている場合は「更新」を選びます。
+2. 「システム設定 → キーボード → 入力ソース → 編集 → 追加 → 日本語」でPenTypeを追加し、メニューバーの入力メニューで切り替えます。追加画面に出なければログアウトして再ログインし、もう一度確認します。
+3. インストールが終わったら、Finderでインストーラーディスクを取り出せます。
 
-入力設定と辞書の保存先は `~/Library/Application Support/PenType` です。「PenType について」の「データフォルダーを開く」から確認できます。
+クリーンな環境での初回入力ソース登録は確認中です。 [登録と更新の詳細](../../../STATUS.md#インストールと更新)
+
+## 外観を変える
+
+「PenType Settings → 外観」で、ガラスの背景・ボタン、各透明度、縁の光、ガラス効果、背景・候補・選択色・文字色、候補行の角丸・余白・最大幅を調整できます。文字サイズは「表示」にあります。入力プレビューで変換を試せます。
+
+macOS 26以降の候補窓はLiquid Glassを使い、macOS 14・15では半透明の素材を使います。入力設定と辞書は `~/Library/Application Support/PenType` に保存されます。実際の保存先は設定アプリの「PenType について」で確認できます。
 
 ## ビルドと動作確認
 

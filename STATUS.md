@@ -1,8 +1,16 @@
-# 開発状況 — Alpha v4.0
+# 開発状況 — Alpha v6.0
 
-macOS・Android・Windows x64 の試用ビルドを開発しています。ビルドの入口は [README の試用ビルド](README.md#試用ビルド) にあります。
+Alpha v6.0（`6.0.0-alpha.1`）はBeta前のプレリリースです。Apple Silicon向けDMGとAndroid向けAPKを公開しています。Windows x64は別リリースのコミュニティ試用版です。 [配布ファイルとSHA-256](https://github.com/pengin012/PenType/releases/tag/v6.0.0-alpha.1)
 
-## 必要なもの
+| 対象 | v6.0で確認した内容 |
+| --- | --- |
+| 共通コア | テスト1,183件 |
+| macOS | Swiftテスト37件、入力チェック44件、Apple Silicon DMGの整合性と同梱アプリの署名 |
+| Android | 単体テスト、Android 15エミュレーターでの再実行8件、APKの両ABIと署名、ARM64の16 KiB整合性 |
+
+配布ファイルと同じバージョンをビルドする場合は、リポジトリの `v6.0.0-alpha.1` タグを使用します。
+
+## macOSビルドに必要なもの
 
 - macOS 14 以降、Swift 6.1 以降を含む Xcode または Command Line Tools
 - .NET 11 SDK
@@ -28,7 +36,7 @@ mac/build/PenType.app/Contents/MacOS/Meltype --check-inputs mac/Resources/InputC
 
 ## インストールと更新
 
-Alpha v4.0 の開発版では、macOS 向けの専用 DMG も作れます。ビルド済みのアプリがある状態で `upstream/meltype` から `bash mac/package-pentype-test.sh` を実行すると、`mac/build/` に保存されます。DMG を開いて「Install PenType」を起動し、「インストール」を選びます。その後、画面の案内に従ってキーボード設定で PenType を追加してください。現在の入力ソースは維持されます。この開発パッケージはアドホック署名で、Apple の公証はありません。
+macOS向けの専用DMGは、配布ページから入手するか、ソースから作成できます。ビルド済みのアプリがある状態で `upstream/meltype` から `bash mac/package-pentype-test.sh` を実行すると、`mac/build/` に保存されます。DMG を開いて「Install PenType」を起動し、「インストール」を選びます。その後、画面の案内に従ってキーボード設定で PenType を追加してください。現在の入力ソースは維持されます。この開発パッケージはアドホック署名で、Apple の公証はありません。
 
 上記の検査が成功した後、`upstream/meltype` から次を実行します。
 
@@ -60,17 +68,13 @@ ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash android/tools/build-open
 (cd android && bash ./gradlew :app:testDebugUnitTest :app:assembleDebug)
 ```
 
-GitHub Actions の [Android alpha build](https://github.com/pengin012/PenType/actions/workflows/android-alpha.yml) は、デバッグ APK の生成・テスト・識別子・権限を検証して成果物に保存します。[Alpha.8 の検証](https://github.com/pengin012/PenType/actions/runs/47425941756) では Android 15 の仮想端末で「っがぱb29」が入力欄に届くこと、右手側への配置、長押しガイドの表示条件を確認しました。リリース用の署名と実機での動作は別途確認が必要です。
+公開APKはデバッグ署名です。物理端末での動作と正式配布用署名は確認が残っています。 [Androidの初回設定と更新](upstream/meltype/android/README.md) · [Android CI](https://github.com/pengin012/PenType/actions/workflows/android-alpha.yml)
 
-設定画面の「Tuner」では、学習した変換の一覧と削除、ユーザー学習のオン・オフができます。選び直した変換は、同じものを 2 回選んで初めて最初の候補になります（Core の `ConversionHistory` の変更で、全 OS に効きます）。
+「Tuner」では、読み・候補の検索、学習待ちの絞り込み、個別削除・一括削除、学習のオン・オフができます。同じ変換を2回選び直すと学習が有効になります。
 
 ## Windows x64 の試用
 
-1. [Alpha.2 の Actions 実行](https://github.com/pengin012/PenType/actions/runs/47338315603) から `pentype-windows-portable` を取得します。中の ZIP をフォルダーごと展開し、`PenType.exe` を起動します。インストーラーを使う場合は `pentype-windows-setup` を取得します。
-2. 通知領域の PenType から設定を開くか、入力を有効にして変換ボックスで試します。初回起動時は一時停止になっています。
-3. Windows の入力方式として使う場合は、**本体と同じ Actions 実行**の `pentype-windows-ime` を取得し、追加セットアップを実行します。Windows の「時刻と言語」→「言語と地域」で日本語に PenType を追加し、通知領域で「PenType IME」を選んでから Win + Space で切り替えます。
-
-CI ではインストール・アンインストール、既存設定と辞書の保持、IME の登録・解除を検査しています。実際の Windows アプリへの入力は確認中です。[Alpha.3 の統合ドラフト](https://github.com/pengin012/PenType/pull/8)
+Alpha v6.0の配布にはmacOSとAndroidが含まれます。Windows x64用のセットアップ・IME・ZIPは、外部開発者によるコミュニティ試用版にあります。 [Windows x64コミュニティ試用版](https://github.com/pengin012/PenType/releases/tag/v4.0.0-alpha.3.community.1)
 
 ## デスクトップのモデル設定
 
@@ -87,7 +91,8 @@ Apple Silicon 上で `llama.cpp b11719` と `zenz-v3.2-small`、`zenz-v3.2-xsmal
 
 ## 未完了
 
-- 各 macOS バージョンや実アプリでの入力・共存確認、アンインストールの自動化、配布用署名・公証。
+- クリーンなmacOSでの初回入力ソース登録、各macOSバージョンや実アプリでの入力、配布用署名と公証。
+- Android実機での入力・外観確認、正式配布用APK署名。
 - 全ネットワーク経路の監査、設定画面の旧名称・説明の整理。
 - Mozkey 機能の移植、プライベートモードやテーマの改善。
 - 成果物に含まれる依存物・辞書・モデルの再配布条件の個別確認。
