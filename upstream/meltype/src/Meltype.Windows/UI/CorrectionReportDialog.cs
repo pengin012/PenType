@@ -19,10 +19,9 @@ internal sealed class CorrectionReportDialog : Form
     private readonly TextBox _expected = new() { Dock = DockStyle.Fill };
     private readonly ComboBox _key = new() { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly TextBox _before = new() { Dock = DockStyle.Fill };
-    private readonly string _environment;
     private readonly Label _status = new() { AutoSize = true, ForeColor = SystemColors.GrayText, Padding = new Padding(0, 8, 0, 0) };
 
-    public CorrectionReportDialog(CorrectionLog log, Config.Settings settings)
+    public CorrectionReportDialog(CorrectionLog log)
     {
         Text = "Meltype 直した誤判定を報告";
         // 期待した結果などを日本語で打てるようにする。打ったものの欄はキーをそのまま書くので英数のまま。
@@ -32,7 +31,6 @@ internal sealed class CorrectionReportDialog : Form
         Font = new Font("Yu Gothic UI", 9.5F);
         Size = new Size(640, 520);
         MinimumSize = new Size(480, 420);
-        _environment = Diagnostics.ReportInfo.Environment(settings);
 
         var intro = new Label
         {
@@ -110,7 +108,7 @@ internal sealed class CorrectionReportDialog : Form
     {
         try
         {
-            Process.Start(new ProcessStartInfo(AppInfo.MisdetectionReportUrl(Current(), _environment)) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(AppInfo.IssuesUrl) { UseShellExecute = true });
             _status.Text = "報告の画面を開きました";
         }
         catch (Exception ex)

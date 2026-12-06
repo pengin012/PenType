@@ -17,6 +17,11 @@ versions = {
     name.lower(): version
     for name, version in (key.split("/", 1) for key in assets["libraries"])
 }
+for framework in assets["project"]["frameworks"].values():
+    for dependency in framework.get("downloadDependencies", []):
+        minimum, separator, maximum = dependency["version"].strip("[]").partition(", ")
+        if not separator or minimum == maximum:
+            versions.setdefault(dependency["name"].lower(), minimum)
 
 
 def copy_notices(package, version, prefix, required):
@@ -32,13 +37,21 @@ def copy_notices(package, version, prefix, required):
     raise SystemExit(f"Missing restored package {package} {version}")
 
 
-runtime = f"microsoft.netcore.app.runtime.nativeaot.{rid}"
-runtime_version = versions.get(runtime, versions["microsoft.dotnet.ilcompiler"])
-copy_notices(runtime, runtime_version, "dotnet", ["license.txt", "third-party-notices.txt"])
+if "microsoft.dotnet.ilcompiler" in versions:
+    runtime = f"microsoft.netcore.app.runtime.nativeaot.{rid}"
+    runtime_version = versions.get(runtime, versions["microsoft.dotnet.ilcompiler"])
+    prefix = "dotnet-nativeaot" if rid.startswith("win-") else "dotnet"
+    copy_notices(runtime, runtime_version, prefix, ["license.txt", "third-party-notices.txt"])
+else:
+    runtime = f"microsoft.netcore.app.runtime.{rid}"
+    copy_notices(runtime, versions[runtime], "dotnet", ["license.txt", "third-party-notices.txt"])
+    desktop = f"microsoft.windowsdesktop.app.runtime.{rid}"
+    copy_notices(desktop, versions[desktop], "windowsdesktop", ["license"])
 
-if rid.startswith("osx-") and "skiasharp" in versions:
+if "skiasharp" in versions:
+    platform = "win32" if rid.startswith("win-") else "macos"
     for library in ("skiasharp", "harfbuzzsharp"):
         copy_notices(library, versions[library], library, ["license.txt"])
-        native = f"{library}.nativeassets.macos"
-        copy_notices(native, versions[native], f"{library}-macos",
+        native = f"{library}.nativeassets.{platform}"
+        copy_notices(native, versions[native], f"{library}-{platform}",
                      ["license.txt", "third-party-notices.txt"])

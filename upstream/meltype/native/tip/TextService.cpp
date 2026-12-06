@@ -1117,7 +1117,7 @@ void TextService::CreateMessageWindow() {
     WNDCLASSW cls{};
     cls.lpfnWndProc = MessageWindowProc;
     cls.hInstance = g_module;
-    cls.lpszClassName = L"Meltype.Tip.Messages";
+    cls.lpszClassName = L"PenType.Tip.Messages";
     RegisterClassW(&cls);
     window_ = CreateWindowExW(0, cls.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, g_module, this);
 }
@@ -1136,7 +1136,7 @@ void TextService::DestroyMessageWindow() {
     conversionPipe_.reset();
     caretPipe_.Close();
     // クラスはプロセス内で共有する。他スレッドのウィンドウが残る間の解除失敗は許容し、最後のインスタンスがウィンドウを破棄したときに解除する
-    UnregisterClassW(L"Meltype.Tip.Messages", g_module);
+    UnregisterClassW(L"PenType.Tip.Messages", g_module);
 }
 
 void TextService::StartConversionWait() {
@@ -1250,7 +1250,7 @@ void TextService::RefreshPreservedKeys() {
     for (const auto& key : state_.keys)
         if (key.mods != 0) withModifiers.push_back(key);
     for (const auto& b : PreservedShortcutKeys(withModifiers, MapVirtualKeyExW(0x29, MAPVK_VSC_TO_VK_EX, GetKeyboardLayout(0)) == ToggleShortcut::Grave)) {
-        PreservedKey entry{{b.key, b.flags}, {0x7118DA00u | b.key, static_cast<USHORT>(b.flags), 0x4AC2, {0xAA, 0x4D, 0xC5, 0x51, 0x17, 0x39, 0x61, 0xC3}}};
+        PreservedKey entry{{b.key, b.flags}, {0xA237E100u | b.key, static_cast<USHORT>(b.flags), 0x4AC2, {0xAA, 0x4D, 0xC5, 0x51, 0x17, 0x39, 0x61, 0xC3}}};
         const HRESULT hr = manager->PreserveKey(clientId_, entry.guid, &entry.key, nullptr, 0);
         if (SUCCEEDED(hr)) preservedKeys_.push_back(entry);
         else TipLog(L"ショートカットを登録できません: 0x%02X (0x%08X)", b.key, hr);

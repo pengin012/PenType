@@ -30,7 +30,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly Keyboard.KeyboardFront _keyboard;
     private readonly ToolStripMenuItem _tsfModeItem;
     private LogForm? _logForm;
-    private ReportDialog? _reportDialog;
     private KeyCountForm? _keyCountForm;
     private WelcomeForm? _welcomeForm;
     private readonly Updater _updater;
@@ -71,18 +70,17 @@ internal sealed class TrayApplicationContext : ApplicationContext
         };
         _tipServer.Start();
         _engine.SettingsChanged += OnEngineSettingsChanged;
-        IntroduceTsf();
 
         var menu = new ContextMenuStrip();
         _statusItem = new ToolStripMenuItem { Enabled = false };
-        _enabledItem = new ToolStripMenuItem("Meltype を有効にする", null, (_, _) => ToggleEnabled()) { CheckOnClick = false };
-        _keyboardModeItem = new ToolStripMenuItem("Meltype キーボード (変換ボックスで入力)", null, (_, _) => SetMode(InputMode.Keyboard));
-        _tsfModeItem = new ToolStripMenuItem("Meltype IME (入力欄に直接入力)", null, (_, _) => SelectTsf());
+        _enabledItem = new ToolStripMenuItem("PenType を有効にする", null, (_, _) => ToggleEnabled()) { CheckOnClick = false };
+        _keyboardModeItem = new ToolStripMenuItem("PenType キーボード (変換ボックスで入力)", null, (_, _) => SetMode(InputMode.Keyboard));
+        _tsfModeItem = new ToolStripMenuItem("PenType IME (入力欄に直接入力)", null, (_, _) => SelectTsf());
         menu.Items.Add(_statusItem);
         menu.Items.Add(_zenzaiItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_enabledItem);
-        if (!AppPaths.IsPortable) menu.Items.Add(_tsfModeItem);
+        if (Tip.TipBuild.Shipped.IsComplete) menu.Items.Add(_tsfModeItem);
         menu.Items.Add(_keyboardModeItem);
         // 英語 / 日本語の自動判定 (OFF なら提案だけ出し、Tab で英字にする)
         _autoDetectionItem = new ToolStripMenuItem("英語 / 日本語を自動で判定する", null, (_, _) => ToggleAutoDetection());
@@ -105,9 +103,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
         menu.Items.Add("ログ / 判定理由...", null, (_, _) => ShowLog());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("データフォルダを開く", null, (_, _) => OpenDataFolder());
-        menu.Items.Add("不具合の報告・提案...", null, (_, _) => OpenReport());
-        menu.Items.Add("直した誤判定を報告...", null, (_, _) => new CorrectionReportDialog(_composition.Corrections, _engine.Running).Show());
-        menu.Items.Add("Meltype について...", null, (_, _) => MessageBox.Show(AppInfo.AboutText, "Meltype について", MessageBoxButtons.OK, MessageBoxIcon.Information));
+        menu.Items.Add("不具合の報告・提案...", null, (_, _) =>
+            Process.Start(new ProcessStartInfo(AppInfo.IssuesUrl) { UseShellExecute = true }));
+        menu.Items.Add("PenType について...", null, (_, _) => MessageBox.Show(AppInfo.AboutText, "PenType について", MessageBoxButtons.OK, MessageBoxIcon.Information));
         menu.Items.Add("打鍵数...", null, (_, _) => ShowKeyCount());
         if (!AppPaths.IsPortable) menu.Items.Add("アンインストール...", null, (_, _) => Uninstall());
         // 更新: 自動更新の ON/OFF、今すぐ確認、ダウンロード済みなら更新して再起動
@@ -131,13 +129,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
         menu.Opening += (_, _) => UpdateStatus();
 
         // 入力モードは Windows の入力インジケーターと ModeIndicatorWindow が表示するので、トレイは Meltype のアイコンだけにする
-        using (var icon = typeof(TrayApplicationContext).Assembly.GetManifestResourceStream("Meltype.icon.ico")!)
+        using (var icon = typeof(TrayApplicationContext).Assembly.GetManifestResourceStream("PenType.icon.ico")!)
             _tray = new NotifyIcon { Icon = new Icon(icon, SystemInformation.SmallIconSize), ContextMenuStrip = menu, Visible = true };
         _tray.DoubleClick += (_, _) => ToggleEnabled();
         _hotkey = new HotkeyWindow(ToggleEnabled, HotkeyWindow.WithCustom(_engine.Settings.PauseHotkey, HotkeyWindow.ToggleKeys));
         _registerHotkey = new HotkeyWindow(RegisterSelectedWord, HotkeyWindow.RegisterWordKeys, "単語の登録");
         _engine.ToggleRequested += OnToggleRequested;
-        _enabledItem.Text = _hotkey.Name is { } hotkey ? $"Meltype を有効にする (Ctrl+半角/全角, {hotkey})" : "Meltype を有効にする (Ctrl+半角/全角)";
+        _enabledItem.Text = _hotkey.Name is { } hotkey ? $"PenType を有効にする (Ctrl+半角/全角, {hotkey})" : "PenType を有効にする (Ctrl+半角/全角)";
         _updater = new Updater(() => false, () => Prerelease);
         _updater.Ready += OnUpdateReady;
         ShowUpdateItem();
@@ -157,109 +155,22 @@ internal sealed class TrayApplicationContext : ApplicationContext
         // 設定で自動表示を OFF にしていれば見せない
         if (TakeReleaseNotes(_state, AppInfo.Version, firstRun, _engine.Settings.ShowReleaseNotesAfterUpdate))
             _invoker.BeginInvoke(() => ReleaseNotesDialog.ShowFor(AppInfo.Version, updated: true, _engine));
-        // Meltype IME が入る前の版から更新した人に、一度だけ Meltype IME を入れるかを聞く
-        // (初めて起動した人には、インストーラーが聞いている)
-        if (!AppPaths.IsPortable && !_state.TsfOffered)
-        {
-            _state.TsfOffered = true;
-            _state.Save();
-            if (!firstRun && CanRegisterTsf && !_state.TsfIntroduced && Tip.TipServer.IsKnownUnregistered) _invoker.BeginInvoke(() => EnableTsf(
-                "Meltype IME を入れますか？\n\n" +
-                "Meltype IME は Windows の IME として、打った文字を入力欄に直接入れます。変換ボックスが出ないアプリでも入力できます。「いいえ」なら、今の動作モードのまま使えます。"));
-        }
-        // 動作モードが Meltype IME なのに、登録済みの impl がこの Meltype.exe と別ビルドで、Meltype キーボードで動いている
-        // (登録した人が別の版の Meltype に更新した・同じ PC のほかのユーザーが別の版を入れた)。聞いたことは覚えず、起動のたびに聞く
-        if (CanRegisterTsf && _engine.Settings.Mode == InputMode.Tsf && Tip.TipServer.IsOtherBuildRegistered) _invoker.BeginInvoke(OfferTsfUpdate);
-        // 起動中の IntroduceTsf で Meltype IME を使えなかったときは、上で聞く。ここより前に受け取り始めると 2 回聞く
-        _engine.TsfUnavailable += OnTsfUnavailable;
         // 起動時の設定反映が終わってから、読み込み中に蓄積した除外をまとめて通知する。
         Diagnostics.ShortcutExclusions.Added += OnShortcutExcluded;
         OnShortcutExcluded();
     }
 
-    /// <summary>
-    /// Meltype IME (TSF) を入れたら、一度だけ動作モードを Meltype IME にする
-    /// (PC に登録されていても、このユーザーのキーボードの一覧に無ければ Win + Space で選べないので切り替えない)
-    /// </summary>
-    private void IntroduceTsf()
-    {
-        if (AppPaths.IsPortable || _state.TsfIntroduced || !Tip.TipServer.IsRegistered || !Tip.TipServer.IsInUserLanguageList) return;
-        var wasTsf = _engine.Running.Mode == InputMode.Tsf;
-        _state.TsfIntroduced = true;
-        _state.Save();
-        _engine.EditSettings(settings => settings.Mode = InputMode.Tsf);
-        // ほかのモードからなら MeltypeEngine.OnSettingsChanged が切り替える。もう Meltype IME のモードだったときも、入力方式を Meltype IME にする
-        if (wasTsf) Tip.TipServer.ActivateForSession();
-        Diagnostics.Log.Info("Meltype IME が入っているので、動作モードを Meltype IME にしました。");
-    }
-
-    /// <summary>Meltype IME をインストール先の setup-ime.ps1 で登録できるか (ポータブル版・tip フォルダーの無い Meltype.exe では登録できない)。</summary>
-    private static bool CanRegisterTsf => !AppPaths.IsPortable &&
-        File.Exists(Path.Combine(AppContext.BaseDirectory, "setup-ime.ps1")) && Directory.Exists(Path.Combine(AppContext.BaseDirectory, "tip"));
-
-    /// <summary>トレイで Meltype IME を選んだ。使えなければ、登録するかを聞いてから切り替える。</summary>
     private void SelectTsf()
     {
-        if (Tip.TipServer.IsUsable) SetMode(InputMode.Tsf);
-        else EnableTsf("Meltype IME を Windows に登録しますか？\n\n" +
-            "Meltype IME は Windows の IME として、打った文字を入力欄に直接入れます。変換ボックスが出ないアプリでも入力できます。");
-    }
-
-    /// <summary>Meltype IME を登録するかを聞き、使えるようになったら動作モードを Meltype IME にする。</summary>
-    private async void EnableTsf(string question)
-    {
-        if (!await OfferRegisterTsf(question)) return;
-        // 次に起動したとき IntroduceTsf で切り替え直さないように、切り替えたことも残す (あとでユーザーが戻したら、そのまま)
-        _state.TsfIntroduced = true;
-        _state.Save();
-        SetMode(InputMode.Tsf);
-        UpdateStatus();
-    }
-
-    /// <summary>登録済みの Meltype IME を、この Meltype.exe に同梱のものに更新するかを聞き、更新できたら Meltype IME で動かし直す。</summary>
-    private async void OfferTsfUpdate()
-    {
-        if (!await OfferRegisterTsf("Meltype IME を更新しますか？\n\n" +
-            "Windows に登録されている Meltype IME が、ほかの版の Meltype のものです。更新するまでは、Meltype キーボード (変換ボックスで入力) で動きます。")) return;
-        // 動かす動作モード (MeltypeEngine.Running) を決め直す
-        _engine.EditSettings(_ => { });
-        UpdateStatus();
-    }
-
-    /// <summary>聞いて「はい」なら、インストール先の setup-ime.ps1 で Meltype IME を登録する (UAC の確認が出る)。Meltype IME を使えるようになったら true。</summary>
-    private static async Task<bool> OfferRegisterTsf(string question)
-    {
-        // 起動したときにも出すので、ほかのウィンドウの後ろに隠れないように最前面にする
-        using var owner = new Form { TopMost = true };
-        var answer = MessageBox.Show(owner, question + "\n\n次に「Windows PowerShell」の管理者権限の確認が出ます。",
-            "Meltype IME", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-        if (answer != DialogResult.Yes) return false;
-        await RegisterTsf();
-        // 登録できても、キーボードの一覧に足せなければ Win + Space で選べない
-        if (Tip.TipServer.IsUsable) return true;
-        MessageBox.Show(owner, $"Meltype IME を使えるようにできませんでした。今の動作モードのまま使えます。\n\n記録: {Path.Combine(Path.GetTempPath(), "Meltype-setup-ime.log")}",
-            "Meltype IME", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-        return false;
-    }
-
-    /// <summary>setup-ime.ps1 で Meltype IME を登録する (UAC の確認が出る)。</summary>
-    private static async Task RegisterTsf()
-    {
-        var directory = AppContext.BaseDirectory;
-        var start = new ProcessStartInfo(Updater.PowerShell) { UseShellExecute = false, CreateNoWindow = true };
-        foreach (var arg in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(directory, "setup-ime.ps1"), "-Source", Path.Combine(directory, "tip") })
+        if (Tip.TipServer.IsUsable)
         {
-            start.ArgumentList.Add(arg);
+            SetMode(InputMode.Tsf);
+            UpdateStatus();
+            return;
         }
-        try
-        {
-            using var process = Process.Start(start)!;
-            await process.WaitForExitAsync();
-        }
-        catch (Exception ex)
-        {
-            Diagnostics.Log.Warn($"Meltype IME を登録できませんでした: {ex.Message}");
-        }
+        MessageBox.Show(
+            "対応する PenType IME のセットアップを実行し、Windows の「言語と地域」で日本語のキーボードに PenType を追加してください。",
+            "PenType IME", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private void ShowWelcome()
@@ -409,21 +320,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
         if (_invoker.IsHandleCreated && !_invoker.IsDisposed) _invoker.BeginInvoke(UpdateStatus);
     }
 
-    // 設定アプリ・config.json の書き換えで動作モードを Meltype IME にしたが、Windows に登録されていない。MeltypeRuntime のタイマーのスレッドからも呼ばれる
-    private void OnTsfUnavailable()
-    {
-        if (!CanRegisterTsf) return;
-        try
-        {
-            _invoker.BeginInvoke(() => EnableTsf("Meltype IME を Windows に登録しますか？\n\n" +
-                "Meltype IME は Windows の IME として、打った文字を入力欄に直接入れます。登録するまでは Meltype キーボード (変換ボックスで入力) で動きます。"));
-        }
-        catch (InvalidOperationException)
-        {
-            // 終了してハンドルを破棄した
-        }
-    }
-
     // MeltypeRuntime のタイマーのスレッドからも呼ばれる
     private void OnEngineSettingsChanged(Settings previous, Settings next)
     {
@@ -445,26 +341,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         _engine.Enabled = !_engine.Enabled;
         // 設定で通知を OFF にしていれば出さない (Windows の通知は音も鳴る)。
-        if (_engine.Settings.ShowNotifications) ShowBalloonTip(1500, "Meltype", _engine.Enabled ? "Meltype を有効にしました" : "Meltype を一時停止しました");
+        if (_engine.Settings.ShowNotifications) ShowBalloonTip(1500, "PenType", _engine.Enabled ? "PenType を有効にしました" : "PenType を一時停止しました");
     }
 
     /// <summary>
     /// 不具合の報告の画面 (GitHub のアカウントが無くても報告できる)。実行環境とログを見せ、ログはコピーボタンで、フォームはボタンで開く。
     /// ログは URL に入れない (履歴に残る・長さの上限がある)。
     /// </summary>
-    private void OpenReport()
-    {
-        if (_reportDialog is { IsDisposed: false })
-        {
-            _reportDialog.Activate();
-            return;
-        }
-        using var dialog = new ReportDialog(_engine.Running);
-        _reportDialog = dialog;
-        dialog.FormClosed += (_, _) => _reportDialog = null;
-        dialog.ShowDialog();
-    }
-
     private static void ToggleStartup()
     {
         try
@@ -516,15 +399,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private void SetMode(InputMode mode)
     {
-        if (AppPaths.IsPortable && mode != InputMode.Keyboard) return;
-        var wasTsf = _engine.Running.Mode == InputMode.Tsf;
         _engine.EditSettings(settings =>
         {
             settings.Mode = mode;
             settings.Enabled = true;
         });
-        // ほかのモードからなら MeltypeEngine.OnSettingsChanged が切り替える。もう Meltype IME のモードで選び直したとき (Win + Space でほかの IME にしていた) も、入力方式を Meltype IME に戻す
-        if (wasTsf && mode == InputMode.Tsf) Tip.TipServer.ActivateForSession();
     }
 
     private void UpdateStatus()
@@ -536,21 +415,17 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _enabledItem.Checked = enabled;
         _keyboardModeItem.Checked = keyboard;
         _tsfModeItem.Checked = tsf;
-        // Meltype IME を使えず (登録されていない・キーボードの一覧に無い)、登録もできないなら選べない
-        // (使えないまま選ぶとキーボードフックが止まり、どこでも何も起きなくなる。登録できるなら、選んだときに登録する: SelectTsf)
-        var registered = Tip.TipServer.IsRegistered;
-        _tsfModeItem.Enabled = tsf || Tip.TipServer.IsUsable || CanRegisterTsf;
         _autoDetectionItem.Checked = settings.AutoDetection;
         _profileItem.Text = $"プロファイル: {settings.ActiveProfile}";
 
         var status = !enabled ? "一時停止中"
-            : tsf ? registered ? "Meltype IME (Win + Space で Meltype を選んで入力)" : "Meltype IME が登録されていません (トレイの「Meltype IME」を選ぶと登録できます)"
+            : tsf ? "PenType IME (Win + Space で PenType を選んで入力)"
             : _keyboard.Japanese ? "キーボード: 日本語" : "キーボード: 直接入力 (半角/全角 で日本語)";
         _statusItem.Text = status;
         var zenzai = _composition.Runtime.ZenzaiStatus();
         _zenzaiItem.Visible = zenzai is not null;
         if (zenzai is not null) _zenzaiItem.Text = $"Zenzai: {zenzai}";
-        var tip = $"Meltype — {status}";
+        var tip = $"PenType — {status}";
         _tray.Text = tip.Length > 63 ? tip[..63] : tip;
     }
 
@@ -629,7 +504,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _exiting = true;
         Diagnostics.ShortcutExclusions.Added -= OnShortcutExcluded;
         _engine.SettingsChanged -= OnEngineSettingsChanged;
-        _engine.TsfUnavailable -= OnTsfUnavailable;
         _engine.ToggleRequested -= OnToggleRequested;
         _tipServer.Dispose();
         _engine.Keyboard = null;
@@ -637,7 +511,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
         Config.LearningSaves.FlushAll();
         _composition.Dispose();
         _logForm?.Close();
-        _reportDialog?.Close();
         _welcomeForm?.Close();
         _updater.Dispose();
         _hotkey.Dispose();

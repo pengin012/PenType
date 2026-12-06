@@ -1077,13 +1077,16 @@ internal static class IssueReproTests
         retry.Lookup("a/b", 7); // 期限が切れたので覚えたものを捨てる
         Assert.Equal("直った", retry.Lookup("a/b", 7) ?? "(調べ直さなかった)", "しばらくしたら調べ直す");
         // 調べている途中は、最初の 1 回だけ待つ (打鍵のたびに UI スレッドを止めない)
-        var slow = new GitHubIssueTitles((_, _) => Task.Delay(400).ContinueWith(_ => (string?)"遅い")) { Timeout = TimeSpan.FromMilliseconds(30) };
+        var pendingTitle = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var slow = new GitHubIssueTitles((_, _) => pendingTitle.Task) { Timeout = TimeSpan.FromMilliseconds(300) };
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        slow.Lookup("a/b", 9);
+        Assert.True(slow.Lookup("a/b", 9) is null, "問い合わせはまだ完了していない");
         var first = watch.ElapsedMilliseconds;
         watch.Restart();
-        slow.Lookup("a/b", 9);
-        Assert.True(first >= 20 && watch.ElapsedMilliseconds < 20, $"最初の 1 回だけ待つ: 1 回目 {first}ms、2 回目 {watch.ElapsedMilliseconds}ms");
+        var title = slow.Lookup("a/b", 9);
+        var second = watch.ElapsedMilliseconds;
+        pendingTitle.SetResult("遅い");
+        Assert.True(title is null && first >= 150 && second < 150, $"最初の 1 回だけ待つ: 1 回目 {first}ms、2 回目 {second}ms");
     }
     [Test]
     public static void GitHubTitleWithControlCharactersIsNotOffered()
