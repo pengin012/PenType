@@ -6,6 +6,8 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Controls.Primitives;
+using Avalonia.Styling;
 using Meltype.Config;
 using Meltype.Dictionary;
 
@@ -20,7 +22,7 @@ internal sealed class MainWindow : Window
     /// </summary>
     private static readonly string[] PageOrder =
     [
-        "全般", "入力方式", "英語 / 日本語の判定", "変換", ModelsPage.Title, "セキュリティ", "便利変換", "記号・スペース", "キー操作", "表示", "動作する場面",
+        "全般", "入力方式", "英語 / 日本語の判定", "変換", ModelsPage.Title, "セキュリティ", "便利変換", "記号・スペース", "キー操作", "外観", "表示", "動作する場面",
         UserDictionaryPage.Title, SnippetsPage.Title, LearningPage.Title, "打鍵数・ログ", "更新", "バックアップ",
         // プロファイルは使う人が少ないので、一覧の下に置く
         "プロファイル", "PenType について",
@@ -93,6 +95,42 @@ internal sealed class MainWindow : Window
         right.Children.Add(preview);
         root.Children.Add(right);
         Content = root;
+        if (OperatingSystem.IsMacOS())
+        {
+            ApplyMacAppearance();
+            _store.Updated += ApplyMacAppearance;
+            ActualThemeVariantChanged += (_, _) => ApplyMacAppearance();
+        }
+    }
+
+    private void ApplyMacAppearance()
+    {
+        var style = Meltype.Composition.MacAppearance.From(_store.Current);
+        bool dark = ActualThemeVariant == ThemeVariant.Dark;
+        Color ColorOr(string value, Color fallback) => Color.TryParse(value, out var color) ? color : fallback;
+        var wash = ColorOr(style.Background, Color.Parse(dark ? "#232730" : "#EEF4FA"));
+        var button = ColorOr(style.Button, Color.Parse(dark ? "#475569" : "#FFFFFF"));
+        var accent = ColorOr(style.Accent, Color.Parse(dark ? "#85D4CE" : "#237C80"));
+        var opacity = (byte)((100 - style.BackgroundTransparency) * 255 / 100);
+        TransparencyLevelHint = style.Glass
+            ? [WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Blur, WindowTransparencyLevel.None]
+            : [WindowTransparencyLevel.None];
+        Background = new SolidColorBrush(Color.FromArgb(style.Glass ? opacity : (byte)255, wash.R, wash.G, wash.B));
+        Resources["PenTypeMacSurface"] = style.Buttons
+            ? new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+                GradientStops =
+                {
+                    new GradientStop(Color.FromArgb((byte)(255 - style.ButtonTransparency * 255 / 100), button.R, button.G, button.B), 0),
+                    new GradientStop(Color.FromArgb((byte)(style.Highlight * 2), accent.R, accent.G, accent.B), 1),
+                },
+            }
+            : new SolidColorBrush(button);
+        if (Color.TryParse(style.Ink, out var ink)) Foreground = new SolidColorBrush(ink);
+        else ClearValue(ForegroundProperty);
+        Resources["PenTypeMacRadius"] = new CornerRadius(style.Radius);
     }
 
     /// <summary>右に出しているもの。一覧の選択と検索欄の文字は、この値から決める。</summary>

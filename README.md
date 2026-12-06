@@ -4,13 +4,17 @@ Meltype https://github.com/yksr-melt/Meltype
 
 Mozkey https://github.com/koyasi777/mozkey
 
-# PenType — Alpha v4.0 開発版
+# PenType — Alpha v6.0 開発版
 
-PenType は、プライバシーを重視する日本語入力を目指す開発プロジェクトです。Alpha v4.0 では、macOS 14 以降と Android の試用ビルド、Windows x64 のポータブル版を開発しています。
+PenType は、プライバシーを重視する日本語入力を目指す開発プロジェクトです。Alpha v6.0 は Beta 前の開発版です。macOS と Android の試用ビルドを GitHub Releases で配布します。
 
 交流・フィードバック: [PenType Discord サーバー](https://discord.gg/GZjswwV8kG)
 
 ## 試用ビルド
+
+[Alpha v6.0（6.0.0-alpha.1）](https://github.com/pengin012/PenType/releases/tag/v6.0.0-alpha.1)
+
+macOS は「外観」から候補窓と設定アプリのガラス、配色、候補の角丸と余白を調整できます。Android は「設定 → 外観と入力」からキーや候補バーを調整できます。
 
 | OS | 入手先 |
 | --- | --- |
@@ -24,7 +28,7 @@ macOS では入力ソース ID、アプリ名、データ保存先を Meltype �
 
 ## ビルドとテスト
 
-[開発状況と手順](STATUS.md) を参照してください。Xcode（Swift 6.1 以降）、.NET 11 SDK と対応する Mozc ヘルパーが必要です。v4.0 開発ビルドは、Finder で開ける専用のインストーラーも作成できます。インストール前に内蔵の自己テストを実行できます。
+[開発状況と手順](STATUS.md) を参照してください。Xcode（Swift 6.1 以降）、.NET 11 SDK と対応する Mozc ヘルパーが必要です。macOS 開発ビルドは、Finder で開ける専用のインストーラーも作成できます。インストール前に内蔵の自己テストを実行できます。
 
 既定のビルドは Mozc のみです。macOS では `PENTYPE_WITH_LLAMA_RUNNER=1` で、取り込んだ GGUF を動かす llama-server を同梱できます。通常入力での GitHub 照会、Discord 連携、入力文字のログ記録は無効化しています。
 

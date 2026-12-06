@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using Meltype.Composition;
 using Meltype.Config;
 using Meltype.Detection;
@@ -71,6 +72,8 @@ public sealed record SessionResult(bool Consumed, IReadOnlyList<TextEdit> Commit
         builder.Append(",\"typedKeys\":");
         AppendNullable(builder, view.Typed);
         builder.Append(",\"candidateScalePercent\":").Append(view.CandidateScalePercent);
+        if (view.MacAppearance is { } appearance)
+            builder.Append(",\"macAppearance\":").Append(JsonSerializer.Serialize(appearance, MacAppearanceJsonContext.Default.MacAppearance));
         builder.Append(",\"candidates\":");
         var predictions = ListsPredictions(view) == true;
         var items = predictions ? view.Predictions! : view.Candidates;

@@ -60,7 +60,7 @@ internal static class FrontProtocolTests
             new([], Fields: true),
             Unused: ["version", "handlesInput", "imeOpen", "capture", "printableAscii", "printableAsciiExcept", "kanaKeys", "shortcuts", "vk", "modifiers",
                 "ctrlKeysWhileComposing", "revision", "currentWord", "insertByPaste", "keyReleases", "altKeys"],
-            Others: []),
+            Others: ["macAppearance"]),
     ];
 
     [Test]

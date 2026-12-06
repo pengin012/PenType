@@ -67,6 +67,7 @@ struct CompositionView: Decodable {
     let typedKeys: String?
     /// 一覧に出す候補 (出さないなら nil)
     let candidateScalePercent: Int?
+    let macAppearance: MacCandidateAppearance?
     let candidates: CandidateList?
 }
 

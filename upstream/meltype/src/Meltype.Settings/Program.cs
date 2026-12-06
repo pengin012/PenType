@@ -85,6 +85,25 @@ internal sealed class App : Application
                 new Setter(Border.BorderBrushProperty, new DynamicResourceExtension("CardStrokeColorDefaultBrush")),
             },
         });
+        if (OperatingSystem.IsMacOS())
+        {
+            Styles.Add(new Style(x => x.OfType<Border>().Class("card"))
+            {
+                Setters =
+                {
+                    new Setter(Border.BackgroundProperty, new DynamicResourceExtension("PenTypeMacSurface")),
+                    new Setter(Border.CornerRadiusProperty, new DynamicResourceExtension("PenTypeMacRadius")),
+                },
+            });
+            Styles.Add(new Style(x => x.OfType<Button>())
+            {
+                Setters =
+                {
+                    new Setter(TemplatedControl.BackgroundProperty, new DynamicResourceExtension("PenTypeMacSurface")),
+                    new Setter(TemplatedControl.CornerRadiusProperty, new DynamicResourceExtension("PenTypeMacRadius")),
+                },
+            });
+        }
         // ページの中身: 広い窓でも 1 行が長くなりすぎないように、幅に上限を付けて左に寄せる
         Styles.Add(new Style(x => x.OfType<StackPanel>().Class("page"))
         {

@@ -33,7 +33,9 @@ def copy_notices(package, version, prefix, required):
 
 
 runtime = f"microsoft.netcore.app.runtime.nativeaot.{rid}"
-runtime_version = versions.get(runtime, versions["microsoft.dotnet.ilcompiler"])
+runtime_version = versions.get(runtime) or versions.get("microsoft.dotnet.ilcompiler")
+if runtime_version is None:
+    raise SystemExit(f"Missing runtime version for {rid} in {assets_path}")
 copy_notices(runtime, runtime_version, "dotnet", ["license.txt", "third-party-notices.txt"])
 
 if rid.startswith("osx-") and "skiasharp" in versions:

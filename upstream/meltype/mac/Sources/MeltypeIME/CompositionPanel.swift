@@ -142,8 +142,67 @@ private final class CandidateScrollView: NSScrollView {
     }
 }
 
+struct MacCandidateAppearance: Decodable, Equatable {
+    let glass: Bool
+    let buttons: Bool
+    let backgroundTransparency: Int
+    let buttonTransparency: Int
+    let highlight: Int
+    let refraction: Int
+    let radius: Int
+    let spacing: Int
+    let width: Int
+    let background: String
+    let button: String
+    let accent: String
+    let ink: String
+
+    static func color(_ hex: String, fallback: NSColor) -> NSColor {
+        guard hex.count == 7, hex.first == "#", let value = UInt32(hex.dropFirst(), radix: 16) else { return fallback }
+        return NSColor(srgbRed: CGFloat((value >> 16) & 255) / 255, green: CGFloat((value >> 8) & 255) / 255,
+                       blue: CGFloat(value & 255) / 255, alpha: 1)
+    }
+}
+
 private final class CandidateRowView: NSTableRowView {
     var choose: ((CandidateRowView) -> Bool)?
+    var appearanceStyle: MacCandidateAppearance?
+
+    override func drawSelection(in dirtyRect: NSRect) {
+        guard let style = appearanceStyle, style.buttons else {
+            super.drawSelection(in: dirtyRect)
+            return
+        }
+        drawGlass(selected: true, style: style)
+    }
+
+    override func drawBackground(in dirtyRect: NSRect) {
+        guard let style = appearanceStyle, style.buttons else {
+            super.drawBackground(in: dirtyRect)
+            return
+        }
+        if !isSelected { drawGlass(selected: false, style: style) }
+    }
+
+    private func drawGlass(selected: Bool, style: MacCandidateAppearance) {
+        let alpha = 1 - CGFloat(style.buttonTransparency) / 100
+        let color = selected
+            ? MacCandidateAppearance.color(style.accent, fallback: .controlAccentColor)
+            : MacCandidateAppearance.color(style.button, fallback: .controlBackgroundColor)
+        let box = bounds.insetBy(dx: 2, dy: 1 + CGFloat(style.spacing) / 2)
+        let radius = min(CGFloat(style.radius), box.height / 2)
+        let path = NSBezierPath(roundedRect: box, xRadius: radius, yRadius: radius)
+        let gleam = CGFloat(style.highlight) / 100
+        let tint = color.withAlphaComponent(selected ? max(alpha, 0.52) : alpha)
+        let top = color.blended(withFraction: 0.42 * gleam, of: .white)?.withAlphaComponent(tint.alphaComponent) ?? tint
+        let bottom = color.blended(withFraction: 0.22 * gleam, of: .black)?.withAlphaComponent(tint.alphaComponent) ?? tint
+        NSGradient(starting: top, ending: bottom)?.draw(in: path, angle: isFlipped ? 90 : -90)
+        if gleam > 0 {
+            NSColor.white.withAlphaComponent(gleam * 0.54).setStroke()
+            path.lineWidth = 1
+            path.stroke()
+        }
+    }
 
     override func accessibilityPerformPress() -> Bool {
         choose?(self) ?? false
@@ -171,6 +230,10 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
 
     private let window = NonactivatingCompositionWindow(contentRect: .zero,
         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    private let panelContent = NSView()
+    private var appearanceStyle: MacCandidateAppearance?
+    private var ink: NSColor { appearanceStyle.map { MacCandidateAppearance.color($0.ink, fallback: .labelColor) } ?? .labelColor }
+    private var secondaryInk: NSColor { ink.withAlphaComponent(0.78) }
     private let scroll = CandidateScrollView()
     private let table = CandidateTable()
     private let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("candidate"))
@@ -272,16 +335,24 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
         table.target = self
         table.action = #selector(candidateClicked(_:))
 
-        window.contentView?.subviews = [guideLabel, scroll, positionLabel, meaningLabel]
+        panelContent.subviews = [guideLabel, scroll, positionLabel, meaningLabel]
+        window.contentView = panelContent
     }
 
     func show(guide: String, list: CandidateList?, converting: Bool, clause: Int, placement: CompositionPanelPlacement,
-              aboveWindowLevel: Int32, candidateScalePercent: Int = 100) {
+              aboveWindowLevel: Int32, candidateScalePercent: Int = 100, appearance: MacCandidateAppearance? = nil) {
+        let changed = appearanceStyle != appearance
+        if changed {
+            appearanceStyle = appearance
+            applyPanelAppearance()
+            rowsKey = nil
+        }
         let scale = CGFloat(min(200, max(80, candidateScalePercent))) / 100
         if candidateFont.pointSize != 15 * scale {
             candidateFont = NSFont.systemFont(ofSize: 15 * scale)
-            candidateRowHeight = 32 * scale
+            rowsKey = nil
         }
+        candidateRowHeight = 32 * scale + CGFloat(appearance?.spacing ?? 0)
         content = Content(guide: guide, list: list, converting: converting, placement: placement)
         window.level = NSWindow.Level(rawValue: max(NSWindow.Level.floating.rawValue, Int(aboveWindowLevel) + 1))
 
@@ -312,6 +383,57 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
             }
         }
         layout()
+    }
+
+    private func applyPanelAppearance() {
+        let root = NSView(frame: panelContent.frame)
+        root.wantsLayer = true
+        root.layer?.cornerRadius = 18
+        root.layer?.masksToBounds = true
+        window.backgroundColor = .clear
+        window.isOpaque = false
+        if let style = appearanceStyle {
+            let tint = MacCandidateAppearance.color(style.background, fallback: .windowBackgroundColor)
+            let opacity = 1 - CGFloat(style.backgroundTransparency) / 100
+            if style.glass && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
+                #if compiler(>=6.2)
+                if #available(macOS 26.0, *) {
+                    let glass = NSGlassEffectView(frame: root.bounds)
+                    glass.autoresizingMask = [.width, .height]
+                    glass.cornerRadius = 18
+                    glass.style = style.refraction >= 50 ? .clear : .regular
+                    glass.tintColor = tint.withAlphaComponent(opacity)
+                    root.addSubview(glass)
+                } else {
+                    addMaterial(to: root, tint: tint, opacity: opacity)
+                }
+                #else
+                addMaterial(to: root, tint: tint, opacity: opacity)
+                #endif
+            } else {
+                root.layer?.backgroundColor = tint.cgColor
+            }
+        } else {
+            root.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+        }
+        panelContent.frame = root.bounds
+        panelContent.autoresizingMask = [.width, .height]
+        root.addSubview(panelContent)
+        window.contentView = root
+    }
+
+    private func addMaterial(to root: NSView, tint: NSColor, opacity: CGFloat) {
+        let blur = NSVisualEffectView(frame: root.bounds)
+        blur.autoresizingMask = [.width, .height]
+        blur.blendingMode = .behindWindow
+        blur.material = .popover
+        blur.state = .active
+        root.addSubview(blur)
+        let film = NSView(frame: root.bounds)
+        film.autoresizingMask = [.width, .height]
+        film.wantsLayer = true
+        film.layer?.backgroundColor = tint.withAlphaComponent(opacity).cgColor
+        root.addSubview(film)
     }
 
     func hide() {
@@ -346,11 +468,11 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
         let pageStart = content.pageStart
         let end = content.converting ? min(items.count, pageStart + Self.candidatesPerPage) : items.count
         let range = pageStart..<end
-        guideLabel.attributedStringValue = styled(content.guide, font: Self.guideFont, color: .labelColor, lineBreakMode: .byTruncatingTail)
-        meaningLabel.attributedStringValue = styled(meaning ?? "", font: Self.meaningFont, color: .secondaryLabelColor)
+        guideLabel.attributedStringValue = styled(content.guide, font: Self.guideFont, color: ink, lineBreakMode: .byTruncatingTail)
+        meaningLabel.attributedStringValue = styled(meaning ?? "", font: Self.meaningFont, color: secondaryInk)
         let position = content.converting && items.count > Self.candidatesPerPage
             ? "\(max(0, list?.selected ?? 0) + 1) / \(items.count)" : ""
-        positionLabel.attributedStringValue = styled(position, font: Self.guideFont, color: .secondaryLabelColor, alignment: .right)
+        positionLabel.attributedStringValue = styled(position, font: Self.guideFont, color: secondaryInk, alignment: .right)
         positionLabel.alignment = .right
         let rowInset = 2 * Self.candidatePadding
         let scrollerWidth = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
@@ -362,7 +484,7 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
         }.max() ?? 0
         let listWidth = items.isEmpty ? 0 : longestRow + numberWidth + rowInset + scrollerWidth
         let width = min(max(listWidth, naturalWidth(of: guideLabel), naturalWidth(of: meaningLabel), naturalWidth(of: positionLabel), 44),
-                        floor(min(content.placement.visible.width, Self.maxWidth)) - 2 * padding)
+                        floor(min(content.placement.visible.width, CGFloat(appearanceStyle?.width ?? Int(Self.maxWidth)))) - 2 * padding)
         var remaining = content.placement.availableHeight - 2 * padding
         let layoutManager = NSLayoutManager()
         let guideLineHeight = ceil(layoutManager.defaultLineHeight(for: Self.guideFont))
@@ -457,14 +579,14 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
     }
 
     private func candidateText(_ item: String, note: String?, color: String?) -> CandidateText {
-        let title = styled(item, font: candidateFont, color: .labelColor)
+        let title = styled(item, font: candidateFont, color: ink)
         measuringLabel.attributedStringValue = title
         let titleWidth = naturalWidth(of: measuringLabel)
         let swatch = ColorSwatchRgba.decode(color)
         guard let note, !note.isEmpty else {
             return CandidateText(title: title, titleWidth: titleWidth, note: nil, noteWidth: 0, swatch: swatch)
         }
-        let detail = styled(note, font: Self.guideFont, color: .secondaryLabelColor, alignment: .right)
+        let detail = styled(note, font: Self.guideFont, color: secondaryInk, alignment: .right)
         measuringLabel.attributedStringValue = detail
         return CandidateText(title: title, titleWidth: titleWidth, note: detail, noteWidth: naturalWidth(of: measuringLabel), swatch: swatch)
     }
@@ -536,7 +658,7 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
         let padding = Self.candidatePadding
         let numberWidth = item.number == nil ? 0 : Self.numberColumnWidth
         if let number = item.number {
-            let label = addLabel(styled(String(number), font: Self.guideFont, color: .secondaryLabelColor), to: cell)
+            let label = addLabel(styled(String(number), font: Self.guideFont, color: secondaryInk), to: cell)
             NSLayoutConstraint.activate([
                 label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: padding),
                 label.widthAnchor.constraint(equalToConstant: numberWidth)
@@ -580,6 +702,7 @@ final class CompositionPanel: NSObject, NSTableViewDataSource, NSTableViewDelega
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
         let view = CandidateRowView()
+        view.appearanceStyle = appearanceStyle
         view.choose = { [weak self] row in
             guard let self else { return false }
             return self.chooseVisibleRow(self.table.row(for: row))

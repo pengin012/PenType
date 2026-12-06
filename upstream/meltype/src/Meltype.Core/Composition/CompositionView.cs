@@ -43,7 +43,8 @@ public sealed record CompositionView(
     int CaretBack = 0,
     // 候補と同じ順・件数の色見本 (#rrggbbaa)。色見本が無い候補は null、一覧全体で不要なら null
     IReadOnlyList<string?>? Colors = null,
-    int CandidateScalePercent = 100);
+    int CandidateScalePercent = 100,
+    MacAppearance? MacAppearance = null);
 
 /// <summary>
 /// キーを 1 つ押した。Ch は入力する文字 (キーボード配列は OS 側で解決済み。文字を生まないキーなら null)。

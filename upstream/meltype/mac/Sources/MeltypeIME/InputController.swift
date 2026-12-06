@@ -443,7 +443,7 @@ final class MeltypeInputController: IMKInputController, ModeServiceTarget {
         }
 
         Self.compositionPanel.show(guide: guide, list: view.candidates, converting: view.converting, clause: view.selectedClause, placement: placement,
-                   aboveWindowLevel: client.windowLevel(), candidateScalePercent: view.candidateScalePercent ?? 100)
+                   aboveWindowLevel: client.windowLevel(), candidateScalePercent: view.candidateScalePercent ?? 100, appearance: view.macAppearance)
     }
 
     private func sendCandidate(_ event: String, index: Int) {

@@ -536,6 +536,45 @@ public sealed class Settings
      Description("「あ」「A」の文字の色を #RRGGBB で書きます (例: #000000)。空なら白。")]
     public string ModeIndicatorTextColor { get; set; } = "";
 
+    [Category("外観"), DisplayName("ガラスの背景"), Platforms(Platform.Mac), Description("候補窓と設定アプリで半透明の背景を使います。")]
+    public bool MacGlassBackground { get; set; } = true;
+
+    [Category("外観"), DisplayName("ガラスのボタン"), Platforms(Platform.Mac), Description("候補行と設定アプリの操作面を独立して調整します。")]
+    public bool MacGlassButtons { get; set; } = true;
+
+    [Category("外観"), DisplayName("背景の透明度 (%)"), Platforms(Platform.Mac), Description("0〜90%。")]
+    public int MacBackgroundTransparency { get; set; } = 48;
+
+    [Category("外観"), DisplayName("ボタンの透明度 (%)"), Platforms(Platform.Mac), Description("0〜90%。")]
+    public int MacButtonTransparency { get; set; } = 48;
+
+    [Category("外観"), DisplayName("縁の光 (%)"), Platforms(Platform.Mac), Description("0〜100%。候補行の反射の強さです。")]
+    public int MacGlassHighlight { get; set; } = 65;
+
+    [Category("外観"), DisplayName("ガラス効果の強さ (%)"), Platforms(Platform.Mac), Description("0〜100%。macOS 26以降は値に応じて標準・クリアのガラスを切り替えます。")]
+    public int MacGlassRefraction { get; set; } = 65;
+
+    [Category("外観"), DisplayName("候補行の角丸"), Platforms(Platform.Mac), Description("4〜24 pt。")]
+    public int MacCandidateRadius { get; set; } = 14;
+
+    [Category("外観"), DisplayName("候補行の余白"), Platforms(Platform.Mac), Description("0〜10 pt。")]
+    public int MacCandidateSpacing { get; set; } = 3;
+
+    [Category("外観"), DisplayName("候補窓の最大幅"), Platforms(Platform.Mac), Description("280〜720 pt。画面に収まる範囲で適用します。")]
+    public int MacCandidateWidth { get; set; } = 520;
+
+    [Category("外観"), DisplayName("候補窓の背景色"), Platforms(Platform.Mac), Description("空欄ならシステムの色。#RRGGBB で指定します。")]
+    public string MacGlassBackgroundColor { get; set; } = "";
+
+    [Category("外観"), DisplayName("候補ボタンの色"), Platforms(Platform.Mac), Description("空欄ならシステムの色。#RRGGBB で指定します。")]
+    public string MacGlassButtonColor { get; set; } = "";
+
+    [Category("外観"), DisplayName("選択候補の色"), Platforms(Platform.Mac), Description("空欄ならシステムのアクセント色。#RRGGBB で指定します。")]
+    public string MacGlassAccentColor { get; set; } = "";
+
+    [Category("外観"), DisplayName("候補の文字色"), Platforms(Platform.Mac), Description("空欄ならシステムの色。#RRGGBB で指定します。")]
+    public string MacGlassTextColor { get; set; } = "";
+
     [Category("表示"), DisplayName("変換ボックスの位置"), Platforms(Platform.Windows),
      Description("入力位置に重ねる: 打っている文字が入力欄の中の入力位置にそのまま出ているように見えます。カーソルの下: 入力位置の下に別の枠で出します (今までの出し方)。カーソルの上: 入力位置の上に別の枠で出します (候補の一覧が入力欄や下の行を隠さない)。入力位置が分からないアプリでは、どれも入力欄の下に出します。")]
     public CompositionPlacement CompositionPlacement { get; set; } = CompositionPlacement.Overlay;

@@ -45,6 +45,7 @@ internal static class CompositionOutput
         var view = state.Out.View is { } shown ? SessionResult.ForFront(shown, env.Settings.ShowsGuide, env.Settings.NumberKeysSelectCandidates) : null;
         return new SessionResult(consumed, output.Commits.ToList(), view is null ? null : view with
         {
+            MacAppearance = OperatingSystem.IsMacOS() ? MacAppearance.From(env.Settings) : null,
             CandidateScalePercent = env.Settings.CompositionSize switch
             {
                 CompositionSize.Small => 80,
