@@ -12,3 +12,9 @@ PenType は日本語と英語を入力するオープンソース IME です。
 - **追加のモデル**は配布元ごとにライセンスが異なります。llama.cpp を同梱した macOS ビルドでは `zenzai/LICENSE-llama.cpp.txt` を参照してください。
 
 同梱内容は OS とビルド構成で異なります。[Android 固有の通知](https://github.com/pengin012/PenType/blob/main/upstream/meltype/android/THIRD-PARTY-NOTICES.md)
+
+## 改変について
+
+PenType は Meltype のソース（基準コミット `ba489320e28518cbcc79dabd41b3f46dcddafeb7`、2026-12-04 時点）を改変したものです。
+主な改変：アプリ名・入力ソース ID・アプリ ID の PenType への変更、Android フリッククライアントの追加・改善、プライバシーモードとローカルモデル管理の追加、性能改善。改変の全体像は Git の履歴にも残っています。
+なお `upstream/meltype/THIRD-PARTY-NOTICES.md` の Meltype という名称とパスは、PenType の配布物では PenType に読み替えてください（例：Meltype.app → PenType.app）。
