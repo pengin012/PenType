@@ -5,7 +5,6 @@ package app.meltype.keyboard.view
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -16,9 +15,9 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import kotlin.math.roundToInt
 import app.meltype.keyboard.input.Direction
 import app.meltype.keyboard.input.EnterKind
-import app.meltype.keyboard.input.FlickSensitivity
 import app.meltype.keyboard.input.KeyRepeater
 import app.meltype.keyboard.input.ShiftState
 import app.meltype.keyboard.input.SoftKeyTapAcceptance
@@ -86,7 +85,50 @@ class KeyboardView(context: Context) : View(context) {
             requestLayout()
         }
 
-    var flickSensitivity = FlickSensitivity.Standard
+    fun applyAppearance(settings: app.meltype.keyboard.Settings) {
+        keyboardHeight = settings.keyboardHeight
+        val dimensionsChanged = heightPercent != settings.keyHeightPercent ||
+            widthPercent != settings.keyWidthPercent || keyGapDp != settings.keyGapDp
+        if (dimensionsChanged) {
+            heightPercent = settings.keyHeightPercent
+            widthPercent = settings.keyWidthPercent
+            keyGapDp = settings.keyGapDp
+            cancelTouch()
+            updateCells()
+            rebuildFaces()
+            requestLayout()
+        }
+        val background = if (settings.glassBackgroundEnabled) settings.glassStyle else null
+        val buttons = if (settings.glassButtonsEnabled) settings.buttonGlassStyle else null
+        val colors = Palette.of(context)
+        val radius = settings.keyRadiusDp
+        val shortcuts = settings.showShortcuts
+        if (textPercent != settings.keyTextPercent || backgroundGlass != background ||
+            buttonGlass != buttons || palette != colors || radiusDp != radius ||
+            showShortcuts != shortcuts || dimensionsChanged) {
+            textPercent = settings.keyTextPercent
+            backgroundGlass = background
+            buttonGlass = buttons
+            palette = colors
+            radiusDp = radius
+            showShortcuts = shortcuts
+            invalidate()
+        }
+    }
+
+    private var heightPercent = 100
+    private var widthPercent = 100
+    private var keyGapDp = 6
+    private var textPercent = 100
+    private var radiusDp = 15
+    private var showShortcuts = true
+    private var backgroundGlass: GlassStyle? = null
+    private var buttonGlass: GlassStyle? = null
+    private val glass by lazy { PrismalSurface(context) }
+    private val keyGlass by lazy { PrismalSurface(context, cacheSize = 32) }
+    internal var showGlassBackdrop = false
+
+    var flickDistance = .25f
     var flickAlignment = FlickAlignment.Full
         set(value) {
             if (field == value) return
@@ -118,9 +160,9 @@ class KeyboardView(context: Context) : View(context) {
         resources.configuration.screenWidthDp.toFloat(), displayHeightDp(),
     )
     private val rowHeightPx: Float get() = metrics.rowDp * density
-    private val gapX: Float get() = metrics.gapXDp * density
-    private val gapY: Float get() = metrics.gapYDp * density
-    private val radius = 12 * density
+    private val gapX: Float get() = (metrics.gapXDp + keyGapDp - 6).coerceAtLeast(2) * density
+    private val gapY: Float get() = (metrics.gapYDp + keyGapDp - 6).coerceAtLeast(2) * density
+    private val radius get() = radiusDp * density
     private val outerSidePx: Float get() = metrics.sideDp * density
     private val outerTopPx: Float get() = metrics.topDp * density
     private val outerBottomPx: Float get() = metrics.bottomDp * density
@@ -130,7 +172,7 @@ class KeyboardView(context: Context) : View(context) {
         val widthDp = if (widthPx > 0) widthPx / density
                       else resources.configuration.screenWidthDp.toFloat()
         val heightDp = displayHeightDp()
-        val nextMetrics = KeyboardHeights.forViewport(widthDp, heightDp, keyboardHeight)
+        val nextMetrics = KeyboardHeights.forViewport(widthDp, heightDp, keyboardHeight, heightPercent)
         val nextLayout = FoldSplitLayout.forWindow(
             sourceLayout, widthDp, heightDp,
             resources.configuration.smallestScreenWidthDp,
@@ -153,6 +195,7 @@ class KeyboardView(context: Context) : View(context) {
         strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
     }
     private val iconFill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val labelPaints = arrayOf(textPaint, iconStroke, iconFill)
     private val fm = Paint.FontMetrics()
     private val rect = RectF()
 
@@ -267,36 +310,47 @@ class KeyboardView(context: Context) : View(context) {
     private fun updateCells() {
         if (width <= 0 || height <= 0) return
         val alignment = if (layout.id.isFlick || layout.id == LayoutId.NUMPAD) flickAlignment else FlickAlignment.Full
-        keyArea = alignment.area(width.toFloat(), outerSidePx, gapX, layout.columns, density)
+        keyArea = alignment.area(width.toFloat(), outerSidePx, gapX, layout.columns, density, widthPercent)
         cellW = keyArea.width.coerceAtLeast(1f) / layout.columns
         cellH = (height - outerTopPx - outerBottomPx).coerceAtLeast(1f) / layout.rows
     }
 
     override fun onDraw(canvas: Canvas) {
-        // IME container owns the translucent background; do not paint an opaque slab.
+        if (showGlassBackdrop) backgroundGlass?.let {
+            glass.draw(canvas, width, height, palette.accent, palette.background, 18f * density, it.surfaceAlpha, it, edge = false)
+        }
+        val style = buttonGlass
         val keys = layout.keys
         for (i in keys.indices) {
             val k = keys[i]
             keyRect(k, rect)
             val isPressed = k === pressed
             val action = k.action
-            val isPill = action == KeyAction.Enter
+            val isCommit = action == KeyAction.Enter
             val isChar = action is KeyAction.Text || action is KeyAction.Romaji || action is KeyAction.Flick || action == KeyAction.Space
             fill.color = when {
-                isPill -> if (isPressed) palette.pillPressed else palette.pill
+                isCommit -> if (isPressed) palette.pillPressed else palette.pill
                 isChar -> if (isPressed) palette.keyPressed else palette.key
                 else -> if (isPressed) palette.functionKeyPressed else palette.functionKey
             }
-            // あa と確定キーは、両端を半円にする。
-            // Same 12dp corner geometry for Return and letter keys.
-            // Color—not a distinct capsule silhouette—marks the commit key.
-            if (layout.id == LayoutId.FLICK && !isPill) {
-                fill.color = if (isPressed) palette.keyPressed else Color.TRANSPARENT
+            if (style == null) {
+                canvas.drawRoundRect(rect, radius, radius, fill)
+            } else {
+                val checkpoint = canvas.save()
+                canvas.translate(rect.left, rect.top)
+                val opacity = if (isPressed) (style.surfaceAlpha + 84).coerceAtMost(255) else style.surfaceAlpha
+                val accent = if (isCommit) fill.color else palette.accent
+                keyGlass.draw(canvas, rect.width().roundToInt(), rect.height().roundToInt(), accent,
+                    fill.color, radius, opacity, style, lens = true)
+                canvas.restoreToCount(checkpoint)
             }
-            val r = if (layout.id.isFlick && isPill) rect.height() / 2f else radius
-            canvas.drawRoundRect(rect, r, r, fill)
 
-            val foreground = if (isPill) palette.onPill else palette.text
+            val foreground = if (isCommit) palette.onPill else palette.text
+            val halo = if (android.graphics.Color.luminance(foreground) > .4f) 0xAA000000.toInt() else 0xDAFFFFFF.toInt()
+            for (paint in labelPaints) {
+                if (style != null) paint.setShadowLayer(2f * density, 0f, 0f, halo)
+                else paint.clearShadowLayer()
+            }
             val stroke = strokes[i]
             val fillPath = fills[i]
             if (action == KeyAction.Space && (layout.id == LayoutId.ROMAJI || layout.id == LayoutId.QWERTY || layout.id == LayoutId.SYMBOLS || layout.id == LayoutId.SYMBOLS2)) {
@@ -317,20 +371,24 @@ class KeyboardView(context: Context) : View(context) {
             } else {
                 val label = labels[i]
                 textPaint.color = foreground
-                textPaint.textSize = density * when {
+                textPaint.textSize = density * textPercent / 100f * when {
                     label.length > 1 -> if (rect.width() < NARROW_KEY_DP * density) 12.5f else 15f
                     else -> 23f
                 }
                 textPaint.getFontMetrics(fm)
                 canvas.drawText(label, rect.centerX(), rect.centerY() - (fm.ascent + fm.descent) / 2, textPaint)
-                if (layout.id == LayoutId.ENGLISH_FLICK && action is KeyAction.Flick) {
-                    action.character(Direction.DOWN)?.takeIf(Char::isDigit)?.let { digit ->
-                        textPaint.color = palette.subText
-                        textPaint.textAlign = Paint.Align.RIGHT
-                        textPaint.textSize = 10f * density
-                        canvas.drawText(digit.toString(), rect.right - 5f * density, rect.bottom - 4f * density, textPaint)
-                        textPaint.textAlign = Paint.Align.CENTER
-                    }
+                val shortcut = when {
+                    action == KeyAction.FlickModify -> "↓っ"
+                    layout.id == LayoutId.ENGLISH_FLICK && action is KeyAction.Flick ->
+                        action.character(Direction.DOWN)?.takeIf(Char::isDigit)?.toString()
+                    else -> null
+                }
+                if (showShortcuts && shortcut != null) {
+                    textPaint.color = palette.subText
+                    textPaint.textAlign = Paint.Align.RIGHT
+                    textPaint.textSize = 10f * density
+                    canvas.drawText(shortcut, rect.right - 5f * density, rect.bottom - 4f * density, textPaint)
+                    textPaint.textAlign = Paint.Align.CENTER
                 }
             }
         }
@@ -339,7 +397,7 @@ class KeyboardView(context: Context) : View(context) {
             val choices = flickChoices(active.action) ?: return
             val labels = if (layout.id.isEnglish) choices.map(shift::apply) else choices
             keyRect(active, rect)
-            flickPopup.draw(canvas, labels, flickDirection, palette, rect, width, height)
+            flickPopup.draw(canvas, labels, flickDirection, palette, rect, width, height, style)
         }
     }
 
@@ -419,7 +477,7 @@ class KeyboardView(context: Context) : View(context) {
         else -> null
     }
 
-    private val variantGuide = listOf("゛小", "゛", "小", "゜", "")
+    private val variantGuide = listOf("゛小", "゛", "小", "゜", "っ")
 
     private fun startPress(x: Float, y: Float, time: Long): Boolean {
         val k = keyAtPoint(x, y)
@@ -503,7 +561,7 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     private fun flickAt(x: Float, y: Float): Direction =
-        Direction.fromDelta(x - downX, y - downY, minOf(cellW, cellH) * flickSensitivity.distance)
+        Direction.fromDelta(x - downX, y - downY, minOf(cellW, cellH) * flickDistance)
 
     /** 押し続け・案内・カーソルの移動を止める。何も入力しない。 */
     fun cancelTouch() { tracker.cancel(); releaseTouch() }

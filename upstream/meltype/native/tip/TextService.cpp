@@ -2479,6 +2479,8 @@ void TextService::ShowCandidates(TfEditCookie ec, ITfContext* context, const Jso
     }
     // 出すもの (候補の一覧・もしかして・打ったキー・案内) は Meltype.exe が決める。どれも無ければ出さない
     CandidateView data;
+    const int percent = view[L"candidateScalePercent"].Int();
+    if (percent > 0) data.candidateScale = std::clamp(percent, 80, 200) / 100.f;
     const JsonValue& list = view[L"candidates"];
     for (const JsonValue& item : list[L"items"].array) data.candidates.push_back(item.Str());
     for (const JsonValue& item : list[L"notes"].array) data.notes.push_back(item.Str());

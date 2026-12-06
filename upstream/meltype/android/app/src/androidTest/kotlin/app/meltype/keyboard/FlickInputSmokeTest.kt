@@ -42,16 +42,12 @@ class FlickInputSmokeTest {
                 val service = KeyboardService.activeForSmokeTest?.get()
                 service?.activeKeysForSmokeTest() != null && service.nativeCoreActiveForSmokeTest()
             }
-            var initial: LayoutId? = null
-            instrumentation.runOnMainSync { initial = layout() }
-            if (initial == LayoutId.ENGLISH_FLICK) {
-                press("かな")
-            }
+            selectKanaWhenEnglish()
             eventually("The kana flick layout opened") { layout() == LayoutId.FLICK }
 
             verifyFlickGuide()
-            press("た", dy = -1)
-            press("゛小", dy = -1)
+            press("゛小", dy = 1)
+            eventually("The shortcut inserted small tsu in one gesture") { editor.text.toString() == "っ" }
             press("か")
             press("゛小", dx = -1)
             press("は")
@@ -77,6 +73,36 @@ class FlickInputSmokeTest {
         }
     }
 
+    @Test fun restoresFlickLanguageAfterASpecialFieldAndReopening() {
+        settings.flickEnabled = true
+        settings.privateMode = false
+        withEditor({ EditText(it).apply { inputType = InputType.TYPE_CLASS_TEXT } }) {
+            selectKanaWhenEnglish()
+            eventually("Japanese flick ready") { layout() == LayoutId.FLICK }
+            press("ABC")
+            eventually("English flick choice saved") {
+                layout() == LayoutId.ENGLISH_FLICK && !settings.lastFlickJapanese
+            }
+        }
+        withEditor({ EditText(it).apply { inputType = InputType.TYPE_CLASS_TEXT } }) { editor ->
+            eventually("English flick restored") { layout() == LayoutId.ENGLISH_FLICK }
+            press("abc")
+            eventually("English input reached the reopened editor") { editor.text.toString() == "a" }
+            press("かな")
+            eventually("Japanese flick choice saved") {
+                layout() == LayoutId.FLICK && settings.lastFlickJapanese
+            }
+        }
+        withEditor({ EditText(it).apply { inputType = InputType.TYPE_CLASS_NUMBER } }) {
+            eventually("Number field still opens the keypad") { layout() == LayoutId.NUMPAD }
+        }
+        withEditor({ EditText(it).apply { inputType = InputType.TYPE_CLASS_TEXT } }) { editor ->
+            eventually("Japanese flick restored after the number field") { layout() == LayoutId.FLICK }
+            press("あ")
+            eventually("Japanese input reached the reopened editor") { editor.text.toString() == "あ" }
+        }
+    }
+
     @Test fun protectedEditorsDoNotExposeTheirContextToTheKeyboard() {
         settings.flickEnabled = true
         settings.readEditorContext = true
@@ -98,12 +124,10 @@ class FlickInputSmokeTest {
         try {
             withEditor({ context -> ObservedEditor(context, InputType.TYPE_CLASS_TEXT) }) { editor ->
                 eventually("A flick layout opened in private mode") { layout()?.isFlick == true }
-                var english = false
-                instrumentation.runOnMainSync { english = layout() == LayoutId.ENGLISH_FLICK }
-                if (english) press("かな")
+                selectKanaWhenEnglish()
                 eventually("The kana layout opened in private mode") { layout() == LayoutId.FLICK }
                 press("た", dy = -1)
-                press("゛小", dy = -1)
+                press("゛小")
                 eventually("Kana still reached the private editor") { editor.text.toString() == "probeっ" }
                 instrumentation.runOnMainSync { assertEquals("The keyboard requested private context", 0, editor.reads) }
             }
@@ -208,6 +232,14 @@ class FlickInputSmokeTest {
         } finally {
             instrumentation.runOnMainSync { gesture.send(MotionEvent.ACTION_CANCEL) }
         }
+    }
+
+    private fun selectKanaWhenEnglish() {
+        instrumentation.runOnMainSync {
+            // 入力欄の切り替えが間に入ると配列が変わるので、判定とタップを同じ処理で行う。
+            if (layout() == LayoutId.ENGLISH_FLICK) startTouch("かな").send(MotionEvent.ACTION_UP)
+        }
+        instrumentation.waitForIdleSync()
     }
 
     private fun press(label: String, dx: Int = 0, dy: Int = 0) {

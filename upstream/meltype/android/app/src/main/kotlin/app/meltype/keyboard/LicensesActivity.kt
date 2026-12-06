@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.widget.ScrollView
 import android.widget.TextView
 import app.meltype.keyboard.view.Palette
+import app.meltype.keyboard.view.glassBackdrop
 
 /** ライセンスの表示。長いので、読み込みは別のスレッドで行う。 */
 class LicensesActivity : Activity() {
@@ -26,7 +27,9 @@ class LicensesActivity : Activity() {
             this.text = getString(R.string.licenses_loading)
         }
         setContentView(ScrollView(this).apply {
-            setBackgroundColor(palette.background)
+            if (Settings(this@LicensesActivity).glassBackgroundEnabled) {
+                background = glassBackdrop(this@LicensesActivity, palette.background)
+            } else setBackgroundColor(palette.background)
             addView(text)
             padForSystemBars()
         })
@@ -48,6 +51,6 @@ class LicensesActivity : Activity() {
         private val FILES = listOf("NOTICES.md", "LICENSE", "THIRD-PARTY-NOTICES.md",
             "CORE-THIRD-PARTY-NOTICES.md", "MOZC_NOTICES.txt", "APACHE-2.0.txt",
             "benizara-MIT.txt", "dotnet-license.txt", "dotnet-third-party-notices.txt",
-            "LICENSE-llama.cpp.txt", "LICENSE-zenz.txt", "LICENSE-openssl.txt")
+            "LICENSE-llama.cpp.txt", "LICENSE-zenz.txt", "LICENSE-openssl.txt", "LICENSE-prismal-agsl.txt")
     }
 }

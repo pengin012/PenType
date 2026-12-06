@@ -236,9 +236,15 @@ internal static class ImeContractTests
         Assert.Equal("は", front.Composition["t1"]);
         Flick(KanaKeyAction.Insert, 'つ');
         Flick(KanaKeyAction.Cycle);
+        Assert.Equal("はっ", front.Composition["t1"]);
+        Flick(KanaKeyAction.Cycle);
         Assert.Equal("はづ", front.Composition["t1"]);
         Flick(KanaKeyAction.Cycle);
-        Assert.Equal("はっ", front.Composition["t1"]);
+        Assert.Equal("はつ", front.Composition["t1"]);
+        Flick(KanaKeyAction.Voiced);
+        Assert.Equal("はづ", front.Composition["t1"]);
+        Flick(KanaKeyAction.Cycle);
+        Flick(KanaKeyAction.Cycle);
         front.Event("AlphanumericModeSelected");
         front.Type("abcxyz");
         Assert.Equal("きっはっabcxyz", front.Document);

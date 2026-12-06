@@ -8,6 +8,7 @@ import app.meltype.keyboard.core.CoreConfig
 import app.meltype.keyboard.core.coreDataDirectory
 import app.meltype.keyboard.input.FlickSensitivity
 import app.meltype.keyboard.view.KeyboardHeight
+import app.meltype.keyboard.view.GlassStyle
 import app.meltype.keyboard.view.FlickAlignment
 
 /**
@@ -65,6 +66,10 @@ class Settings(private val context: Context) {
     fun unregisterChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
         prefs.unregisterOnSharedPreferenceChangeListener(listener)
 
+    internal var lastFlickJapanese: Boolean
+        get() = prefs.getBoolean("last_flick_japanese", true)
+        set(value) { prefs.edit().putBoolean("last_flick_japanese", value).apply() }
+
     var flickEnabled: Boolean
         get() = prefs.getBoolean(KEY_FLICK, false)
         set(value) { prefs.edit().putBoolean(KEY_FLICK, value).apply() }
@@ -76,6 +81,81 @@ class Settings(private val context: Context) {
         }
         set(value) { prefs.edit().putString(KEY_KEYBOARD_HEIGHT, value.name).apply() }
 
+    var keyHeightPercent: Int
+        get() = prefs.getInt("key_height_percent", 100).coerceIn(90, 125)
+        set(value) { prefs.edit().putInt("key_height_percent", value.coerceIn(90, 125)).apply() }
+
+    var keyWidthPercent: Int
+        get() = prefs.getInt("key_width_percent", 100).coerceIn(70, 100)
+        set(value) { prefs.edit().putInt("key_width_percent", value.coerceIn(70, 100)).apply() }
+
+    var keyGapDp: Int
+        get() = prefs.getInt("key_gap_dp", 6).coerceIn(2, 10)
+        set(value) { prefs.edit().putInt("key_gap_dp", value.coerceIn(2, 10)).apply() }
+
+    var keyTextPercent: Int
+        get() = prefs.getInt("key_text_percent", 100).coerceIn(85, 120)
+        set(value) { prefs.edit().putInt("key_text_percent", value.coerceIn(85, 120)).apply() }
+
+    private val legacyGlass: Boolean
+        get() = prefs.getBoolean("liquid_glass", prefs.getBoolean("glass_keyboard", false))
+
+    var glassBackgroundEnabled: Boolean
+        get() = prefs.getBoolean("glass_background_enabled", legacyGlass)
+        set(value) { prefs.edit().putBoolean("glass_background_enabled", value).apply() }
+
+    var glassButtonsEnabled: Boolean
+        get() = prefs.getBoolean("glass_buttons_enabled", legacyGlass)
+        set(value) { prefs.edit().putBoolean("glass_buttons_enabled", value).apply() }
+
+    internal var glassStyle: GlassStyle
+        get() = GlassStyle(
+            prefs.getInt("glass_transparency", GlassStyle.Default.transparency).coerceIn(GlassStyle.Transparency),
+            prefs.getInt("glass_highlight", GlassStyle.Default.highlight).coerceIn(GlassStyle.Effect),
+            prefs.getInt("glass_refraction", GlassStyle.Default.refraction).coerceIn(GlassStyle.Effect),
+        )
+        set(value) {
+            prefs.edit()
+                .putInt("glass_transparency", value.transparency)
+                .putInt("glass_highlight", value.highlight)
+                .putInt("glass_refraction", value.refraction)
+                .apply()
+        }
+
+    internal var buttonGlassStyle: GlassStyle
+        get() = GlassStyle(
+            prefs.getInt("button_glass_transparency", 58).coerceIn(GlassStyle.Transparency),
+            prefs.getInt("button_glass_highlight", glassStyle.highlight).coerceIn(GlassStyle.Effect),
+            prefs.getInt("button_glass_refraction", glassStyle.refraction).coerceIn(GlassStyle.Effect),
+        )
+        set(value) { prefs.edit().putInt("button_glass_transparency", value.transparency)
+            .putInt("button_glass_highlight", value.highlight).putInt("button_glass_refraction", value.refraction).apply() }
+
+    internal var keyboardColorMode: String
+        get() = prefs.getString("keyboard_color_mode", "system") ?: "system"
+        set(value) { prefs.edit().putString("keyboard_color_mode", value).apply() }
+
+    internal var keyRadiusDp: Int
+        get() = prefs.getInt("key_radius_dp", 15).coerceIn(4, 28)
+        set(value) { prefs.edit().putInt("key_radius_dp", value.coerceIn(4, 28)).apply() }
+
+    internal var candidateTextSize: Int
+        get() = prefs.getInt("candidate_text_size", 17).coerceIn(13, 23)
+        set(value) { prefs.edit().putInt("candidate_text_size", value.coerceIn(13, 23)).apply() }
+
+    internal var showShortcuts: Boolean
+        get() = prefs.getBoolean("show_key_shortcuts", true)
+        set(value) { prefs.edit().putBoolean("show_key_shortcuts", value).apply() }
+
+    internal fun color(role: String): Int? = if (prefs.contains("appearance_$role")) prefs.getInt("appearance_$role", 0) else null
+
+    internal fun setColor(role: String, value: Int?) {
+        val key = "appearance_$role"
+        val edit = prefs.edit()
+        if (value == null) edit.remove(key) else edit.putInt(key, value)
+        edit.apply()
+    }
+
     var flickAlignment: FlickAlignment
         get() {
             val saved = prefs.getString(KEY_FLICK_ALIGNMENT, null)
@@ -83,12 +163,13 @@ class Settings(private val context: Context) {
         }
         set(value) { prefs.edit().putString(KEY_FLICK_ALIGNMENT, value.name).apply() }
 
-    var flickSensitivity: FlickSensitivity
+    var flickDistancePercent: Int
         get() {
             val saved = prefs.getString(KEY_FLICK_SENSITIVITY, null)
-            return FlickSensitivity.entries.firstOrNull { it.name == saved } ?: FlickSensitivity.Standard
+            val legacy = FlickSensitivity.entries.firstOrNull { it.name == saved } ?: FlickSensitivity.Standard
+            return prefs.getInt("flick_distance_percent", (legacy.distance * 100f).toInt()).coerceIn(15, 40)
         }
-        set(value) { prefs.edit().putString(KEY_FLICK_SENSITIVITY, value.name).apply() }
+        set(value) { prefs.edit().putInt("flick_distance_percent", value.coerceIn(15, 40)).apply() }
 
     var backgroundUri: String?
         get() = prefs.getString(KEY_BACKGROUND, null)
@@ -96,7 +177,7 @@ class Settings(private val context: Context) {
 
     var backgroundOpacity: Int
         get() = prefs.getInt(KEY_BACKGROUND_OPACITY, DEFAULT_BACKGROUND_OPACITY)
-            .takeIf { it in BACKGROUND_OPACITY_LEVELS } ?: DEFAULT_BACKGROUND_OPACITY
+            .coerceIn(0, 100)
         set(value) { prefs.edit().putInt(KEY_BACKGROUND_OPACITY, value).apply() }
 
     var flickGuideEnabled: Boolean
@@ -122,7 +203,6 @@ class Settings(private val context: Context) {
         const val KEY_BACKGROUND_OPACITY = "background_opacity"
         private const val KEY_FLICK_GUIDE = "flick_guide_enabled"
         private const val DEFAULT_BACKGROUND_OPACITY = 43
-        val BACKGROUND_OPACITY_LEVELS = listOf(20, DEFAULT_BACKGROUND_OPACITY, 60)
         const val KEY_EMOJI_ENABLED = "emoji_enabled"
         const val KEY_HAPTIC_ENABLED = "haptic_enabled"
 

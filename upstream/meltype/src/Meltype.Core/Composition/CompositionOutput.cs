@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Meltype Contributors
 
+using Meltype.Config;
 using Meltype.Dictionary;
 using Meltype.Notation;
 
@@ -42,7 +43,17 @@ internal static class CompositionOutput
         if (!consumed && typed) state.Last = state.Last with { Committed = "" };
         // 操作ガイドを出さない設定では、入力に応じた案内 (手動判定の提案・予測など) だけ。どのフロントもこの表示を受け取る
         var view = state.Out.View is { } shown ? SessionResult.ForFront(shown, env.Settings.ShowsGuide, env.Settings.NumberKeysSelectCandidates) : null;
-        return new SessionResult(consumed, output.Commits.ToList(), view);
+        return new SessionResult(consumed, output.Commits.ToList(), view is null ? null : view with
+        {
+            CandidateScalePercent = env.Settings.CompositionSize switch
+            {
+                CompositionSize.Small => 80,
+                CompositionSize.Large => 125,
+                CompositionSize.ExtraLarge => 160,
+                CompositionSize.Huge => 200,
+                _ => 100,
+            },
+        });
     }
 
     public static void PassCurrent(CompositionEnv env) => env.Output.PassedCurrent = true;

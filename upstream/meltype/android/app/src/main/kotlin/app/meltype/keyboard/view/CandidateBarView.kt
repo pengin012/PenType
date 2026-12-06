@@ -5,6 +5,8 @@ package app.meltype.keyboard.view
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.Gravity
@@ -13,13 +15,37 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.meltype.keyboard.core.DisplayCandidate
+import app.meltype.keyboard.Settings
 
 /** 変換候補を横に並べる。高さは候補が空でも変わらず、画面サイズに応じて決まる。 */
 class CandidateBarView(context: Context) : HorizontalScrollView(context) {
     var onPick: ((index: Int) -> Unit)? = null
 
     private var palette = Palette.of(context)
+    private var candidateTextSize = 17
+
+    internal fun applyAppearance(settings: Settings) {
+        val nextPalette = Palette.of(context)
+        val size = settings.candidateTextSize
+        val style = if (settings.glassButtonsEnabled) settings.buttonGlassStyle else null
+        if (nextPalette == palette && size == candidateTextSize && style == glassStyle) return
+        palette = nextPalette
+        candidateTextSize = size
+        glassStyle = style
+        styleCandidates()
+    }
+
     private val density = resources.displayMetrics.density
+
+    internal var glassStyle: GlassStyle? = null
+        private set
+
+    var heightPercent = 100
+        set(value) {
+            if (field == value) return
+            field = value
+            requestLayout()
+        }
 
     var keyboardHeight = KeyboardHeight.Standard
         set(value) {
@@ -28,10 +54,34 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
             requestLayout()
         }
 
-    private val row = LinearLayout(context).apply {
+    private val candidateGlass by lazy { PrismalSurface(context, cacheSize = 32) }
+    private val row = object : LinearLayout(context) {
+        private val visible = Rect()
+
+        override fun dispatchDraw(canvas: Canvas) {
+            val style = glassStyle
+            if (style != null && canvas.getClipBounds(visible)) {
+                val gap = (2 * density).toInt()
+                // 背景は見えている候補だけに描き、同じサイズと色のシェーダーを共有する。
+                for (index in 0 until childCount) {
+                    val child = getChildAt(index)
+                    if (child.right <= visible.left || child.left >= visible.right) continue
+                    val selected = index == shownSelected
+                    val base = if (selected) palette.accent else palette.key
+                    val save = canvas.save()
+                    canvas.translate(child.left.toFloat(), child.top + gap.toFloat())
+                    candidateGlass.draw(canvas, child.width, child.height - 2 * gap,
+                        if (selected) base else palette.accent, base, 12 * density,
+                        if (selected) (style.surfaceAlpha + 72).coerceAtMost(255) else style.surfaceAlpha,
+                        style, lens = true)
+                    canvas.restoreToCount(save)
+                }
+            }
+            super.dispatchDraw(canvas)
+        }
+    }.apply {
         orientation = LinearLayout.HORIZONTAL
-        // Also restores the 12dp leading/trailing inset visible on iOS.
-        setPadding((7*density).toInt(), 0, (7*density).toInt(), 0)
+        setPadding((7 * density).toInt(), 0, (7 * density).toInt(), 0)
     }
     private var shown: List<DisplayCandidate> = emptyList()
     private var shownSelected: Int? = null
@@ -54,7 +104,6 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
                 val tv = TextView(context).apply {
                     text = c.text
                     contentDescription = "変換候補: " + c.text
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
                     gravity = Gravity.CENTER
                     setPadding(pad, 0, pad, 0)
                     minWidth = (64*density).toInt()
@@ -78,20 +127,26 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
         }
         shown = candidates
         shownSelected = selected
-        for (i in 0 until row.childCount) {
-            val tv = row.getChildAt(i) as TextView
-            val on = i == selected
-            // Suggestions are text directly on the translucent IME surface.
-            // No white pills or selected-item background: touch targets remain
-            // full-size TextViews, independent of their visual background.
-            tv.background = null
-            tv.typeface = if (on) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-            tv.setTextColor(if (on) palette.pill else palette.text)
-        }
+        styleCandidates()
         if (selected != null && selected in 0 until row.childCount) {
             val target = row.getChildAt(selected)
             post { scrollIntoView(target) }
         }
+    }
+
+    private fun styleCandidates() {
+        for (i in 0 until row.childCount) {
+            val view = row.getChildAt(i) as TextView
+            val selected = i == shownSelected
+            view.setTextSize(TypedValue.COMPLEX_UNIT_SP, candidateTextSize.toFloat())
+            view.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            view.setTextColor(when {
+                selected && glassStyle != null -> palette.onAccent
+                selected -> palette.pill
+                else -> palette.text
+            })
+        }
+        row.invalidate()
     }
 
     private fun scrollIntoView(v: View) {
@@ -107,9 +162,7 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         palette = Palette.of(context)
-        val currentSelection = shownSelected
-        shownSelected = null
-        show(shown, currentSelection)
+        styleCandidates()
         requestLayout()
     }
 
@@ -119,7 +172,7 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
             resources.configuration.screenHeightDp.toFloat(),
             resources.displayMetrics.heightPixels / density,
         )
-        val barHeight = (KeyboardHeights.forViewport(widthDp, heightDp, keyboardHeight).barDp * density).toInt()
+        val barHeight = (KeyboardHeights.forViewport(widthDp, heightDp, keyboardHeight, heightPercent).barDp * density).toInt()
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(barHeight, MeasureSpec.EXACTLY))
     }
 }

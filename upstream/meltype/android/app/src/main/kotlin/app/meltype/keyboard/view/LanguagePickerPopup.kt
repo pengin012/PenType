@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
 import app.meltype.keyboard.layout.LayoutId
+import app.meltype.keyboard.Settings
 
 /**
  * A one-touch language picker: hold Space, slide into a row, then release.
@@ -68,14 +69,19 @@ internal class LanguagePickerPopup(private val context: Context) {
         items = languages + if (allowEmoji) listOf(Item("絵文字", emoji = true)) else emptyList()
 
         val palette = Palette.of(context)
+        val settings = Settings(context)
         val rowViews = ArrayList<TextView>()
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
-            background = GradientDrawable().apply {
-                setColor(palette.key)
-                cornerRadius = 17f * density
+            background = if (settings.glassBackgroundEnabled) {
+                val style = settings.glassStyle
+                glassBackground(context, palette.key, 17f, style, alpha = style.keyAlpha)
             }
+                else GradientDrawable().apply {
+                    setColor(palette.key)
+                    cornerRadius = 17f * density
+                }
         }
         items.forEach { item ->
             val row = TextView(context).apply {
@@ -168,12 +174,17 @@ internal class LanguagePickerPopup(private val context: Context) {
         rows.forEachIndexed { i, row ->
             val isHovered = hovered == i
             val isCurrent = items[i].language == selected
-            row.background = GradientDrawable().apply {
-                setColor(when {
-                    isHovered -> palette.accent
-                    isCurrent -> palette.keyPressed
-                    else -> Color.TRANSPARENT
-                })
+            val base = when {
+                isHovered -> palette.accent
+                isCurrent -> palette.keyPressed
+                else -> palette.key
+            }
+            val settings = Settings(context)
+            row.background = if (settings.glassButtonsEnabled) {
+                val style = settings.buttonGlassStyle
+                glassBackground(context, base, 11f, style, alpha = style.surfaceAlpha, lens = true)
+            } else GradientDrawable().apply {
+                setColor(if (isHovered || isCurrent) base else Color.TRANSPARENT)
                 cornerRadius = 11f * density
             }
             row.setTextColor(if (isHovered) palette.onAccent else palette.text)

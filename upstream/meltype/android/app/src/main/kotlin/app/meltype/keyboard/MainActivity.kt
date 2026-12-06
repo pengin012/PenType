@@ -7,9 +7,11 @@ import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
 import android.content.res.Configuration
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -31,6 +33,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import app.meltype.keyboard.core.CoreConfig
@@ -43,9 +46,17 @@ import app.meltype.keyboard.core.coreDataDirectory
 import app.meltype.keyboard.dictionary.TypedReading
 import app.meltype.keyboard.dictionary.CoreUserDictionary
 import app.meltype.keyboard.dictionary.UserWord
-import app.meltype.keyboard.input.FlickSensitivity
 import app.meltype.keyboard.view.KeyboardHeight
 import app.meltype.keyboard.view.FlickAlignment
+import app.meltype.keyboard.view.glassBackground
+import app.meltype.keyboard.view.glassBackdrop
+import app.meltype.keyboard.view.GlassStyle
+import app.meltype.keyboard.view.KeyboardView
+import app.meltype.keyboard.view.CandidateBarView
+import app.meltype.keyboard.view.Palette
+import app.meltype.keyboard.core.DisplayCandidate
+import app.meltype.keyboard.layout.LayoutId
+import app.meltype.keyboard.layout.Layouts
 import java.util.Date
 import java.io.File
 import java.io.IOException
@@ -60,6 +71,9 @@ class MainActivity : Activity() {
     private var renderedPage: Page? = null
     private var renderedPane: ScrollView? = null
     private var sampleText = ""
+    private var tunerQuery = ""
+    private var tunerPendingOnly = false
+    private var tunerLimit = 30
     /** 単語の画面で直している語。null なら新しく登録する。 */
     private var editingWord: UserWord? = null
     /** モデル画面で入力した、配布元の SHA-256（任意）。画面を作り直しても残す。 */
@@ -220,9 +234,23 @@ class MainActivity : Activity() {
         return super.dispatchKeyEvent(event)
     }
     private fun navigate(next: Page) { page = next; render() }
-    private fun background(color: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(22).toFloat()
+    private fun background(color: Int, radius: Float = 22f, button: Boolean = false) =
+        if (if (button) settings.glassButtonsEnabled else settings.glassBackgroundEnabled) {
+            val style = if (button) settings.buttonGlassStyle else settings.glassStyle
+            glassBackground(this, color, radius, style, button)
+        } else GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radius * density
+        }
+
+    private fun AlertDialog.Builder.showStyled() {
+        val dialog = show()
+        if (settings.glassBackgroundEnabled) {
+            val style = settings.glassStyle
+            dialog.window?.setBackgroundDrawable(InsetDrawable(
+                glassBackground(this@MainActivity, theme.card, 22f, style, alpha = style.keyAlpha), dp(12),
+            ))
+        }
     }
     private fun text(value: String, size: Float, muted: Boolean = false, strong: Boolean = false) =
         TextView(this).apply {
@@ -251,6 +279,11 @@ class MainActivity : Activity() {
             if (selected) setBackgroundColor(
                 if (theme.background == 0xFF1D1D1F.toInt()) 0xFF25252A.toInt()
                 else 0xFFE8EDF6.toInt()
+            )
+        }
+        if (settings.glassButtonsEnabled && (checked != null || action != null)) {
+            row.background = this@MainActivity.background(
+                if (selected) theme.line else theme.card, radius = 14f, button = true,
             )
         }
         if (symbol != null) row.addView(text(symbol, 21f, muted = true).apply {
@@ -313,7 +346,7 @@ class MainActivity : Activity() {
                 values[index].second()
                 dialog.dismiss()
                 render()
-            }.setNegativeButton(android.R.string.cancel, null).show()
+            }.setNegativeButton(android.R.string.cancel, null).showStyled()
     }
 
     /** Remains accessible from the launcher even when the IME process crashes. */
@@ -360,12 +393,13 @@ class MainActivity : Activity() {
         renderedPane = activePane
         val root = if (!expanded) activePane else LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(theme.background)
             addView(pane(Page.HOME, active), LinearLayout.LayoutParams(0, -1, 1f))
             addView(View(this@MainActivity).apply { setBackgroundColor(theme.line) },
                 LinearLayout.LayoutParams(dp(1), -1))
             addView(activePane, LinearLayout.LayoutParams(0, -1, 1f))
         }
+        root.background = if (settings.glassBackgroundEnabled) glassBackdrop(this, theme.background)
+            else background(theme.background, radius = 0f)
         setContentView(protectSystemBars(root))
     }
 
@@ -382,10 +416,7 @@ class MainActivity : Activity() {
             val back = text("‹", 31f).apply {
                 gravity = Gravity.CENTER
                 contentDescription = "戻る"
-                background = GradientDrawable().apply {
-                    setColor(theme.card)
-                    shape = GradientDrawable.OVAL
-                }
+                background = this@MainActivity.background(theme.card, radius = 22f, button = true)
                 setOnClickListener { navigateBack() }
                 isFocusable = true
                 isClickable = true
@@ -412,7 +443,6 @@ class MainActivity : Activity() {
         }
         return ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(theme.background)
             addView(content)
             if (target == Page.GENERAL || target == Page.LANGUAGES) {
                 isFocusableInTouchMode = true
@@ -445,7 +475,7 @@ class MainActivity : Activity() {
         card(content) {
             entry("言語", "日本語・English", "◎", selected = selected == Page.LANGUAGES) { navigate(Page.LANGUAGES) }
             divider()
-            entry("設定", "スペース・振動・キー操作", "☷", selected = selected == Page.GENERAL) { navigate(Page.GENERAL) }
+            entry("設定", "外観・キー操作・背景画像", "☷", selected = selected == Page.GENERAL) { navigate(Page.GENERAL) }
         }
         card(content) {
             entry("修正と候補", "ライブ変換・入力候補", "✓", selected = selected == Page.CORRECTION) { navigate(Page.CORRECTION) }
@@ -515,7 +545,7 @@ class MainActivity : Activity() {
         }
         typingSample(content)
         if (settings.flickEnabled) {
-            hint(content, "「゛小」は左で濁点、右で半濁点、上で小文字です。「ABC」で英字フリック、「123」でテンキーに切り替えます。英字キーは下にフリックすると、右下に小さく表示された数字を入力できます。")
+            hint(content, "「゛小」を下にフリックすると「っ」を直接入力できます。直前のかなには、左で濁点、右で半濁点、上で小文字を付けます。「つ」の直後はタップでも「っ」になります。「ABC」で英字フリック、「123」でテンキーに切り替えます。英字キーは下にフリックすると、右下に小さく表示された数字を入力できます。")
         }
     }
 
@@ -543,8 +573,160 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun slider(
+        container: LinearLayout, label: String, range: IntRange, value: Int, unit: String,
+        onFinished: (() -> Unit)? = null, onChanged: (Int) -> Unit,
+    ) {
+        val caption = text("$label  $value$unit", 14f, strong = true).apply {
+            setPadding(dp(18), dp(12), dp(18), 0)
+        }
+        container.addView(caption)
+        container.addView(SeekBar(this).apply {
+            max = range.last - range.first
+            progress = value - range.first
+            contentDescription = label
+            val accent = ColorStateList.valueOf(Palette.of(this@MainActivity).accent)
+            progressTintList = accent
+            thumbTintList = accent
+            setPadding(dp(18), dp(4), dp(18), dp(10))
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                private var dragging = false
+                private val finish = Runnable { onFinished?.invoke() }
+                override fun onStartTrackingTouch(seekBar: SeekBar) {
+                    dragging = true
+                    seekBar.removeCallbacks(finish)
+                }
+                override fun onStopTrackingTouch(seekBar: SeekBar) {
+                    dragging = false
+                    onFinished?.invoke()
+                }
+                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    val current = range.first + progress
+                    caption.text = "$label  $current$unit"
+                    if (Build.VERSION.SDK_INT >= 30) seekBar.stateDescription = "$current$unit"
+                    onChanged(current)
+                    if (!dragging && onFinished != null) {
+                        seekBar.removeCallbacks(finish)
+                        seekBar.postDelayed(finish, 240)
+                    }
+                }
+            })
+        }, LinearLayout.LayoutParams(-1, -2))
+    }
+
+    private fun chooseColor(role: String, title: String) {
+        val field = EditText(this).apply {
+            setSingleLine()
+            hint = "#RRGGBB"
+            setText(settings.color(role)?.let { "#%06X".format(it and 0xFFFFFF) } ?: "")
+            imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        }
+        val dialog = AlertDialog.Builder(this).setTitle(title).setView(field)
+            .setPositiveButton("適用", null)
+            .setNeutralButton("既定に戻す") { _, _ -> settings.setColor(role, null); render() }
+            .setNegativeButton(android.R.string.cancel, null).show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val hex = field.text.toString().trim().removePrefix("#")
+            if (hex.length != 6 || hex.any { it !in '0'..'9' && it.lowercaseChar() !in 'a'..'f' }) {
+                field.error = "色を6桁の16進数で入力してください"
+                return@setOnClickListener
+            }
+            settings.setColor(role, (hex.toInt(16) or 0xFF000000.toInt()))
+            dialog.dismiss()
+            render()
+        }
+    }
+
+    private fun LinearLayout.glassControls(buttons: Boolean, refresh: () -> Unit) {
+        val prefix = if (buttons) "ボタン" else "背景"
+        fun current() = if (buttons) settings.buttonGlassStyle else settings.glassStyle
+        fun update(value: GlassStyle) {
+            if (buttons) settings.buttonGlassStyle = value else settings.glassStyle = value
+            refresh()
+        }
+        slider(this, "${prefix}の透明度", GlassStyle.Transparency, current().transparency, "%", ::render) {
+            update(current().copy(transparency = it))
+        }
+        slider(this, "${prefix}の縁の光", GlassStyle.Effect, current().highlight, "%", ::render) {
+            update(current().copy(highlight = it))
+        }
+        slider(this, "${prefix}の屈折", GlassStyle.Effect, current().refraction, "%", ::render) {
+            update(current().copy(refraction = it))
+        }
+    }
+
     private fun general(content: LinearLayout) {
-        title(content, "設定")
+        title(content, "外観と入力")
+        val preview = KeyboardView(this).apply {
+            layout = Layouts.of(if (settings.flickEnabled) LayoutId.FLICK else LayoutId.ROMAJI)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            isEnabled = false
+        }
+        val sampleCandidates = CandidateBarView(this).apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            show(listOf(DisplayCandidate("日本語"), DisplayCandidate("にほんご"), DisplayCandidate("ニホンゴ")), 0)
+        }
+        val previewFrame = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            clipToOutline = true
+            addView(sampleCandidates, LinearLayout.LayoutParams(-1, -2))
+            addView(preview, LinearLayout.LayoutParams(-1, -2))
+        }
+        fun refreshPreview() {
+            val palette = Palette.of(this)
+            preview.applyAppearance(settings)
+            preview.flickAlignment = settings.flickAlignment
+            sampleCandidates.applyAppearance(settings)
+            sampleCandidates.keyboardHeight = settings.keyboardHeight
+            sampleCandidates.heightPercent = settings.keyHeightPercent
+            previewFrame.background = if (settings.glassBackgroundEnabled) {
+                glassBackground(this, palette.background, 18f, settings.glassStyle, edge = false)
+            } else GradientDrawable().apply {
+                setColor(palette.background)
+                cornerRadius = dp(18).toFloat()
+            }
+        }
+        refreshPreview()
+        content.addView(previewFrame, LinearLayout.LayoutParams(-1, -2))
+        card(content, "ガラス") {
+            entry("背景をリキッドガラスにする", checked = settings.glassBackgroundEnabled,
+                onToggle = { settings.glassBackgroundEnabled = it; render() })
+            if (settings.glassBackgroundEnabled) glassControls(buttons = false, ::refreshPreview)
+            divider()
+            entry("ボタンをリキッドガラスにする", checked = settings.glassButtonsEnabled,
+                onToggle = { settings.glassButtonsEnabled = it; render() })
+            if (settings.glassButtonsEnabled) glassControls(buttons = true, ::refreshPreview)
+            if (settings.glassBackgroundEnabled || settings.glassButtonsEnabled) {
+                divider()
+                entry("ガラスの調整を戻す") {
+                    settings.glassStyle = GlassStyle.Default
+                    settings.buttonGlassStyle = GlassStyle.Default.copy(transparency = 58)
+                    render()
+                }
+            }
+        }
+        card(content, "配色") {
+            val modes = listOf("system" to "端末に合わせる", "light" to "ライト", "dark" to "ダーク")
+            val mode = modes.indexOfFirst { it.first == settings.keyboardColorMode }.coerceAtLeast(0)
+            entry("キーボードの配色", modes[mode].second) {
+                choose("キーボードの配色", mode, modes.map { (value, name) -> name to { settings.keyboardColorMode = value } })
+            }
+            val accents = listOf("ミント" to 0xFF208F79.toInt(), "ブルー" to 0xFF3475CF.toInt(),
+                "ラベンダー" to 0xFF9362D7.toInt(), "コーラル" to 0xFFD75F54.toInt())
+            divider()
+            entry("アクセントのプリセット", "ミント、ブルー、ラベンダー、コーラル") {
+                choose("アクセントのプリセット", accents.indexOfFirst { it.second == settings.color("accent") },
+                    accents.map { (name, color) -> name to { settings.setColor("accent", color) } })
+            }
+            val roles = listOf("background" to "キーボードの背景色", "key" to "文字キーの色",
+                "function" to "操作キーの色", "accent" to "確定キー・選択候補の色", "text" to "文字とアイコンの色")
+            roles.forEach { (role, label) ->
+                divider()
+                val value = settings.color(role)
+                entry(label, value?.let { "#%06X".format(it and 0xFFFFFF) } ?: "既定") { chooseColor(role, label) }
+            }
+        }
         card(content, "背景") {
             entry("背景画像を選ぶ", if (settings.backgroundUri == null) "画像なし" else "画像を設定済み") {
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -555,20 +737,53 @@ class MainActivity : Activity() {
             }
             if (settings.backgroundUri != null) {
                 divider()
-                val levels = Settings.BACKGROUND_OPACITY_LEVELS
-                entry("背景画像の濃さ", "${settings.backgroundOpacity}%") {
-                    choose("背景画像の濃さ", levels.indexOf(settings.backgroundOpacity),
-                        levels.map { opacity -> "$opacity%" to { settings.backgroundOpacity = opacity } })
+                slider(this, "背景画像の濃さ", 0..100, settings.backgroundOpacity, "%") {
+                    settings.backgroundOpacity = it
                 }
                 divider()
                 entry("背景画像を解除", "標準の背景に戻す") { settings.backgroundUri = null; render() }
             }
         }
-        card(content, "キー") {
-            entry("キーボードの高さ", settings.keyboardHeight.label) {
-                choose("キーボードの高さ", settings.keyboardHeight.ordinal,
-                    KeyboardHeight.entries.map { height -> height.label to { settings.keyboardHeight = height } })
+        card(content, "サイズと形") {
+            slider(this, "角丸", 4..28, settings.keyRadiusDp, " dp") {
+                settings.keyRadiusDp = it
+                refreshPreview()
             }
+            slider(this, "候補の文字サイズ", 13..23, settings.candidateTextSize, " sp") {
+                settings.candidateTextSize = it
+                refreshPreview()
+            }
+            entry("キーの補助ラベル", "数字や「↓っ」を表示", checked = settings.showShortcuts,
+                onToggle = { settings.showShortcuts = it; refreshPreview() })
+            slider(this, "高さ", 90..125, settings.keyHeightPercent, "%") {
+                settings.keyHeightPercent = it
+                refreshPreview()
+            }
+            slider(this, "幅", 70..100, settings.keyWidthPercent, "%") {
+                settings.keyWidthPercent = it
+                refreshPreview()
+            }
+            slider(this, "キーの間隔", 2..10, settings.keyGapDp, " dp") {
+                settings.keyGapDp = it
+                refreshPreview()
+            }
+            slider(this, "キーの文字サイズ", 85..120, settings.keyTextPercent, "%") {
+                settings.keyTextPercent = it
+                refreshPreview()
+            }
+            entry("外観を初期値に戻す", "サイズと間隔をリセット") {
+                settings.keyboardHeight = KeyboardHeight.Standard
+                settings.keyHeightPercent = 100
+                settings.keyWidthPercent = 100
+                settings.keyGapDp = 6
+                settings.keyTextPercent = 100
+                settings.keyRadiusDp = 15
+                settings.candidateTextSize = 17
+                settings.showShortcuts = true
+                render()
+            }
+        }
+        card(content, "キー") {
             if (settings.flickEnabled) {
                 divider()
                 entry("フリックの片手配置", settings.flickAlignment.label) {
@@ -576,9 +791,8 @@ class MainActivity : Activity() {
                         FlickAlignment.entries.map { alignment -> alignment.label to { settings.flickAlignment = alignment } })
                 }
                 divider()
-                entry("フリック感度", settings.flickSensitivity.label) {
-                    choose("フリック感度", settings.flickSensitivity.ordinal,
-                        FlickSensitivity.entries.map { sensitivity -> sensitivity.label to { settings.flickSensitivity = sensitivity } })
+                slider(this, "フリックに必要な移動距離", 15..40, settings.flickDistancePercent, "%") {
+                    settings.flickDistancePercent = it
                 }
                 divider()
                 entry("フリックの方向ガイド", "キーを長押しすると方向と文字を表示",
@@ -659,28 +873,58 @@ class MainActivity : Activity() {
                 }
             }
         }
+        if (!entries.isNullOrEmpty()) {
+            card(content, "絞り込み") {
+                entry("読み・候補を検索", tunerQuery.ifBlank { "すべて表示" }) {
+                    val field = EditText(this@MainActivity).apply {
+                        setSingleLine()
+                        setText(tunerQuery)
+                        hint = "読み、または候補"
+                        imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                    }
+                    AlertDialog.Builder(this@MainActivity).setTitle("読み・候補を検索").setView(field)
+                        .setPositiveButton("検索") { _, _ ->
+                            tunerQuery = field.text.toString().trim()
+                            tunerLimit = 30
+                            render()
+                        }
+                        .setNeutralButton("検索を解除") { _, _ -> tunerQuery = ""; tunerLimit = 30; render() }
+                        .setNegativeButton(android.R.string.cancel, null).showStyled()
+                }
+                divider()
+                entry("2回目を待つ項目だけ", "まだ有効になっていない変換",
+                    checked = tunerPendingOnly, onToggle = { tunerPendingOnly = it; tunerLimit = 30; render() })
+            }
+        }
+        val matches = entries.orEmpty().filter { learned ->
+            (!tunerPendingOnly || !learned.active) &&
+                (learned.reading.contains(tunerQuery, ignoreCase = true) ||
+                    learned.text.contains(tunerQuery, ignoreCase = true))
+        }
         card(content, "学習した変換") {
             val empty = when {
                 entries == null -> listed.error ?: CoreLearning.UNAVAILABLE
                 entries.isEmpty() -> "学習した変換はありません"
+                matches.isEmpty() -> "条件に合う変換はありません"
                 else -> null
             }
             if (empty != null) addView(text(empty, 14f, muted = true).apply {
                 setPadding(dp(18), dp(18), dp(18), dp(18))
             })
             // デスクトップの設定画面と同じく、新しく使ったものから
-            entries.orEmpty().take(100).forEachIndexed { index, learned ->
+            matches.take(tunerLimit).forEachIndexed { index, learned ->
                 if (index > 0) divider()
                 entry(learned.text,
                     learned.reading + if (learned.active) "" else "・2回目を待っている") {
                     confirmForget(learned)
                 }
             }
-            if ((entries?.size ?: 0) > 100) {
+            if (matches.size > tunerLimit) {
                 divider()
-                addView(text("新しい100件まで表示しています", 13f, muted = true).apply {
-                    setPadding(dp(18), dp(12), dp(18), dp(12))
-                })
+                entry("さらに表示", "$tunerLimit / ${matches.size}件") {
+                    tunerLimit += 30
+                    render()
+                }
             }
         }
         if (!entries.isNullOrEmpty()) {
@@ -692,7 +936,7 @@ class MainActivity : Activity() {
                         showLearningResult(CoreLearning.clear(this))
                     }
                     .setNegativeButton(android.R.string.cancel, null)
-                    .show()
+                    .showStyled()
             }
         }
         hint(content, "学習データはこの端末の中だけに保存され、ほかの端末やクラウドには送りません。パスワード欄では学習しません。")
@@ -706,13 +950,13 @@ class MainActivity : Activity() {
                 showLearningResult(CoreLearning.forget(this, learned.reading))
             }
             .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            .showStyled()
     }
 
     private fun showLearningResult(result: app.meltype.keyboard.core.LearningResult) {
         val error = result.error
         if (error != null) AlertDialog.Builder(this).setMessage(error)
-            .setPositiveButton(android.R.string.ok, null).show()
+            .setPositiveButton(android.R.string.ok, null).showStyled()
         else render()
     }
 
@@ -958,7 +1202,7 @@ class MainActivity : Activity() {
     private fun button(container: LinearLayout, label: String, action: (TextView) -> Unit) {
         container.addView(text(label, 16f, strong = true).apply {
             gravity = Gravity.CENTER
-            background = this@MainActivity.background(theme.card)
+            background = this@MainActivity.background(theme.card, button = true)
             isClickable = true
             isFocusable = true
             setOnClickListener { action(this) }

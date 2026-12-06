@@ -86,7 +86,12 @@ internal object ImeJson {
     fun caretMoved(field: ImeFieldFacts?): String =
         event("CaretMoved", field) { put("caret", caret()) }
 
-    /** あa のキー: 日本語 ⇔ 英数を切り替える。 */
+    /** キーボードに残した選択を同期する。Core の入力欄ごとの学習は更新しない。 */
+    fun synchronizeLanguage(field: ImeFieldFacts, japanese: Boolean): String =
+        event(if (japanese) "JapaneseModeSelected" else "AlphanumericModeSelected", field) {
+            // Core は imeOpen をモード選択より先に適用するので、再同期を新たな選択として数えない。
+            put("imeOpen", japanese)
+        }
 
     /** 空白キーの長押しのメニューで日本語を選んだ。 */
     fun japaneseModeSelected(field: ImeFieldFacts?): String = event("JapaneseModeSelected", field) {}

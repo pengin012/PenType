@@ -270,7 +270,8 @@ struct CandidateWindow::Impl {
     float width = kMinWidth;  // DIP
     std::wstring meaningKey;
 
-    float SuggestionHeight() const { return view.suggestion.empty() ? 0 : kRowHeight + (view.candidates.empty() ? 0 : 5); }
+    float RowHeight() const { return kRowHeight * view.candidateScale; }
+    float SuggestionHeight() const { return view.suggestion.empty() ? 0 : RowHeight() + (view.candidates.empty() ? 0 : 5); }
     // 候補の行より上 (打ったキー・もしかして) の高さ
     float HeaderHeight() const { return (view.typed.empty() ? 0 : kTypedHeight) + SuggestionHeight(); }
     int Rows() const { return std::min(static_cast<int>(view.candidates.size()) - first, kPageSize); }
@@ -280,14 +281,14 @@ struct CandidateWindow::Impl {
         float height = kPadding * 2 + HeaderHeight();
         // ページを送っても大きさが変わらないように、2 ページ以上あるときは 9 行分
         int rows = Paged() ? kPageSize : static_cast<int>(view.candidates.size());
-        height += rows * kRowHeight;
+        height += rows * RowHeight();
         if (Paged()) height += kFooterHeight;
         if (!view.hint.empty()) height += kTypedHeight;
         return height;
     }
 
     float Measure() {
-        IDWriteTextFormat* candidate = CreateFormat(kCandidateFontSize);
+        IDWriteTextFormat* candidate = CreateFormat(kCandidateFontSize * view.candidateScale);
         IDWriteTextFormat* note = CreateFormat(kSmallFontSize);
         float widest = 0;
         for (size_t i = 0; i < view.candidates.size(); i++) {
@@ -310,7 +311,7 @@ struct CandidateWindow::Impl {
     int HitTest(float y) const {
         float top = kPadding + HeaderHeight();
         if (y < top) return -1;
-        int row = static_cast<int>((y - top) / kRowHeight);
+        int row = static_cast<int>((y - top) / RowHeight());
         if (row < 0 || row >= Rows()) return -1;
         return first + row;
     }
@@ -325,7 +326,7 @@ struct CandidateWindow::Impl {
             target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
         }
         Palette p = CurrentPalette();
-        IDWriteTextFormat* candidate = CreateFormat(kCandidateFontSize);
+        IDWriteTextFormat* candidate = CreateFormat(kCandidateFontSize * view.candidateScale);
         IDWriteTextFormat* note = CreateFormat(kSmallFontSize);
         target->BeginDraw();
         target->Clear(p.background);
@@ -338,10 +339,10 @@ struct CandidateWindow::Impl {
         }
         if (!view.suggestion.empty()) {
             // もしかして: アクセントの色で薄く塗った行
-            D2D1_RECT_F row = D2D1::RectF(kPadding, y, width - kPadding, y + kRowHeight);
+            D2D1_RECT_F row = D2D1::RectF(kPadding, y, width - kPadding, y + RowHeight());
             FillRounded(target, row, 4, p.suggestionFill);
             DrawText(target, candidate, view.suggestion, D2D1::RectF(row.left + 12, row.top, row.right - 8, row.bottom), p.accent);
-            y += kRowHeight;
+            y += RowHeight();
             if (!view.candidates.empty()) {
                 ID2D1SolidColorBrush* line = nullptr;
                 target->CreateSolidColorBrush(p.separator, &line);
@@ -355,13 +356,13 @@ struct CandidateWindow::Impl {
 
         for (int i = 0; i < Rows(); i++) {
             int index = first + i;
-            D2D1_RECT_F row = D2D1::RectF(kPadding, y, width - kPadding, y + kRowHeight);
+            D2D1_RECT_F row = D2D1::RectF(kPadding, y, width - kPadding, y + RowHeight());
             bool selected = index == view.selected;
             if (selected) {
                 FillRounded(target, row, 4, p.selectedFill);
                 // 左端のアクセントの縦線 (Windows 11 のリストの選択と同じ形)
                 float barHeight = 16;
-                FillRounded(target, D2D1::RectF(row.left, row.top + (kRowHeight - barHeight) / 2, row.left + 3, row.top + (kRowHeight + barHeight) / 2), 1.5f,
+                FillRounded(target, D2D1::RectF(row.left, row.top + (RowHeight() - barHeight) / 2, row.left + 3, row.top + (RowHeight() + barHeight) / 2), 1.5f,
                             p.accent);
             } else if (index == hover) {
                 FillRounded(target, row, 4, p.hoverFill);
@@ -383,16 +384,16 @@ struct CandidateWindow::Impl {
             if (index < static_cast<int>(view.colors.size()) && DecodeRgbaHex(view.colors[index], cr, cg, cb, ca)) {
                 float candWidth = TextWidth(candidate, view.candidates[index]);
                 float swatchX = std::min(textLeft + candWidth + kSwatchGap, maxRight - kSwatchSize);
-                float swatchY = row.top + (kRowHeight - kSwatchSize) * 0.5f;
+                float swatchY = row.top + (RowHeight() - kSwatchSize) * 0.5f;
                 DrawColorSwatch(target, D2D1::RectF(swatchX, swatchY, swatchX + kSwatchSize, swatchY + kSwatchSize), cr, cg, cb, ca, p.secondary);
                 maxRight = swatchX - kSwatchGap;
             }
             DrawText(target, candidate, view.candidates[index], D2D1::RectF(textLeft, row.top, maxRight, row.bottom), p.text);
-            y += kRowHeight;
+            y += RowHeight();
         }
 
         if (Paged()) {
-            y = kPadding + HeaderHeight() + kPageSize * kRowHeight;
+            y = kPadding + HeaderHeight() + kPageSize * RowHeight();
             wchar_t page[32];
             swprintf_s(page, L"%d / %d", std::max(0, view.selected) + 1, static_cast<int>(view.candidates.size()));
             float pageWidth = TextWidth(note, page);
@@ -467,7 +468,7 @@ struct CandidateWindow::Impl {
         GetWindowRect(hwnd, &own);
         int row = std::max(0, view.selected - first);
         int x = own.right + static_cast<int>(4 * scale);
-        int y = own.top + static_cast<int>((kPadding + HeaderHeight() + row * kRowHeight) * scale);
+        int y = own.top + static_cast<int>((kPadding + HeaderHeight() + row * RowHeight()) * scale);
         HMONITOR monitor = MonitorFromRect(&own, MONITOR_DEFAULTTONEAREST);
         MONITORINFO info = {sizeof(info)};
         GetMonitorInfoW(monitor, &info);
@@ -789,7 +790,7 @@ static void Render(CandidateWindow::Impl& d, const CandidateView& view, const RE
     if (scale <= 0) scale = 1;
     // DPI が変わったときも、描画 (render target) と当たり判定の scale がずれないように置き直す
     bool samePlace = d.hwnd != nullptr && IsWindowVisible(d.hwnd) && EqualRect(&d.anchor, &anchor) && d.view.candidates == view.candidates && d.view.suggestion == view.suggestion &&
-                     d.view.numbered == view.numbered && d.view.typed == view.typed && d.view.hint == view.hint && scale == d.scale;
+                     d.view.candidateScale == view.candidateScale && d.view.numbered == view.numbered && d.view.typed == view.typed && d.view.hint == view.hint && scale == d.scale;
     d.view = view;
     d.anchor = anchor;
     d.first = std::max(0, view.selected) / kPageSize * kPageSize;

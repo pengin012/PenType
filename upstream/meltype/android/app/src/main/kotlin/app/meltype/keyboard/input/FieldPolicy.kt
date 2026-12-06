@@ -14,6 +14,9 @@ data class FieldPolicy(val traits: List<String>, val symbols: Boolean) {
     val isPassword: Boolean get() = PASSWORD in traits
     val isPrivate: Boolean get() = isPassword || PRIVATE in traits
 
+    /** 英数専用の欄では、かな・英字の選択を適用しない。 */
+    val allowsFlickLanguage: Boolean get() = !isPassword && !symbols && EMAIL !in traits
+
     fun mayReadEditor(contextEnabled: Boolean): Boolean = contextEnabled && !isPrivate
 
     /**

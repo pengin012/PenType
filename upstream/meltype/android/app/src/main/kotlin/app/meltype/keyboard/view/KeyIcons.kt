@@ -9,7 +9,7 @@ import app.meltype.keyboard.input.ShiftState
 import app.meltype.keyboard.layout.KeyAction
 
 /** キーに描く絵の種類（spec 04「キーの表示と名前」）。 */
-enum class KeyIcon { DELETE, SPACE, ENTER, SEARCH, SEND, ARROW, CHECK, EMOJI, SHIFT, SHIFT_ONCE, SHIFT_LOCKED }
+enum class KeyIcon { DELETE, SPACE, ENTER, SEARCH, SEND, ARROW, CHECK, EMOJI, CURSOR_LEFT, CURSOR_RIGHT, SHIFT, SHIFT_ONCE, SHIFT_LOCKED }
 
 /** [action] のキーに描く絵。文字を書くキーなら null。 */
 fun keyIcon(action: KeyAction, shift: ShiftState, enter: EnterKind): KeyIcon? = when (action) {
@@ -22,6 +22,7 @@ fun keyIcon(action: KeyAction, shift: ShiftState, enter: EnterKind): KeyIcon? = 
         EnterKind.DONE -> KeyIcon.CHECK
         EnterKind.GO, EnterKind.NEXT, EnterKind.OTHER -> KeyIcon.ARROW
     }
+    is KeyAction.Cursor -> if (action.steps < 0) KeyIcon.CURSOR_LEFT else KeyIcon.CURSOR_RIGHT
     KeyAction.Emoji -> KeyIcon.EMOJI
     KeyAction.Shift -> when (shift) {
         ShiftState.Off -> KeyIcon.SHIFT
@@ -29,7 +30,7 @@ fun keyIcon(action: KeyAction, shift: ShiftState, enter: EnterKind): KeyIcon? = 
         ShiftState.Locked -> KeyIcon.SHIFT_LOCKED
     }
     is KeyAction.Romaji, is KeyAction.Text, is KeyAction.Flick, KeyAction.FlickModify,
-    KeyAction.Language, KeyAction.Undo, is KeyAction.Cursor, is KeyAction.Switch, KeyAction.Back -> null
+    KeyAction.Language, KeyAction.Undo, is KeyAction.Switch, KeyAction.Back -> null
 }
 
 /**
@@ -67,6 +68,12 @@ object KeyIcons {
             KeyIcon.ARROW -> {
                 stroke.move(-0.9f, 0f); stroke.line(0.9f, 0f)
                 stroke.move(0.35f, -0.55f); stroke.line(0.9f, 0f); stroke.line(0.35f, 0.55f)
+            }
+            KeyIcon.CURSOR_LEFT, KeyIcon.CURSOR_RIGHT -> {
+                val direction = if (icon == KeyIcon.CURSOR_LEFT) -1f else 1f
+                stroke.move(-.25f * direction, -.6f)
+                stroke.line(.35f * direction, 0f)
+                stroke.line(-.25f * direction, .6f)
             }
             KeyIcon.CHECK -> { stroke.move(-0.85f, 0.05f); stroke.line(-0.3f, 0.6f); stroke.line(0.85f, -0.55f) }
             KeyIcon.EMOJI -> {

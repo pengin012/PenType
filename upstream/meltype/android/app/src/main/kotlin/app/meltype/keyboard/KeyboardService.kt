@@ -60,7 +60,8 @@ import app.meltype.keyboard.view.KeyListener
 import app.meltype.keyboard.view.KeyboardView
 import app.meltype.keyboard.view.LanguagePickerPopup
 import app.meltype.keyboard.view.ImeGlassSurface
-import app.meltype.keyboard.view.KeyboardTopEdgeHighlight
+import app.meltype.keyboard.view.glassBackground
+import app.meltype.keyboard.view.GlassStyle
 import app.meltype.keyboard.view.Palette
 import app.meltype.keyboard.view.bottomPaddingPx
 import app.meltype.keyboard.mozc.MozcBackend
@@ -178,11 +179,19 @@ class KeyboardService : InputMethodService(), KeyListener {
         return coreSend(instance, ImeJson.virtualKey(vk, fieldFacts(), shift))
     }
 
-    /** An event that changes the language mode (あa, the language menu). */
-    private fun coreMode(event: (ImeFieldFacts) -> String) {
+    // パスワードなどの一時的な英数配列や、Core の文脈による切り替えは覚えない。
+    private var flickJapanese: Boolean? = null
+
+    private fun selectLanguage(japanese: Boolean) {
         if (policy.isPassword) return
         val instance = coreHost() ?: return
-        coreSend(instance, event(fieldFacts()))
+        val facts = fieldFacts()
+        val event = if (japanese) ImeJson.japaneseModeSelected(facts) else ImeJson.alphanumericModeSelected(facts)
+        val handled = coreSend(instance, event)
+        if (handled && nav.flick && policy.allowsFlickLanguage && fieldReadable && coreInput.japanese == japanese) {
+            flickJapanese = japanese
+            if (!policy.isPrivate) keyboardSettings.lastFlickJapanese = japanese
+        }
     }
 
     /** The Core's converter finished in the background: the Core redraws the composing text with the result. */
@@ -320,12 +329,24 @@ class KeyboardService : InputMethodService(), KeyListener {
     /** キーボードの画面の根と、その中の候補バーとキーの列。下の余白は列に付ける。 */
     private var inputRoot: View? = null
     private var keyColumn: View? = null
+    private var renderedPalette: Palette? = null
+    private var renderedGlass: GlassStyle? = null
     private var backgroundImage: android.widget.ImageView? = null
     private var backgroundUri: String? = null
     private var backgroundGeneration = 0
 
     private fun refreshBackground() {
         val target = backgroundImage ?: return
+        val glass = if (keyboardSettings.glassBackgroundEnabled) keyboardSettings.glassStyle else null
+        val palette = Palette.of(this)
+        if (renderedGlass != glass || renderedPalette != palette || inputRoot?.background == null) {
+            renderedPalette = palette
+            styleNavigationBar(palette.background)
+            ImeGlassSurface.configureWindow(window?.window, this, glass)
+            inputRoot?.background = if (glass != null) glassBackground(this, palette.background, 26f, glass, edge = false)
+                else ImeGlassSurface.keyboardBackground(this)
+            renderedGlass = glass
+        }
         target.imageAlpha = keyboardSettings.backgroundOpacity * 255 / 100
         val uri = keyboardSettings.backgroundUri
         if (uri == backgroundUri) return
@@ -468,7 +489,6 @@ class KeyboardService : InputMethodService(), KeyListener {
         showLayout()
         val background = Palette.of(this).background
         styleNavigationBar(background)
-        ImeGlassSurface.configureWindow(window?.window, this)
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -478,7 +498,7 @@ class KeyboardService : InputMethodService(), KeyListener {
         keyColumn = column
         return FrameLayout(this).apply {
             inputRoot = this
-            this.background = ImeGlassSurface.keyboardBackground(this@KeyboardService)
+            renderedGlass = null
             val photo = android.widget.ImageView(this@KeyboardService).apply {
                 scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
             }
@@ -487,17 +507,6 @@ class KeyboardService : InputMethodService(), KeyListener {
             addView(photo, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             refreshBackground()
             addView(column, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
-            // Top-only, anti-aliased 1dp hairline follows the keyboard's 28dp
-            // rounded shoulders, like the user's iOS reference screenshot.
-            // Decorative: does not consume touches or focus.
-            addView(
-                KeyboardTopEdgeHighlight(this@KeyboardService),
-                FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    (30f * resources.displayMetrics.density).toInt(),
-                    Gravity.TOP,
-                ),
-            )
             // 端末が下に描くもの（ナビゲーションバー、「閉じる」と切り替えのボタン）と重ならないよう、下を空ける。
             // 空けるのは候補バーとキーの下。案内の View は、この余白にも重なる。
             setOnApplyWindowInsetsListener { _, insets ->
@@ -618,7 +627,17 @@ class KeyboardService : InputMethodService(), KeyListener {
             core?.let { coreSend(it, ImeJson.focusEntered(fieldFacts()), moved = true) }
             nav.japanese = false
         } else {
-            coreHost()?.let { instance -> coreSend(instance, ImeJson.focusEntered(fieldFacts()), moved = true) }
+            coreHost()?.let { instance ->
+                val facts = fieldFacts()
+                coreSend(instance, ImeJson.focusEntered(facts), moved = true)
+                if (core === instance && keyboardSettings.flickEnabled && policy.allowsFlickLanguage && fieldReadable) {
+                    val preferred = flickJapanese ?: keyboardSettings.lastFlickJapanese
+                    // 初回の英数は表示だけでなく、最初の打鍵の前にセッションも作る。
+                    if (!preferred || !coreInput.japanese) {
+                        coreSend(instance, ImeJson.synchronizeLanguage(facts, preferred), moved = true)
+                    }
+                }
+            }
             nav.japanese = coreInput.japanese
         }
         coreInField = true
@@ -739,7 +758,7 @@ class KeyboardService : InputMethodService(), KeyListener {
                 Direction.LEFT -> typeKana(KanaKeyAction.Voiced)
                 Direction.UP -> typeKana(KanaKeyAction.Small)
                 Direction.RIGHT -> typeKana(KanaKeyAction.SemiVoiced)
-                Direction.DOWN -> Unit
+                Direction.DOWN -> typeKana(KanaKeyAction.Insert, 'っ')
             }
             is KeyAction.Romaji -> {
                 val shifted = shift != ShiftState.Off
@@ -759,7 +778,7 @@ class KeyboardService : InputMethodService(), KeyListener {
             }
             // 連打の間隔は Android の既定のダブルタップの間隔 (ふつう 300ms) に合わせる。
             KeyAction.Shift -> setShift(shift.onShiftPressed(timeMs, ViewConfiguration.getDoubleTapTimeout()))
-            KeyAction.Language -> coreMode(if (nav.japanese) ImeJson::alphanumericModeSelected else ImeJson::japaneseModeSelected)
+            KeyAction.Language -> selectLanguage(!nav.japanese)
             is KeyAction.Switch -> screens.switchTo(action.to)
             KeyAction.Emoji -> if (Settings(this).emojiEnabled) screens.openEmoji(timeMs)
             KeyAction.Back -> screens.back()
@@ -815,7 +834,7 @@ class KeyboardService : InputMethodService(), KeyListener {
             selected = nav.current,
             allowEmoji = Settings(this).emojiEnabled,
             onSelectLanguage = { target ->
-                coreMode(if (target.isJapanese) ImeJson::japaneseModeSelected else ImeJson::alphanumericModeSelected)
+                selectLanguage(target.isJapanese)
             },
             onEmoji = { screens.openEmoji(SystemClock.uptimeMillis()) },
         )
@@ -885,12 +904,14 @@ class KeyboardService : InputMethodService(), KeyListener {
     /** キーボードの配列を、いまのページと Core の言語モードに合わせる（絵文字の画面はそのまま）。 */
     private fun renderKeys() {
         val view = keyboardView ?: return
-        val height = keyboardSettings.keyboardHeight
-        view.keyboardHeight = height
+        view.applyAppearance(keyboardSettings)
         view.flickAlignment = keyboardSettings.flickAlignment
-        view.flickSensitivity = keyboardSettings.flickSensitivity
+        view.flickDistance = keyboardSettings.flickDistancePercent / 100f
         view.flickGuideEnabled = keyboardSettings.flickGuideEnabled
-        candidateBar?.keyboardHeight = height
+        candidateBar?.keyboardHeight = keyboardSettings.keyboardHeight
+        candidateBar?.heightPercent = keyboardSettings.keyHeightPercent
+        candidateBar?.applyAppearance(keyboardSettings)
+        emojiPanel?.keys?.applyAppearance(keyboardSettings)
         view.hapticEnabled = keyboardSettings.hapticEnabled
         nav.flick = keyboardSettings.flickEnabled
         val baseLayout = Layouts.of(nav.current)
