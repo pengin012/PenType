@@ -4,37 +4,31 @@ Meltype https://github.com/yksr-melt/Meltype
 
 Mozkey https://github.com/koyasi777/mozkey
 
-# PenType — Alpha v4.0 開発版
+# PenType — Alpha v6.0 開発版
 
-PenType は、プライバシーを重視する日本語入力を目指す開発プロジェクトです。Alpha v4.0 では、macOS 14 以降と Android の試用ビルド、Windows x64 のポータブル版を開発しています。
+PenType は、プライバシーを重視する日本語入力を目指す開発プロジェクトです。Alpha v6.0 は Beta 前の開発版です。macOS と Android の試用ビルドを GitHub Releases で配布します。
 
-交流・フィードバック: [PenType Discord サーバー](https://discord.gg/GZjswwV8kG)
+## ダウンロード
 
-## 試用ビルド
+**Alpha v6.0（`6.0.0-alpha.1`）はBeta前の試用版です。** DMG・APK・SHA-256は同じリリースページにあります。 [Alpha v6.0の配布ページ](https://github.com/pengin012/PenType/releases/tag/v6.0.0-alpha.1)
 
-| OS | 入手先 |
-| --- | --- |
-| Android | [Android の Actions](https://github.com/pengin012/PenType/actions/workflows/android-alpha.yml) の `pentype-android-debug` |
-| macOS | [macOS の Actions](https://github.com/pengin012/PenType/actions/workflows/macos-alpha.yml) の `pentype-macos-arm64` または `pentype-macos-x86_64` |
-| Windows x64 | [検証済みの Alpha.2 試用ビルド](https://github.com/pengin012/PenType/actions/runs/47338315603) · [Alpha.3 の統合ドラフト](https://github.com/pengin012/PenType/pull/8) |
+| OS | 配布内容 | 手順 |
+| --- | --- | --- |
+| macOS 14以降 | Apple Silicon向けDMG。アドホック署名でAppleの公証は未実施 | [インストールと更新](upstream/meltype/mac/README.md) |
+| Android 8以降 | arm64・x86_64向けデバッグ署名APK | [初回設定と更新](upstream/meltype/android/README.md) |
+| Windows x64 | 別リリースのコミュニティ試用版（v4） | [Windows版の配布ページ](https://github.com/pengin012/PenType/releases/tag/v4.0.0-alpha.3.community.1) |
 
-Actions の実行ページ下部にある「Artifacts」から取得できます。インストールと更新は [開発状況と手順](STATUS.md) を参照してください。
+## Alpha v6.0でできること
 
-macOS では入力ソース ID、アプリ名、データ保存先を Meltype と分離しています。専用インストーラーで新規インストールと既存の PenType の更新ができます。入力ソースの切り替えは手動です。
+- **macOS** — 「PenType Settings → 外観」で、候補窓と設定アプリのガラス・透明度・配色を調整できます。候補の文字サイズ、行の角丸や余白も変更できます。macOS 26以降の候補窓はLiquid Glass、macOS 14・15では半透明の素材で表示します。
+- **Android** — 「設定 → 外観と入力」で、背景とキー・候補ボタンのガラスを個別に調整できます。配色、角丸、文字サイズ、キー間隔はプレビューに反映されます。フリックはかな・英字の選択を保持し、「゛小」を下にフリックすると「っ」を入力できます。Tunerで学習した変換を検索・絞り込み・削除できます。
+- **変換** — 既定は端末内のMozcです。対応するGGUFを取り込むと、端末内でZenzaiも試せます。プライバシーモードでは学習と周辺文脈の利用を止め、Mozcで変換します。 [モデルの設定](STATUS.md#デスクトップのモデル設定)
 
-## ビルドとテスト
+## 開発とフィードバック
 
-[開発状況と手順](STATUS.md) を参照してください。Xcode（Swift 6.1 以降）、.NET 11 SDK と対応する Mozc ヘルパーが必要です。v4.0 開発ビルドは、Finder で開ける専用のインストーラーも作成できます。インストール前に内蔵の自己テストを実行できます。
+ビルドと検証、macOSの初回登録に関する確認事項は開発状況を参照してください。Alpha v6.0のソースは配布タグから確認できます。 [開発状況と手順](STATUS.md) · [配布タグのソース](https://github.com/pengin012/PenType/tree/v6.0.0-alpha.1)
 
-既定のビルドは Mozc のみです。macOS では `PENTYPE_WITH_LLAMA_RUNNER=1` で、取り込んだ GGUF を動かす llama-server を同梱できます。通常入力での GitHub 照会、Discord 連携、入力文字のログ記録は無効化しています。
-
-デスクトップの設定アプリでは、変換モデルの選択とローカル GGUF の取り込みを行えます。プライバシーモードでは、学習と周辺文脈を止めて Mozc で変換します。モデルの試し方は [開発状況と手順](STATUS.md#デスクトップのモデル設定) を参照してください。
-
-## Android
-
-Alpha v4.0 の開発ビルドでは、フリックのかなを変換エンジンに直接渡します。「゛小」キーは左で濁点、右で半濁点、上で小文字を選べます。「つ」を入力して「゛小」を上にフリックすると「っ」になります。設定の「プライバシー」から学習と周辺テキストの利用を制限できます。
-
-Android の「言語」でフリックを選ぶと、「ABC」と「かな」で切り替えられます。英字は電話のテンキーの位置に並びます。英字キーを下にフリックすると数字が入り、「123」を押すとテンキーが開きます。方向ガイドはキーを長押しすると表示されます。「設定」では方向ガイドのオン・オフ、キーボードの高さ、フリック感度、背景画像とその濃さを調整できます。「言語」と「設定」に試し打ち欄があります。設定の「Tuner」では、学習した変換の一覧と削除、ユーザー学習のオン・オフができます。選び直した変換は、同じものを 2 回選んで初めて最初の候補になります。設定の「モデル」で GGUF を取り込むと、端末内で動く Zenzai の AI 変換も使えます。ビルド手順は [開発状況](STATUS.md) を参照してください。
+[不具合報告（GitHub Issues）](https://github.com/pengin012/PenType/issues) · [PenType Discordサーバー](https://discord.gg/GZjswwV8kG)
 
 ## 出典とライセンス
 
