@@ -4,6 +4,8 @@ package app.meltype.keyboard.view
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Color
+import app.meltype.keyboard.Settings
 
 data class Palette(
     val background: Int,
@@ -45,9 +47,38 @@ data class Palette(
         internal val light by lazy { create(false) }
         internal val dark by lazy { create(true) }
 
+        private fun contrast(a: Int, b: Int): Double {
+            val x = Color.luminance(a).toDouble()
+            val y = Color.luminance(b).toDouble()
+            return (maxOf(x, y) + .05) / (minOf(x, y) + .05)
+        }
+
         fun of(context: Context): Palette {
             val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-            return if (night == Configuration.UI_MODE_NIGHT_YES) dark else light
+            val settings = Settings(context)
+            val original = when (settings.keyboardColorMode) {
+                "light" -> light
+                "dark" -> dark
+                else -> if (night == Configuration.UI_MODE_NIGHT_YES) dark else light
+            }
+            val background = settings.color("background") ?: original.background
+            val key = settings.color("key") ?: original.key
+            val function = settings.color("function") ?: original.functionKey
+            val accent = settings.color("accent") ?: original.accent
+            val ink = settings.color("text")
+            fun readable(base: Int, preferred: Int): Int =
+                if (contrast(base, preferred) >= 4.5) preferred
+                else if (contrast(base, Color.BLACK) >= contrast(base, Color.WHITE)) Color.BLACK else Color.WHITE
+            val text = ink ?: original.text
+            val onAccent = readable(accent, text)
+            return original.copy(
+                background = background, key = key, functionKey = function,
+                accent = accent, pill = accent, onAccent = onAccent, onPill = onAccent,
+                pillPressed = if (accent == original.accent) original.pillPressed else blend(accent, onAccent, .12f),
+                keyPressed = if (key == original.key) original.keyPressed else blend(key, readable(key, text), .15f),
+                functionKeyPressed = if (function == original.functionKey) original.functionKeyPressed else blend(function, readable(function, text), .15f),
+                text = text, subText = ink ?: original.subText,
+            )
         }
     }
 }

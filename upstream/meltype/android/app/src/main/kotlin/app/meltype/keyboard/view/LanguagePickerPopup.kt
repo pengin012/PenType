@@ -181,8 +181,8 @@ internal class LanguagePickerPopup(private val context: Context) {
             }
             val settings = Settings(context)
             row.background = if (settings.glassButtonsEnabled) {
-                val style = settings.glassStyle
-                glassBackground(context, base, 11f, style, alpha = style.keyAlpha)
+                val style = settings.buttonGlassStyle
+                glassBackground(context, base, 11f, style, alpha = style.surfaceAlpha, lens = true)
             } else GradientDrawable().apply {
                 setColor(if (isHovered || isCurrent) base else Color.TRANSPARENT)
                 cornerRadius = 11f * density

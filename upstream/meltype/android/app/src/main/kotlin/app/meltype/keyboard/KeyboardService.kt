@@ -62,7 +62,6 @@ import app.meltype.keyboard.view.LanguagePickerPopup
 import app.meltype.keyboard.view.ImeGlassSurface
 import app.meltype.keyboard.view.glassBackground
 import app.meltype.keyboard.view.GlassStyle
-import app.meltype.keyboard.view.KeyboardTopEdgeHighlight
 import app.meltype.keyboard.view.Palette
 import app.meltype.keyboard.view.bottomPaddingPx
 import app.meltype.keyboard.mozc.MozcBackend
@@ -330,6 +329,7 @@ class KeyboardService : InputMethodService(), KeyListener {
     /** キーボードの画面の根と、その中の候補バーとキーの列。下の余白は列に付ける。 */
     private var inputRoot: View? = null
     private var keyColumn: View? = null
+    private var renderedPalette: Palette? = null
     private var renderedGlass: GlassStyle? = null
     private var backgroundImage: android.widget.ImageView? = null
     private var backgroundUri: String? = null
@@ -338,10 +338,12 @@ class KeyboardService : InputMethodService(), KeyListener {
     private fun refreshBackground() {
         val target = backgroundImage ?: return
         val glass = if (keyboardSettings.glassBackgroundEnabled) keyboardSettings.glassStyle else null
-        if (renderedGlass != glass || inputRoot?.background == null) {
-            val palette = Palette.of(this)
+        val palette = Palette.of(this)
+        if (renderedGlass != glass || renderedPalette != palette || inputRoot?.background == null) {
+            renderedPalette = palette
+            styleNavigationBar(palette.background)
             ImeGlassSurface.configureWindow(window?.window, this, glass)
-            inputRoot?.background = if (glass != null) glassBackground(this, palette.background, 28f, glass)
+            inputRoot?.background = if (glass != null) glassBackground(this, palette.background, 26f, glass, edge = false)
                 else ImeGlassSurface.keyboardBackground(this)
             renderedGlass = glass
         }
@@ -505,17 +507,6 @@ class KeyboardService : InputMethodService(), KeyListener {
             addView(photo, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             refreshBackground()
             addView(column, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
-            // Top-only, anti-aliased 1dp hairline follows the keyboard's 28dp
-            // rounded shoulders, like the user's iOS reference screenshot.
-            // Decorative: does not consume touches or focus.
-            addView(
-                KeyboardTopEdgeHighlight(this@KeyboardService),
-                FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    (30f * resources.displayMetrics.density).toInt(),
-                    Gravity.TOP,
-                ),
-            )
             // 端末が下に描くもの（ナビゲーションバー、「閉じる」と切り替えのボタン）と重ならないよう、下を空ける。
             // 空けるのは候補バーとキーの下。案内の View は、この余白にも重なる。
             setOnApplyWindowInsetsListener { _, insets ->
@@ -919,7 +910,7 @@ class KeyboardService : InputMethodService(), KeyListener {
         view.flickGuideEnabled = keyboardSettings.flickGuideEnabled
         candidateBar?.keyboardHeight = keyboardSettings.keyboardHeight
         candidateBar?.heightPercent = keyboardSettings.keyHeightPercent
-        candidateBar?.glassStyle = if (keyboardSettings.glassButtonsEnabled) keyboardSettings.glassStyle else null
+        candidateBar?.applyAppearance(keyboardSettings)
         emojiPanel?.keys?.applyAppearance(keyboardSettings)
         view.hapticEnabled = keyboardSettings.hapticEnabled
         nav.flick = keyboardSettings.flickEnabled

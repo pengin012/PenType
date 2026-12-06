@@ -7,6 +7,7 @@ import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
 import android.content.res.Configuration
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -51,6 +52,9 @@ import app.meltype.keyboard.view.glassBackground
 import app.meltype.keyboard.view.glassBackdrop
 import app.meltype.keyboard.view.GlassStyle
 import app.meltype.keyboard.view.KeyboardView
+import app.meltype.keyboard.view.CandidateBarView
+import app.meltype.keyboard.view.Palette
+import app.meltype.keyboard.core.DisplayCandidate
 import app.meltype.keyboard.layout.LayoutId
 import app.meltype.keyboard.layout.Layouts
 import java.util.Date
@@ -232,7 +236,8 @@ class MainActivity : Activity() {
     private fun navigate(next: Page) { page = next; render() }
     private fun background(color: Int, radius: Float = 22f, button: Boolean = false) =
         if (if (button) settings.glassButtonsEnabled else settings.glassBackgroundEnabled) {
-            glassBackground(this, color, radius, settings.glassStyle, button)
+            val style = if (button) settings.buttonGlassStyle else settings.glassStyle
+            glassBackground(this, color, radius, style, button)
         } else GradientDrawable().apply {
             setColor(color)
             cornerRadius = radius * density
@@ -580,6 +585,9 @@ class MainActivity : Activity() {
             max = range.last - range.first
             progress = value - range.first
             contentDescription = label
+            val accent = ColorStateList.valueOf(Palette.of(this@MainActivity).accent)
+            progressTintList = accent
+            thumbTintList = accent
             setPadding(dp(18), dp(4), dp(18), dp(10))
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 private var dragging = false
@@ -607,43 +615,116 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, -2))
     }
 
+    private fun chooseColor(role: String, title: String) {
+        val field = EditText(this).apply {
+            setSingleLine()
+            hint = "#RRGGBB"
+            setText(settings.color(role)?.let { "#%06X".format(it and 0xFFFFFF) } ?: "")
+            imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        }
+        val dialog = AlertDialog.Builder(this).setTitle(title).setView(field)
+            .setPositiveButton("適用", null)
+            .setNeutralButton("既定に戻す") { _, _ -> settings.setColor(role, null); render() }
+            .setNegativeButton(android.R.string.cancel, null).show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val hex = field.text.toString().trim().removePrefix("#")
+            if (hex.length != 6 || hex.any { it !in '0'..'9' && it.lowercaseChar() !in 'a'..'f' }) {
+                field.error = "色を6桁の16進数で入力してください"
+                return@setOnClickListener
+            }
+            settings.setColor(role, (hex.toInt(16) or 0xFF000000.toInt()))
+            dialog.dismiss()
+            render()
+        }
+    }
+
+    private fun LinearLayout.glassControls(buttons: Boolean, refresh: () -> Unit) {
+        val prefix = if (buttons) "ボタン" else "背景"
+        fun current() = if (buttons) settings.buttonGlassStyle else settings.glassStyle
+        fun update(value: GlassStyle) {
+            if (buttons) settings.buttonGlassStyle = value else settings.glassStyle = value
+            refresh()
+        }
+        slider(this, "${prefix}の透明度", GlassStyle.Transparency, current().transparency, "%", ::render) {
+            update(current().copy(transparency = it))
+        }
+        slider(this, "${prefix}の縁の光", GlassStyle.Effect, current().highlight, "%", ::render) {
+            update(current().copy(highlight = it))
+        }
+        slider(this, "${prefix}の屈折", GlassStyle.Effect, current().refraction, "%", ::render) {
+            update(current().copy(refraction = it))
+        }
+    }
+
     private fun general(content: LinearLayout) {
-        title(content, "設定")
+        title(content, "外観と入力")
         val preview = KeyboardView(this).apply {
             layout = Layouts.of(if (settings.flickEnabled) LayoutId.FLICK else LayoutId.ROMAJI)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             isEnabled = false
-            showGlassBackdrop = true
+        }
+        val sampleCandidates = CandidateBarView(this).apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            show(listOf(DisplayCandidate("日本語"), DisplayCandidate("にほんご"), DisplayCandidate("ニホンゴ")), 0)
+        }
+        val previewFrame = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            clipToOutline = true
+            addView(sampleCandidates, LinearLayout.LayoutParams(-1, -2))
+            addView(preview, LinearLayout.LayoutParams(-1, -2))
         }
         fun refreshPreview() {
+            val palette = Palette.of(this)
             preview.applyAppearance(settings)
             preview.flickAlignment = settings.flickAlignment
+            sampleCandidates.applyAppearance(settings)
+            sampleCandidates.keyboardHeight = settings.keyboardHeight
+            sampleCandidates.heightPercent = settings.keyHeightPercent
+            previewFrame.background = if (settings.glassBackgroundEnabled) {
+                glassBackground(this, palette.background, 18f, settings.glassStyle, edge = false)
+            } else GradientDrawable().apply {
+                setColor(palette.background)
+                cornerRadius = dp(18).toFloat()
+            }
         }
         refreshPreview()
-        card(content, "テーマ") {
-            entry("背景をリキッドガラスにする", "設定の背景、カード、キーボードの背景",
-                checked = settings.glassBackgroundEnabled, onToggle = { settings.glassBackgroundEnabled = it; render() })
+        content.addView(previewFrame, LinearLayout.LayoutParams(-1, -2))
+        card(content, "ガラス") {
+            entry("背景をリキッドガラスにする", checked = settings.glassBackgroundEnabled,
+                onToggle = { settings.glassBackgroundEnabled = it; render() })
+            if (settings.glassBackgroundEnabled) glassControls(buttons = false, ::refreshPreview)
             divider()
-            entry("ボタンをリキッドガラスにする", "キーボードのキー、候補、設定のボタン",
-                checked = settings.glassButtonsEnabled, onToggle = { settings.glassButtonsEnabled = it; render() })
+            entry("ボタンをリキッドガラスにする", checked = settings.glassButtonsEnabled,
+                onToggle = { settings.glassButtonsEnabled = it; render() })
+            if (settings.glassButtonsEnabled) glassControls(buttons = true, ::refreshPreview)
             if (settings.glassBackgroundEnabled || settings.glassButtonsEnabled) {
                 divider()
-                slider(this, "透明度", GlassStyle.Transparency, settings.glassStyle.transparency, "%", ::render) {
-                    settings.glassStyle = settings.glassStyle.copy(transparency = it)
-                    refreshPreview()
-                }
-                slider(this, "縁の光", GlassStyle.Effect, settings.glassStyle.highlight, "%", ::render) {
-                    settings.glassStyle = settings.glassStyle.copy(highlight = it)
-                    refreshPreview()
-                }
-                slider(this, "屈折の強さ", GlassStyle.Effect, settings.glassStyle.refraction, "%", ::render) {
-                    settings.glassStyle = settings.glassStyle.copy(refraction = it)
-                    refreshPreview()
-                }
-                entry("ガラスの調整を戻す", "透明度・縁の光・屈折をリセット") {
+                entry("ガラスの調整を戻す") {
                     settings.glassStyle = GlassStyle.Default
+                    settings.buttonGlassStyle = GlassStyle.Default.copy(transparency = 58)
                     render()
                 }
+            }
+        }
+        card(content, "配色") {
+            val modes = listOf("system" to "端末に合わせる", "light" to "ライト", "dark" to "ダーク")
+            val mode = modes.indexOfFirst { it.first == settings.keyboardColorMode }.coerceAtLeast(0)
+            entry("キーボードの配色", modes[mode].second) {
+                choose("キーボードの配色", mode, modes.map { (value, name) -> name to { settings.keyboardColorMode = value } })
+            }
+            val accents = listOf("ミント" to 0xFF208F79.toInt(), "ブルー" to 0xFF3475CF.toInt(),
+                "ラベンダー" to 0xFF9362D7.toInt(), "コーラル" to 0xFFD75F54.toInt())
+            divider()
+            entry("アクセントのプリセット", "ミント、ブルー、ラベンダー、コーラル") {
+                choose("アクセントのプリセット", accents.indexOfFirst { it.second == settings.color("accent") },
+                    accents.map { (name, color) -> name to { settings.setColor("accent", color) } })
+            }
+            val roles = listOf("background" to "キーボードの背景色", "key" to "文字キーの色",
+                "function" to "操作キーの色", "accent" to "確定キー・選択候補の色", "text" to "文字とアイコンの色")
+            roles.forEach { (role, label) ->
+                divider()
+                val value = settings.color(role)
+                entry(label, value?.let { "#%06X".format(it and 0xFFFFFF) } ?: "既定") { chooseColor(role, label) }
             }
         }
         card(content, "背景") {
@@ -663,8 +744,17 @@ class MainActivity : Activity() {
                 entry("背景画像を解除", "標準の背景に戻す") { settings.backgroundUri = null; render() }
             }
         }
-        card(content, "キーボードの外観") {
-            addView(preview, LinearLayout.LayoutParams(-1, -2))
+        card(content, "サイズと形") {
+            slider(this, "角丸", 4..28, settings.keyRadiusDp, " dp") {
+                settings.keyRadiusDp = it
+                refreshPreview()
+            }
+            slider(this, "候補の文字サイズ", 13..23, settings.candidateTextSize, " sp") {
+                settings.candidateTextSize = it
+                refreshPreview()
+            }
+            entry("キーの補助ラベル", "数字や「↓っ」を表示", checked = settings.showShortcuts,
+                onToggle = { settings.showShortcuts = it; refreshPreview() })
             slider(this, "高さ", 90..125, settings.keyHeightPercent, "%") {
                 settings.keyHeightPercent = it
                 refreshPreview()
@@ -687,6 +777,9 @@ class MainActivity : Activity() {
                 settings.keyWidthPercent = 100
                 settings.keyGapDp = 6
                 settings.keyTextPercent = 100
+                settings.keyRadiusDp = 15
+                settings.candidateTextSize = 17
+                settings.showShortcuts = true
                 render()
             }
         }

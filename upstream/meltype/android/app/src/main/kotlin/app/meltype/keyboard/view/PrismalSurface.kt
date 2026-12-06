@@ -39,56 +39,84 @@ internal data class GlassStyle(val transparency: Int, val highlight: Int, val re
 /** PrismalAGSL の屈折を、PenType 内で生成した背景に適用する。*/
 internal class PrismalSurface(private val context: Context, cacheSize: Int = 1) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private data class SurfaceKey(val width: Int, val height: Int, val accent: Int, val base: Int, val refraction: Int)
-    private data class Shaders(val fallback: Shader, val refracted: Shader?)
+    private data class SurfaceKey(
+        val width: Int, val height: Int, val accent: Int, val base: Int, val refraction: Int, val highlight: Int,
+        val radius: Float, val lens: Boolean,
+    )
+    private data class Shaders(val fallback: Shader, val refracted: Shader?, val rim: Shader?)
     // Keycaps share shaders of the same size and color, including while pressing or repeating a key.
     private val shaders = LruCache<SurfaceKey, Shaders>(cacheSize)
 
-    private val source: String? = if (Build.VERSION.SDK_INT >= 33) shaderSource(context) else null
+    private val source by lazy { shaderSource(context, "prismal-gradient-glass.agsl") }
+    private val lensSource by lazy { shaderSource(context, "pentype-glass-lens.agsl") }
 
     companion object {
-        private var shaderText: String? = null
+        private val shaderText = mutableMapOf<String, String?>()
 
-        @Synchronized private fun shaderSource(context: Context): String? {
-            if (shaderText == null) {
-                shaderText = try {
-                    context.assets.open("prismal-gradient-glass.agsl").bufferedReader().use { it.readText() }
+        @Synchronized private fun shaderSource(context: Context, asset: String): String? =
+            shaderText.getOrPut(asset) {
+                try {
+                    context.assets.open(asset).bufferedReader().use { it.readText() }
                 } catch (error: IOException) {
                     Log.w("PenType", "Glass shader asset unavailable", error)
-                    ""
+                    null
                 }
             }
-            return shaderText?.takeIf { it.isNotEmpty() }
-        }
     }
 
-    fun draw(canvas: Canvas, width: Int, height: Int, accent: Int, base: Int, radius: Float, alpha: Int, style: GlassStyle) {
+    fun draw(
+        canvas: Canvas, width: Int, height: Int, accent: Int, base: Int, radius: Float, alpha: Int, style: GlassStyle,
+        lens: Boolean = false, edge: Boolean = true,
+    ) {
         if (width <= 0 || height <= 0) return
-        val key = SurfaceKey(width, height, accent, base, style.refraction)
+        val key = SurfaceKey(width, height, accent, base, style.refraction, style.highlight, radius, lens)
         val surface = shaders.get(key) ?: run {
             val gradient = LinearGradient(
                 0f, 0f, width.toFloat(), height.toFloat(),
-                intArrayOf(blend(base, accent, .19f), blend(base, Color.WHITE, .045f),
+                if (lens) intArrayOf(blend(base, Color.WHITE, .55f), blend(base, accent, .12f),
+                    blend(base, accent, .32f), blend(base, Color.WHITE, .25f))
+                else intArrayOf(blend(base, accent, .19f), blend(base, Color.WHITE, .045f),
                     blend(base, accent, .10f), base),
                 floatArrayOf(0f, .36f, .72f, 1f), Shader.TileMode.CLAMP,
             )
-            val refracted = if (Build.VERSION.SDK_INT >= 33 && style.refraction > 0) source?.let {
-                runCatching { refract(it, gradient, width, height, accent, style.refraction) }.getOrNull()
-            } else null
-            Shaders(gradient, refracted).also { shaders.put(key, it) }
+            val refracted = if (Build.VERSION.SDK_INT >= 33) runCatching {
+                if (lens) lensSource?.let { lens(it, gradient, width, height, radius, style) }
+                else if (style.refraction > 0) source?.let { refract(it, gradient, width, height, accent, style.refraction) }
+                else null
+            }.getOrNull() else null
+            val rim = if (lens) LinearGradient(
+                0f, 0f, width.toFloat(), height.toFloat(),
+                intArrayOf(Color.WHITE, 0x0DFFFFFF, 0x55242B43, 0xCCFFFFFF.toInt()),
+                floatArrayOf(0f, .42f, .72f, 1f), Shader.TileMode.CLAMP,
+            ) else null
+            Shaders(gradient, refracted, rim).also { shaders.put(key, it) }
         }
         paint.shader = if (canvas.isHardwareAccelerated) surface.refracted ?: surface.fallback else surface.fallback
         paint.alpha = alpha
         canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), radius, radius, paint)
         paint.shader = null
-        val edge = context.resources.displayMetrics.density
-        paint.color = Color.WHITE
-        paint.alpha = style.edgeAlpha
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = edge
-        canvas.drawRoundRect(edge / 2, edge / 2, width - edge / 2, height - edge / 2, radius, radius, paint)
-        paint.style = Paint.Style.FILL
+        if (edge && style.highlight > 0) {
+            val stroke = context.resources.displayMetrics.density * if (lens) 1.65f else 1f
+            paint.color = Color.WHITE
+            paint.shader = surface.rim
+            paint.alpha = style.edgeAlpha
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = stroke
+            canvas.drawRoundRect(stroke / 2, stroke / 2, width - stroke / 2, height - stroke / 2, radius, radius, paint)
+            paint.style = Paint.Style.FILL
+            paint.shader = null
+        }
     }
+
+    @TargetApi(33)
+    internal fun lens(source: String, backdrop: Shader, width: Int, height: Int, radius: Float, style: GlassStyle): Shader =
+        RuntimeShader(source).apply {
+            setInputShader("content", backdrop)
+            setFloatUniform("size", width.toFloat(), height.toFloat())
+            setFloatUniform("corner", radius.coerceAtMost(minOf(width, height) / 2f))
+            setFloatUniform("strength", minOf(width, height) * .42f * style.refraction / 100f)
+            setFloatUniform("glint", style.highlight / 100f)
+        }
 
     @TargetApi(33)
     internal fun refract(
@@ -125,7 +153,7 @@ internal fun blend(base: Int, accent: Int, fraction: Float): Int {
 /** 画面・カード・ボタンで同じ屈折と縁を使う。色は各画面の文字とのコントラストを保つ。 */
 internal fun glassBackground(
     context: Context, base: Int, radiusDp: Float, style: GlassStyle,
-    button: Boolean = false, alpha: Int = style.surfaceAlpha,
+    button: Boolean = false, alpha: Int = style.surfaceAlpha, lens: Boolean = button, edge: Boolean = true,
 ): Drawable {
     val radius = radiusDp * context.resources.displayMetrics.density
     val surface = object : Drawable() {
@@ -136,7 +164,7 @@ internal fun glassBackground(
         override fun draw(canvas: Canvas) {
             val checkpoint = canvas.save()
             canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
-            glass.draw(canvas, bounds.width(), bounds.height(), accent, base, radius, opacity, style)
+            glass.draw(canvas, bounds.width(), bounds.height(), accent, base, radius, opacity, style, lens, edge)
             canvas.restoreToCount(checkpoint)
         }
 

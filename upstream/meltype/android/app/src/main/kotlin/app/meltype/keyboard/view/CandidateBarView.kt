@@ -15,20 +15,30 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.meltype.keyboard.core.DisplayCandidate
+import app.meltype.keyboard.Settings
 
 /** 変換候補を横に並べる。高さは候補が空でも変わらず、画面サイズに応じて決まる。 */
 class CandidateBarView(context: Context) : HorizontalScrollView(context) {
     var onPick: ((index: Int) -> Unit)? = null
 
     private var palette = Palette.of(context)
+    private var candidateTextSize = 17
+
+    internal fun applyAppearance(settings: Settings) {
+        val nextPalette = Palette.of(context)
+        val size = settings.candidateTextSize
+        val style = if (settings.glassButtonsEnabled) settings.buttonGlassStyle else null
+        if (nextPalette == palette && size == candidateTextSize && style == glassStyle) return
+        palette = nextPalette
+        candidateTextSize = size
+        glassStyle = style
+        styleCandidates()
+    }
+
     private val density = resources.displayMetrics.density
 
     internal var glassStyle: GlassStyle? = null
-        set(value) {
-            if (field == value) return
-            field = value
-            styleCandidates()
-        }
+        private set
 
     var heightPercent = 100
         set(value) {
@@ -62,7 +72,8 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
                     canvas.translate(child.left.toFloat(), child.top + gap.toFloat())
                     candidateGlass.draw(canvas, child.width, child.height - 2 * gap,
                         if (selected) base else palette.accent, base, 12 * density,
-                        if (selected) 255 else style.keyAlpha, style)
+                        if (selected) (style.surfaceAlpha + 72).coerceAtMost(255) else style.surfaceAlpha,
+                        style, lens = true)
                     canvas.restoreToCount(save)
                 }
             }
@@ -93,7 +104,6 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
                 val tv = TextView(context).apply {
                     text = c.text
                     contentDescription = "変換候補: " + c.text
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
                     gravity = Gravity.CENTER
                     setPadding(pad, 0, pad, 0)
                     minWidth = (64*density).toInt()
@@ -128,6 +138,7 @@ class CandidateBarView(context: Context) : HorizontalScrollView(context) {
         for (i in 0 until row.childCount) {
             val view = row.getChildAt(i) as TextView
             val selected = i == shownSelected
+            view.setTextSize(TypedValue.COMPLEX_UNIT_SP, candidateTextSize.toFloat())
             view.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             view.setTextColor(when {
                 selected && glassStyle != null -> palette.onAccent

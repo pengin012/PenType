@@ -99,12 +99,19 @@ class KeyboardView(context: Context) : View(context) {
             requestLayout()
         }
         val background = if (settings.glassBackgroundEnabled) settings.glassStyle else null
-        val buttons = if (settings.glassButtonsEnabled) settings.glassStyle else null
+        val buttons = if (settings.glassButtonsEnabled) settings.buttonGlassStyle else null
+        val colors = Palette.of(context)
+        val radius = settings.keyRadiusDp
+        val shortcuts = settings.showShortcuts
         if (textPercent != settings.keyTextPercent || backgroundGlass != background ||
-            buttonGlass != buttons || dimensionsChanged) {
+            buttonGlass != buttons || palette != colors || radiusDp != radius ||
+            showShortcuts != shortcuts || dimensionsChanged) {
             textPercent = settings.keyTextPercent
             backgroundGlass = background
             buttonGlass = buttons
+            palette = colors
+            radiusDp = radius
+            showShortcuts = shortcuts
             invalidate()
         }
     }
@@ -113,6 +120,8 @@ class KeyboardView(context: Context) : View(context) {
     private var widthPercent = 100
     private var keyGapDp = 6
     private var textPercent = 100
+    private var radiusDp = 15
+    private var showShortcuts = true
     private var backgroundGlass: GlassStyle? = null
     private var buttonGlass: GlassStyle? = null
     private val glass by lazy { PrismalSurface(context) }
@@ -153,7 +162,7 @@ class KeyboardView(context: Context) : View(context) {
     private val rowHeightPx: Float get() = metrics.rowDp * density
     private val gapX: Float get() = (metrics.gapXDp + keyGapDp - 6).coerceAtLeast(2) * density
     private val gapY: Float get() = (metrics.gapYDp + keyGapDp - 6).coerceAtLeast(2) * density
-    private val radius = 12 * density
+    private val radius get() = radiusDp * density
     private val outerSidePx: Float get() = metrics.sideDp * density
     private val outerTopPx: Float get() = metrics.topDp * density
     private val outerBottomPx: Float get() = metrics.bottomDp * density
@@ -186,6 +195,7 @@ class KeyboardView(context: Context) : View(context) {
         strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
     }
     private val iconFill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val labelPaints = arrayOf(textPaint, iconStroke, iconFill)
     private val fm = Paint.FontMetrics()
     private val rect = RectF()
 
@@ -307,7 +317,7 @@ class KeyboardView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         if (showGlassBackdrop) backgroundGlass?.let {
-            glass.draw(canvas, width, height, palette.accent, palette.background, 18f * density, it.surfaceAlpha, it)
+            glass.draw(canvas, width, height, palette.accent, palette.background, 18f * density, it.surfaceAlpha, it, edge = false)
         }
         val style = buttonGlass
         val keys = layout.keys
@@ -328,14 +338,19 @@ class KeyboardView(context: Context) : View(context) {
             } else {
                 val checkpoint = canvas.save()
                 canvas.translate(rect.left, rect.top)
-                val opacity = if (isPressed || isCommit) 255 else style.keyAlpha
+                val opacity = if (isPressed) (style.surfaceAlpha + 84).coerceAtMost(255) else style.surfaceAlpha
                 val accent = if (isCommit) fill.color else palette.accent
                 keyGlass.draw(canvas, rect.width().roundToInt(), rect.height().roundToInt(), accent,
-                    fill.color, radius, opacity, style)
+                    fill.color, radius, opacity, style, lens = true)
                 canvas.restoreToCount(checkpoint)
             }
 
             val foreground = if (isCommit) palette.onPill else palette.text
+            val halo = if (android.graphics.Color.luminance(foreground) > .4f) 0xAA000000.toInt() else 0xDAFFFFFF.toInt()
+            for (paint in labelPaints) {
+                if (style != null) paint.setShadowLayer(2f * density, 0f, 0f, halo)
+                else paint.clearShadowLayer()
+            }
             val stroke = strokes[i]
             val fillPath = fills[i]
             if (action == KeyAction.Space && (layout.id == LayoutId.ROMAJI || layout.id == LayoutId.QWERTY || layout.id == LayoutId.SYMBOLS || layout.id == LayoutId.SYMBOLS2)) {
@@ -368,7 +383,7 @@ class KeyboardView(context: Context) : View(context) {
                         action.character(Direction.DOWN)?.takeIf(Char::isDigit)?.toString()
                     else -> null
                 }
-                if (shortcut != null) {
+                if (showShortcuts && shortcut != null) {
                     textPaint.color = palette.subText
                     textPaint.textAlign = Paint.Align.RIGHT
                     textPaint.textSize = 10f * density

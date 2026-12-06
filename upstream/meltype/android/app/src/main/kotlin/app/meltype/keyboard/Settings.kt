@@ -122,6 +122,40 @@ class Settings(private val context: Context) {
                 .apply()
         }
 
+    internal var buttonGlassStyle: GlassStyle
+        get() = GlassStyle(
+            prefs.getInt("button_glass_transparency", 58).coerceIn(GlassStyle.Transparency),
+            prefs.getInt("button_glass_highlight", glassStyle.highlight).coerceIn(GlassStyle.Effect),
+            prefs.getInt("button_glass_refraction", glassStyle.refraction).coerceIn(GlassStyle.Effect),
+        )
+        set(value) { prefs.edit().putInt("button_glass_transparency", value.transparency)
+            .putInt("button_glass_highlight", value.highlight).putInt("button_glass_refraction", value.refraction).apply() }
+
+    internal var keyboardColorMode: String
+        get() = prefs.getString("keyboard_color_mode", "system") ?: "system"
+        set(value) { prefs.edit().putString("keyboard_color_mode", value).apply() }
+
+    internal var keyRadiusDp: Int
+        get() = prefs.getInt("key_radius_dp", 15).coerceIn(4, 28)
+        set(value) { prefs.edit().putInt("key_radius_dp", value.coerceIn(4, 28)).apply() }
+
+    internal var candidateTextSize: Int
+        get() = prefs.getInt("candidate_text_size", 17).coerceIn(13, 23)
+        set(value) { prefs.edit().putInt("candidate_text_size", value.coerceIn(13, 23)).apply() }
+
+    internal var showShortcuts: Boolean
+        get() = prefs.getBoolean("show_key_shortcuts", true)
+        set(value) { prefs.edit().putBoolean("show_key_shortcuts", value).apply() }
+
+    internal fun color(role: String): Int? = if (prefs.contains("appearance_$role")) prefs.getInt("appearance_$role", 0) else null
+
+    internal fun setColor(role: String, value: Int?) {
+        val key = "appearance_$role"
+        val edit = prefs.edit()
+        if (value == null) edit.remove(key) else edit.putInt(key, value)
+        edit.apply()
+    }
+
     var flickAlignment: FlickAlignment
         get() {
             val saved = prefs.getString(KEY_FLICK_ALIGNMENT, null)
